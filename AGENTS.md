@@ -87,6 +87,7 @@ docker compose up -d    # local Postgres for `task backend:run`
 ## Documentation rules
 
 - **After changing a file, check whether the `README.md` in each parent directory, up to the repository root, needs updating.**
+- A flaw left unfixed on purpose goes into [`docs/known-issues.md`](docs/known-issues.md): what the owner sees, why, and why it is left. Look there before fixing what seems a bug; a fix removes its entry.
 - Design decisions go into an ADR: `docs/adr/NNNN-<slug>.md`, same format as the existing ones. Don't rewrite an accepted ADR; add later corrections or exceptions in parentheses next to the sentence they affect. Superseding one entirely means a new ADR, a pointer to it from the old one, and an updated ADR list in the root `README.md`.
 
 ## Commits
