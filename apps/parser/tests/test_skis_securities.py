@@ -146,8 +146,9 @@ def parse(words: list[Word] = WORDS) -> Statement:
 
 def test_skis_reads_the_month_the_account_and_the_holdings_as_balances_on_their_day() -> None:
     statement = parse()
-    # Closing on the day the holdings print, into the next month, its trades counted.
-    assert (statement.period_start, statement.closing_date) == (date(2026, 7, 1), date(2026, 8, 4))
+    # Its trades end with the month; it closes on the day the holdings print, into the next month.
+    assert (statement.period_start, statement.period_end) == (date(2026, 7, 1), date(2026, 7, 31))
+    assert statement.closing_date == date(2026, 8, 4)
     [brokerage] = statement.accounts
     assert (brokerage.kind, brokerage.number) == (AccountKind.SECURITIES, "12**345")
     assert brokerage.balances == [
@@ -227,6 +228,11 @@ def test_skis_refuses_a_security_held_twice() -> None:
         (
             [Word("08/01", w.x0, w.x1, w.top) if w.text == "07/03" else w for w in WORDS],
             "outside the statement period",
+        ),
+        # Holdings as of a day within the month, which its trades after it would not count.
+        (
+            [Word("115/07/30", w.x0, w.x1, w.top) if w.text == "115/08/04" else w for w in WORDS],
+            "before the month ends",
         ),
     ],
 )

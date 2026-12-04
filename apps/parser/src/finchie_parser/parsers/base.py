@@ -42,6 +42,9 @@ class StatementParser(ABC):
     text_marker: ClassVar[str]
     # Whether it cannot read its statements without OCR (PARSER_OCR).
     needs_ocr: ClassVar[bool] = False
+    # Whether the Gmail filter forwards its e-mails. One a finer report took over from stays out, and
+    # still reads what is uploaded (ADR 0026).
+    forwarded: ClassVar[bool] = True
 
     def claims(self, mail: Mail) -> bool:
         domain = mail.sender_domain

@@ -1,5 +1,6 @@
 """Shin Kong Securities' monthly statement (證券月對帳單): a brokerage account's trades in the month and its
-holdings at the end of it (ADR 0017).
+holdings a few days after it (ADR 0017). The daily trade reports took over from it (ADR 0026): the Gmail
+filter leaves it out, and one uploaded is still read.
 
 Page 1 prints the month (以下是 115 年 07 月的綜合證券月對帳單) and the account's masked number beside the
 owner's name. 交易資料明細 lists the month's trades, dated by month and day, then a 合計 row on two lines.
@@ -212,14 +213,14 @@ def _holding(words: list[Word], columns: dict[str, Word]) -> tuple[str, Decimal]
 
 class SkisSecuritiesParser(StatementParser):
     name = "skis.securities"
-    version = "2"
+    version = "3"
     institution = "skis"
-    # 新光證券115/07證券月對帳單, from SKSEM@ebill.sk88.com.tw. Its daily reports (新光證券2026/07/24證券帳務回報通知)
-    # come from the same domain and are not read (ADR 0017).
+    # 新光證券115/07證券月對帳單, from SKSEM@ebill.sk88.com.tw.
     sender_domains = ("sk88.com.tw",)
     subject_terms = ("證券月對帳單",)
     filename_pattern = re.compile(r"證券月對帳單\.pdf$")
     text_marker = "sk88.com.tw"
+    forwarded = False
 
     def passwords(self, identity: Identity) -> list[str]:
         # The e-mail: 電子帳單密碼 (您的身分證字號，英文字母需為大寫).
@@ -239,17 +240,21 @@ class SkisSecuritiesParser(StatementParser):
             raise LayoutError("no holdings section found")
         if reader.trades and reader.totals is None:
             raise LayoutError("trades without their 合計 row")
+        if reader.holdings_date < end:
+            raise LayoutError(f"holdings as of {reader.holdings_date}, before the month ends: a layout not seen yet")
 
         report = AccountReport(
             AccountKind.SECURITIES, number=account, name="", balances=reader.holdings, lines=reader.trades
         )
-        # Closing on the holdings date: the holdings count the trades up to it (ADR 0017).
+        # Its trades end with the month; it closes on the holdings date, a few days into the next, its
+        # holdings counting the trades up to it (ADR 0017, ADR 0026).
         statement = Statement(
             institution=self.institution,
             period_start=start,
             closing_date=reader.holdings_date,
             accounts=[report],
             checks=_checks(reader.trades, reader.totals),
+            period_end=end,
         )
         return Parsed(statement)
 

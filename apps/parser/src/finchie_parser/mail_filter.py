@@ -17,10 +17,11 @@ LABEL = "Finchie"
 
 
 def gmail_query(parsers: Sequence[StatementParser] = PARSERS) -> str:
-    """What the filter searches for: each parser's claim, its domains and subject terms. Banks send their
-    notices (sign-ins, card applications, campaigns) from the same domains, so a domain is not enough."""
+    """What the filter searches for: each forwarded parser's claim, its domains and subject terms. Banks
+    send their notices (sign-ins, card applications, campaigns) from the same domains, so a domain is not
+    enough."""
     claims = sorted(
-        {(tuple(sorted(parser.sender_domains)), parser.subject_terms) for parser in parsers},
+        {(tuple(sorted(parser.sender_domains)), parser.subject_terms) for parser in parsers if parser.forwarded},
     )
     return " OR ".join(
         f"(from:({' OR '.join(domains)}) subject:({' '.join(f'"{term}"' for term in terms)}))"

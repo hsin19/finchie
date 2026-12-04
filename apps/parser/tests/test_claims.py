@@ -32,9 +32,8 @@ IDENTITY = Identity(national_id="a123456789", birth_date=date(2000, 1, 2))
         ("service@bhu.taipeifubon.com.tw", "台北富邦銀行2026年10月 銀行對帳單", "fubon.deposit"),
         ("no_reply@eblsdr.nextbank.com.tw", "【將來銀行通知】2026年9月綜合對帳單", "nextbank.deposit"),
         ("ebill@estats.ctbcbank.com", "中國信託銀行電子對帳單 11510", "ctbc.deposit"),
+        # Claimed, though the Gmail filter leaves it out (ADR 0026).
         ("SKSEM@ebill.sk88.com.tw", "新光證券115/07證券月對帳單", "skis.securities"),
-        # Its daily trade reports are not read (ADR 0017).
-        ("SKSED@ebill.sk88.com.tw", "新光證券2026/07/24證券帳務回報通知", None),
         ("estatement@esunbank.com.example", "玉山銀行2026年09月信用卡電子帳單", None),
         # The banks' notices, from the same domains.
         ("webmaster@taishinbank.com.tw", "台新網路銀行/行動銀行登入成功通知", None),
@@ -78,14 +77,17 @@ def test_a_rule_without_its_detail_names_the_variable() -> None:
     assert error.value.detail == "birth_date"
 
 
-def test_the_gmail_filter_forwards_every_claim_to_the_placeholder() -> None:
+def test_the_gmail_filter_forwards_every_forwarded_claim_to_the_placeholder() -> None:
     xml = gmail_filter()
     assert f'value="{MAILBOX_PLACEHOLDER}"' in xml
     assert f'value="{LABEL}"' in xml
     query = gmail_query()
     for parser in PARSERS:
         terms = " ".join(f'"{term}"' for term in parser.subject_terms)
-        assert f"(from:({' OR '.join(sorted(parser.sender_domains))}) subject:({terms}))" in query
+        claim = f"(from:({' OR '.join(sorted(parser.sender_domains))}) subject:({terms}))"
+        assert (claim in query) == parser.forwarded, parser.name
+    # A finer report took over from it (ADR 0026).
+    assert not by_name("skis.securities").forwarded
 
 
 def test_the_gmail_filter_searches_a_claims_domain_with_its_subject_terms_together() -> None:
