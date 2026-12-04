@@ -2,7 +2,7 @@
 
 ## Decision
 
-A brokerage account is an account (ADR 0013) of kind `securities`: what it holds is shares, one unit per security. Finchie reads Shin Kong Securities' monthly statement (證券月對帳單), the source the owner chose; its daily trade reports (證券帳務回報通知) are not read. The exchanges' daily closing prices give the holdings a worth in NT$, next to the deposit accounts.
+A brokerage account is an account (ADR 0013) of kind `securities`: what it holds is shares, one unit per security. Finchie reads Shin Kong Securities' monthly statement (證券月對帳單), the source the owner chose; its daily trade reports (證券帳務回報通知) are not read. (Since ADR 0026 the daily trade reports are read in its place; a monthly statement that arrives is still read, and stands over its month's reports.) The exchanges' daily closing prices give the holdings a worth in NT$, next to the deposit accounts.
 
 ### The monthly statement
 
@@ -42,7 +42,7 @@ The settlement account is at Shin Kong Bank, whose statements Finchie does not r
 
 ## Alternatives considered
 
-- **Read the daily trade reports too.** They print codes and the settlement date, but they are one document per trading day for what the monthly statement also has, and the owner wants no day-by-day updates yet.
+- **Read the daily trade reports too.** They print codes and the settlement date, but they are one document per trading day for what the monthly statement also has, and the owner wants no day-by-day updates yet. (Each also prints the whole holdings; ADR 0026 reads them.)
 - **Units as codes.** Codes outlast names, but the statement prints none. Each name would be turned into a code from the exchanges' current lists, which drop delisted securities, so one holding could get a code in one statement and not in the next.
 - **Keep every quote.** About 15,000 rows a day, mostly for securities the owner never held.
 - **Read Shin Kong Bank's statement page.** A page that asks for the national ID, kept for a few months, of a bank about to merge: fragile, and soon gone.
@@ -52,6 +52,6 @@ The settlement account is at Shin Kong Bank, whose statements Finchie does not r
 
 - `ParseDocumentResponse` gains `SecuritiesStatement securities_statement = 6` next to the card and deposit statements. (Replaced by ADR 0021's `finchie.parser.v2`.)
 - `statements.kind` gains `securities`, transactions gain the kinds `buy` and `sell`, and the backend gains the `trades` and `quotes` tables and the quotes job. (`quotes` became prices of each security's unit and was dropped in migration 00011, ADR 0020.) It calls `openapi.twse.com.tw` and `www.tpex.org.tw`.
-- The Gmail filter is generated from the parsers' claims (ADR 0014), so once re-imported it forwards the monthly statements, and the daily reports stay out by their subject. Statements already in Gmail come in by applying the filter to matching conversations and exporting the label with Takeout.
+- The Gmail filter is generated from the parsers' claims (ADR 0014), so once re-imported it forwards the monthly statements, and the daily reports stay out by their subject. (The other way round since ADR 0026.) Statements already in Gmail come in by applying the filter to matching conversations and exporting the label with Takeout.
 - The accounts page lists securities accounts with their holdings and worth. The transactions page shows trades in shares.
 - A corporate action shows as a gap until some source reports it.

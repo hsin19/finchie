@@ -43,7 +43,7 @@ A detail such as a birth date or a mobile number is added when a parser first ne
 
 ### The Gmail filter comes from the parsers
 
-Which e-mails reach Finchie is decided by the Gmail filter that forwards them (ADR 0010); which ones Finchie can read, by its parsers' claims. Kept apart, they drift: a filter on `帳單 信用卡` forwards no deposit statement. So the filter is generated from the claims, in Gmail's filter export format, and committed like other generated code (`task parser:generate`, checked in CI). The backend embeds it and serves it at `/api/mail-filters.xml`, linked from the web app.
+Which e-mails reach Finchie is decided by the Gmail filter that forwards them (ADR 0010); which ones Finchie can read, by its parsers' claims. Kept apart, they drift: a filter on `帳單 信用卡` forwards no deposit statement. So the filter is generated from the claims, in Gmail's filter export format, and committed like other generated code (`task parser:generate`, checked in CI). (A parser can stay out of it and still read what is uploaded: Shin Kong Securities' monthly statement, ADR 0026.) The backend embeds it and serves it at `/api/mail-filters.xml`, linked from the web app.
 
 | Filter part | Value |
 |---|---|
