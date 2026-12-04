@@ -55,11 +55,13 @@ Until the **dependency graph** is on, `pr.yml`'s `dependency-review` job fails e
 1. Create a fine-grained personal access token for this repository only, with **Contents** and **Pull requests** read and write, and **no expiry**: an expired token keeps CI green while auto-merge silently stops.
 2. Add it as a **Dependabot** secret named `AUTOMERGE_TOKEN` (Settings → Secrets and variables → Dependabot). Dependabot PRs read Dependabot secrets, not Actions secrets.
 
-Groups whose names end in `-manual` are left for a human (see [`../dependabot.yml`](../dependabot.yml)):
+Security updates are on too (Settings → Advanced Security → Dependabot security updates). Each directory's come as one PR, its `security` group, and merge themselves the same way.
+
+Groups whose names end in `-manual` are left for a human (see [`../dependabot.yml`](../dependabot.yml)). A group takes only version updates unless it says otherwise, so a dependency in one also needs a `-security-manual` group, listed before `security`, or its security update would merge itself:
 
 | Group | Why it can't merge itself |
 |---|---|
-| `codegen-manual` (openapi-typescript) | Its output `apps/web/src/lib/api/schema.d.ts` is committed, so the web job's API-types check fails until `task web:generate` is run and committed |
+| `codegen-manual`, `codegen-security-manual` (openapi-typescript) | Its output `apps/web/src/lib/api/schema.d.ts` is committed, so the web job's API-types check fails until `task web:generate` is run and committed |
 | `images-manual` (Dockerfile base images), `compose-manual` | `check.yml` builds no images; the first real test of a new base image is a release. A new Python is not proposed at all: it moves the parser's image and `.python-version` together, by hand |
 
 Tool versions pinned in Taskfiles (`buf`, `golangci-lint`, `sqlc`, `oapi-codegen`, `gotestsum`) and the buf plugin versions in `buf.gen.yaml` are not tracked by Dependabot; bump them by hand. Keep buf plugin versions at or below the runtime libraries each service pins.

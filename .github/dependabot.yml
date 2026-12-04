@@ -1,3 +1,8 @@
+# A group takes only version updates unless it says otherwise. Security updates (on in the repository's
+# settings) come one group per directory, `security`, so the fixes for one advisory land in one PR rather
+# than one per dependency; a dependency in a -manual group has a security group of its own, listed first
+# (Dependabot puts a dependency in the first group it matches), or its security update would merge itself.
+# Docker images have no advisories, so the image groups need none.
 version: 2
 updates:
   - package-ecosystem: "uv"
@@ -27,6 +32,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: "gomod"
     directories:
@@ -54,6 +63,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: "npm"
     directory: "/apps/mailbox"
@@ -75,6 +88,10 @@ updates:
       mailbox:
         patterns:
           - "*"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: "npm"
     directory: "/apps/web"
@@ -92,6 +109,10 @@ updates:
     groups:
       # Its output is committed (apps/web/src/lib/api/schema.d.ts), so a bump can need `task web:generate`.
       codegen-manual:
+        patterns:
+          - "openapi-typescript"
+      codegen-security-manual:
+        applies-to: security-updates
         patterns:
           - "openapi-typescript"
       svelte:
@@ -120,6 +141,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   # check.yml does not build images, so a green PR says nothing about a new base image; release.yml
   # is the first to build and smoke-check it. Left for a human.
@@ -169,5 +194,9 @@ updates:
       include: "scope"
     groups:
       actions:
+        patterns:
+          - "*"
+      security:
+        applies-to: security-updates
         patterns:
           - "*"
