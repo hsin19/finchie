@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -55,6 +56,14 @@ func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse)
 		errs = append(errs, fmt.Errorf("period start: %w", err))
 	}
 	statement.ClosingDate, errs = requiredDate(s.GetClosingDate(), "closing date", errs)
+	if statement.PeriodEnd, err = optionalDate(s.GetPeriodEnd()); err != nil {
+		errs = append(errs, fmt.Errorf("period end: %w", err))
+	}
+	// Between the period's first day and the closing date (ADR 0026).
+	if end := statement.PeriodEnd; end.Valid && statement.ClosingDate.Valid &&
+		(end.Time.After(statement.ClosingDate.Time) || statement.PeriodStart.Valid && end.Time.Before(statement.PeriodStart.Time)) {
+		errs = append(errs, fmt.Errorf("period end %s is outside the period and its closing date", end.Time.Format(time.DateOnly)))
+	}
 
 	bill := s.GetCardBill()
 	if bill != nil {

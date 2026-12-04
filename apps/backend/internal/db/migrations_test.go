@@ -108,6 +108,37 @@ func TestStatementsAreKeyedByTheAccountsTheyReport(t *testing.T) {
 	}
 }
 
+func TestAMonthlySecuritiesStatementsPeriodEndsWithItsMonth(t *testing.T) {
+	pool := testdb.Empty(t)
+	ctx := t.Context()
+	if err := db.MigrateTo(ctx, pool, 31); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO documents (sha256, filename, content_type, content, status) VALUES
+			('1', 'skis.eml', 'message/rfc822', '', 'parsed'),
+			('2', 'deposit.eml', 'message/rfc822', '', 'parsed');
+		INSERT INTO statements (document_id, institution, kind, account_numbers, period_start, closing_date, balanced) VALUES
+			(1, 'skis', 'securities', '12**345', '2026-02-01', '2026-03-03', true),
+			(2, 'esun', 'deposit', '1234***890', '2026-02-01', '2026-02-28', true)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.MigrateTo(ctx, pool, 32); err != nil {
+		t.Fatal(err)
+	}
+	var securities, deposit string
+	if err := pool.QueryRow(ctx, `
+		SELECT (SELECT period_end::text FROM statements WHERE kind = 'securities'),
+		       (SELECT coalesce(period_end::text, '-') FROM statements WHERE kind = 'deposit')`).Scan(&securities, &deposit); err != nil {
+		t.Fatal(err)
+	}
+	// Its trades end with February; it closes on its holdings date. A deposit statement's period ends on
+	// its closing date.
+	if securities != "2026-02-28" || deposit != "-" {
+		t.Fatalf("period ends = %s, %s", securities, deposit)
+	}
+}
+
 func TestABackendRefusesADatabaseANewerOneMigrated(t *testing.T) {
 	pool := testdb.Empty(t)
 	ctx := t.Context()

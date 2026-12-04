@@ -70,6 +70,8 @@ def _statement(statement: Statement) -> pb.Statement:
     )
     if statement.period_start is not None:
         message.period_start.CopyFrom(_date(statement.period_start))
+    if statement.period_end is not None:
+        message.period_end.CopyFrom(_date(statement.period_end))
     if statement.card_bill is not None:
         message.card_bill.CopyFrom(_card_bill(statement.card_bill))
     return message

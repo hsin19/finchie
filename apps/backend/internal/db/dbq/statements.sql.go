@@ -166,12 +166,12 @@ func (q *Queries) GetStatement(ctx context.Context, id int64) (GetStatementRow, 
 }
 
 const insertStatement = `-- name: InsertStatement :one
-INSERT INTO statements (id, document_id, institution, kind, account_numbers, period_start, closing_date, due_date,
-                        currency, total_due, balanced)
+INSERT INTO statements (id, document_id, institution, kind, account_numbers, period_start, closing_date, period_end,
+                        due_date, currency, total_due, balanced)
 OVERRIDING SYSTEM VALUE
 VALUES (coalesce($1::bigint, nextval(pg_get_serial_sequence('statements', 'id'))),
         $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11)
+        $10, $11, $12)
 RETURNING id
 `
 
@@ -183,6 +183,7 @@ type InsertStatementParams struct {
 	AccountNumbers string
 	PeriodStart    pgtype.Date
 	ClosingDate    pgtype.Date
+	PeriodEnd      pgtype.Date
 	DueDate        pgtype.Date
 	Currency       *string
 	TotalDue       pgtype.Numeric
@@ -200,6 +201,7 @@ func (q *Queries) InsertStatement(ctx context.Context, arg InsertStatementParams
 		arg.AccountNumbers,
 		arg.PeriodStart,
 		arg.ClosingDate,
+		arg.PeriodEnd,
 		arg.DueDate,
 		arg.Currency,
 		arg.TotalDue,
@@ -462,48 +464,49 @@ func (q *Queries) ListTransactions(ctx context.Context, statementID int64) ([]Li
 	return items, nil
 }
 
-const overlappingDepositStatements = `-- name: OverlappingDepositStatements :many
-SELECT o.id, o.document_id, o.period_start, o.closing_date
+const overlappingStatements = `-- name: OverlappingStatements :many
+SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end
 FROM statements s
 JOIN statements o ON o.id <> s.id
-    AND o.kind = 'deposit'
-    AND o.period_start <= s.closing_date
-    AND o.closing_date >= s.period_start
+    AND o.kind = s.kind
+    AND o.period_start <= coalesce(s.period_end, s.closing_date)
+    AND coalesce(o.period_end, o.closing_date) >= s.period_start
 WHERE s.id = $1
   AND (EXISTS (SELECT 1 FROM transactions t WHERE t.statement_id = o.id AND t.account_id = $2 AND t.unit_id = $3)
     OR EXISTS (SELECT 1 FROM balances b WHERE b.statement_id = o.id AND b.account_id = $2 AND b.unit_id = $3))
 `
 
-type OverlappingDepositStatementsParams struct {
+type OverlappingStatementsParams struct {
 	StatementID int64
 	AccountID   int64
 	UnitID      int64
 }
 
-type OverlappingDepositStatementsRow struct {
+type OverlappingStatementsRow struct {
 	ID          int64
 	DocumentID  int64
 	PeriodStart pgtype.Date
-	ClosingDate pgtype.Date
+	PeriodEnd   pgtype.Date
 }
 
-// The other deposit statements whose periods share days with this one's and that report the account in
-// the currency: on-demand exports such as Cathay's e-passbook (ADR 0013). Statements that only adjoin,
-// as monthly ones do, share no day.
-func (q *Queries) OverlappingDepositStatements(ctx context.Context, arg OverlappingDepositStatementsParams) ([]OverlappingDepositStatementsRow, error) {
-	rows, err := q.db.Query(ctx, overlappingDepositStatements, arg.StatementID, arg.AccountID, arg.UnitID)
+// The other statements of this one's kind whose periods share days with its period and that report the
+// account in the unit: on-demand deposit exports such as Cathay's e-passbook (ADR 0013), a securities
+// account's monthly statement and its daily reports (ADR 0026). A period ends on period_end, else on the
+// closing date. Statements that only adjoin, as monthly ones do, share no day.
+func (q *Queries) OverlappingStatements(ctx context.Context, arg OverlappingStatementsParams) ([]OverlappingStatementsRow, error) {
+	rows, err := q.db.Query(ctx, overlappingStatements, arg.StatementID, arg.AccountID, arg.UnitID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []OverlappingDepositStatementsRow
+	var items []OverlappingStatementsRow
 	for rows.Next() {
-		var i OverlappingDepositStatementsRow
+		var i OverlappingStatementsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.DocumentID,
 			&i.PeriodStart,
-			&i.ClosingDate,
+			&i.PeriodEnd,
 		); err != nil {
 			return nil, err
 		}

@@ -42,7 +42,7 @@ Two statements of a securities account that share days are treated like two depo
 
 ## Consequences
 
-- `finchie.parser.v2`'s `Statement` gains `period_end`; `statements` gains `period_end`, filled for the statements stored before: a securities statement's month's last day, any other's closing date.
+- `finchie.parser.v2`'s `Statement` gains `period_end`, and `statements` a column for it, empty when the period ends on the closing date. Migration 00032 sets it for the securities statements stored before, each a month's, to the month's last day.
 - The parser gains `skis.daily`; `skis.securities` reports `period_end` and stays out of the Gmail filter.
 - The owner imports the regenerated Gmail filter once, deleting the previous one, and uploads the daily reports since 2026-12-01. Earlier ones may come too: a monthly statement stands over them.
 - With the daily reports read, a monthly statement shows the gap of `docs/known-issues.md` only when the reports of the days after its month are missing.

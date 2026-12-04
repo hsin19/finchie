@@ -13,16 +13,17 @@ WHERE institution = @institution
   AND period_start IS NOT DISTINCT FROM @period_start
   AND closing_date = @closing_date;
 
--- name: OverlappingDepositStatements :many
--- The other deposit statements whose periods share days with this one's and that report the account in
--- the currency: on-demand exports such as Cathay's e-passbook (ADR 0013). Statements that only adjoin,
--- as monthly ones do, share no day.
-SELECT o.id, o.document_id, o.period_start, o.closing_date
+-- name: OverlappingStatements :many
+-- The other statements of this one's kind whose periods share days with its period and that report the
+-- account in the unit: on-demand deposit exports such as Cathay's e-passbook (ADR 0013), a securities
+-- account's monthly statement and its daily reports (ADR 0026). A period ends on period_end, else on the
+-- closing date. Statements that only adjoin, as monthly ones do, share no day.
+SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end
 FROM statements s
 JOIN statements o ON o.id <> s.id
-    AND o.kind = 'deposit'
-    AND o.period_start <= s.closing_date
-    AND o.closing_date >= s.period_start
+    AND o.kind = s.kind
+    AND o.period_start <= coalesce(s.period_end, s.closing_date)
+    AND coalesce(o.period_end, o.closing_date) >= s.period_start
 WHERE s.id = @statement_id
   AND (EXISTS (SELECT 1 FROM transactions t WHERE t.statement_id = o.id AND t.account_id = @account_id AND t.unit_id = @unit_id)
     OR EXISTS (SELECT 1 FROM balances b WHERE b.statement_id = o.id AND b.account_id = @account_id AND b.unit_id = @unit_id));
@@ -51,12 +52,12 @@ WHERE b.statement_id = @statement_id::bigint
 -- name: InsertStatement :one
 -- The bill's columns are null for a deposit statement (ADR 0013). With `id`, a re-parsed statement keeps
 -- the id it had, so its page and the links to it keep working; without, it takes the next.
-INSERT INTO statements (id, document_id, institution, kind, account_numbers, period_start, closing_date, due_date,
-                        currency, total_due, balanced)
+INSERT INTO statements (id, document_id, institution, kind, account_numbers, period_start, closing_date, period_end,
+                        due_date, currency, total_due, balanced)
 OVERRIDING SYSTEM VALUE
 VALUES (coalesce(sqlc.narg(id)::bigint, nextval(pg_get_serial_sequence('statements', 'id'))),
-        @document_id, @institution, @kind, @account_numbers, @period_start, @closing_date, @due_date, @currency,
-        @total_due, @balanced)
+        @document_id, @institution, @kind, @account_numbers, @period_start, @closing_date, @period_end, @due_date,
+        @currency, @total_due, @balanced)
 RETURNING id;
 
 -- name: InsertTransactions :copyfrom

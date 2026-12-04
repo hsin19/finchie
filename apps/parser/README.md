@@ -11,7 +11,7 @@ Stateless gRPC service that turns a statement e-mail into the accounts it report
 
 ## The statement
 
-One model for every kind of statement (`model.py`), mirroring `finchie.parser.v2` field by field; `convert.py` maps it mechanically. A `Statement` is the institution, the first day it covers (`period_start`, none for a card bill), the day it closes on (`closing_date`), its `AccountReport`s (each account once, all its units together: kind, number, name, `Balance`s, `Line`s, `Expiry`s, and of points each program's `LapseRule` where its terms are known: months after a bill's closing, or a yearly purge), its `Check`s, and a `CardBill` for a card bill only. Every amount is as printed, a `Decimal` (ADR 0004); a line's sign is as the account sees it.
+One model for every kind of statement (`model.py`), mirroring `finchie.parser.v2` field by field; `convert.py` maps it mechanically. A `Statement` is the institution, the first day it covers (`period_start`, none for a card bill), the day it closes on (`closing_date`), the last day it lists every line of when that is not the closing date (`period_end`, ADR 0026), its `AccountReport`s (each account once, all its units together: kind, number, name, `Balance`s, `Line`s, `Expiry`s, and of points each program's `LapseRule` where its terms are known: months after a bill's closing, or a yearly purge), its `Check`s, and a `CardBill` for a card bill only. Every amount is as printed, a `Decimal` (ADR 0004); a line's sign is as the account sees it.
 
 | Kind | Accounts | Balances | Lines | Checks |
 |---|---|---|---|---|

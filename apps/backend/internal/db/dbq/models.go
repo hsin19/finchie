@@ -163,6 +163,7 @@ type Statement struct {
 	PaidOn         pgtype.Date
 	PaidBy         *int64
 	AccountNumbers string
+	PeriodEnd      pgtype.Date
 }
 
 type StatementCheck struct {

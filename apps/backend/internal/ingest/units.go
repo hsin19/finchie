@@ -67,12 +67,18 @@ func (a storedAccount) unitID(units map[string]int64, symbol string) int64 {
 	return units[domain.Symbol(a.account.Kind.UnitKind(), symbol)]
 }
 
-// balanceUnits are the units the account reports a balance in, each once, in order.
-func (a storedAccount) balanceUnits() []string {
+// reportedUnits are the units the account reports a balance or a line in, each once, in order: a
+// security bought and sold within a statement's period has lines and no holding.
+func (a storedAccount) reportedUnits() []string {
 	var units []string
 	for _, b := range a.balances {
 		if !slices.Contains(units, b.unit) {
 			units = append(units, b.unit)
+		}
+	}
+	for _, l := range a.lines {
+		if !slices.Contains(units, l.unit) {
+			units = append(units, l.unit)
 		}
 	}
 	return units

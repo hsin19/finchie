@@ -160,6 +160,8 @@ class Statement:
     accounts: list[AccountReport]
     checks: list[Check] = field(default_factory=list)
     card_bill: CardBill | None = None
+    # The last day it lists every line of, when not the closing date (ADR 0026).
+    period_end: date | None = None
 
     @property
     def balanced(self) -> bool:

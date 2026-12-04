@@ -85,6 +85,7 @@ FULL = Statement(
     institution="hsbc",
     period_start=date(2026, 9, 1),
     closing_date=DAY,
+    period_end=date(2026, 9, 30),
     accounts=[
         report(AccountKind.CREDIT_CARD, CARD_LINE),
         report(AccountKind.DEPOSIT, DEPOSIT_LINE),
@@ -197,6 +198,7 @@ def test_unset_optional_fields_are_left_out() -> None:
     statement = Statement("hsbc", None, DAY, accounts)
     out = sent(statement)
     assert not out.HasField("period_start")
+    assert not out.HasField("period_end")
     assert not out.HasField("card_bill")
     assert list(out.checks) == []
     card, deposit_out, trade = out.accounts[0].lines

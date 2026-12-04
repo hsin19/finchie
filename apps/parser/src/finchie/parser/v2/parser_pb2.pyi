@@ -147,20 +147,22 @@ class ParseDocumentResponse(_message.Message):
     def __init__(self, parser: _Optional[str] = ..., parser_version: _Optional[str] = ..., statement: _Optional[_Union[Statement, _Mapping]] = ..., warnings: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Statement(_message.Message):
-    __slots__ = ("institution", "period_start", "closing_date", "accounts", "checks", "card_bill")
+    __slots__ = ("institution", "period_start", "closing_date", "period_end", "accounts", "checks", "card_bill")
     INSTITUTION_FIELD_NUMBER: _ClassVar[int]
     PERIOD_START_FIELD_NUMBER: _ClassVar[int]
     CLOSING_DATE_FIELD_NUMBER: _ClassVar[int]
+    PERIOD_END_FIELD_NUMBER: _ClassVar[int]
     ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
     CHECKS_FIELD_NUMBER: _ClassVar[int]
     CARD_BILL_FIELD_NUMBER: _ClassVar[int]
     institution: str
     period_start: _date_pb2.Date
     closing_date: _date_pb2.Date
+    period_end: _date_pb2.Date
     accounts: _containers.RepeatedCompositeFieldContainer[AccountReport]
     checks: _containers.RepeatedCompositeFieldContainer[Check]
     card_bill: CardBill
-    def __init__(self, institution: _Optional[str] = ..., period_start: _Optional[_Union[_date_pb2.Date, _Mapping]] = ..., closing_date: _Optional[_Union[_date_pb2.Date, _Mapping]] = ..., accounts: _Optional[_Iterable[_Union[AccountReport, _Mapping]]] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., card_bill: _Optional[_Union[CardBill, _Mapping]] = ...) -> None: ...
+    def __init__(self, institution: _Optional[str] = ..., period_start: _Optional[_Union[_date_pb2.Date, _Mapping]] = ..., closing_date: _Optional[_Union[_date_pb2.Date, _Mapping]] = ..., period_end: _Optional[_Union[_date_pb2.Date, _Mapping]] = ..., accounts: _Optional[_Iterable[_Union[AccountReport, _Mapping]]] = ..., checks: _Optional[_Iterable[_Union[Check, _Mapping]]] = ..., card_bill: _Optional[_Union[CardBill, _Mapping]] = ...) -> None: ...
 
 class CardBill(_message.Message):
     __slots__ = ("due_date", "currency", "total_due")

@@ -100,7 +100,11 @@ func TestConvertRejectsResponsesThatBreakTheContract(t *testing.T) {
 		"a yearly purge after month 13": func(s *parserv2.Statement) {
 			s.Accounts[0].LapseRules = []*parserv2.LapseRule{{Unit: "e point", Rule: &parserv2.LapseRule_YearlyPurge{YearlyPurge: &parserv2.YearlyPurge{LastMonth: 13, Years: 2}}}}
 		},
-		"no accounts": func(s *parserv2.Statement) { s.Accounts = nil },
+		"no accounts":                            func(s *parserv2.Statement) { s.Accounts = nil },
+		"a period ending after its closing date": func(s *parserv2.Statement) { s.PeriodEnd = pt.Day(10, 22) },
+		"a period ending before it starts": func(s *parserv2.Statement) {
+			s.PeriodStart, s.PeriodEnd = pt.Day(9, 22), pt.Day(9, 21)
+		},
 	}
 	for name, breakIt := range cases {
 		t.Run(name, func(t *testing.T) {

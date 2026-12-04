@@ -122,6 +122,10 @@ message Statement {
   // The day it closes on: a bill's closing date, a deposit statement's last
   // day, a securities statement's holdings date.
   google.type.Date closing_date = 3;
+  // The last day the statement lists every line of, when it is not the closing
+  // date: a monthly securities statement's trades end with the month, while
+  // its holdings print a few days into the next (ADR 0026).
+  google.type.Date period_end = 7;
   // Each account once, all its units together.
   repeated AccountReport accounts = 4;
   // Every figure the statement prints that its lines can be checked against.

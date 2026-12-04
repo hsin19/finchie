@@ -191,17 +191,18 @@ func insert(ctx context.Context, queries *dbq.Queries, result stored) error {
 		return fmt.Errorf("insert lines: %w", err)
 	}
 
-	switch result.statement.Kind {
-	case domain.Deposit:
-		this := span{id: statementID, documentID: result.statement.DocumentID, start: result.statement.PeriodStart.Time, end: result.statement.ClosingDate.Time}
+	if kind := result.statement.Kind; kind == domain.Deposit || kind == domain.Securities {
+		// Before a securities statement's holdings are worked out: a report another stands over has none.
+		this := span{id: statementID, documentID: result.statement.DocumentID, start: result.statement.PeriodStart.Time, end: periodEnd(result.statement).Time}
 		for _, account := range found {
-			for _, unit := range account.balanceUnits() {
+			for _, unit := range account.reportedUnits() {
 				if err := trimOverlaps(ctx, queries, this, account.id, account.unitID(account.units, unit)); err != nil {
 					return err
 				}
 			}
 		}
-	case domain.Securities:
+	}
+	if result.statement.Kind == domain.Securities {
 		accountIDs := make([]int64, 0, len(found))
 		for _, account := range found {
 			accountIDs = append(accountIDs, account.id)
@@ -211,6 +212,15 @@ func insert(ctx context.Context, queries *dbq.Queries, result stored) error {
 		}
 	}
 	return nil
+}
+
+// periodEnd is the last day the statement lists every line of: its closing date unless it says otherwise
+// (ADR 0026).
+func periodEnd(statement dbq.InsertStatementParams) pgtype.Date {
+	if statement.PeriodEnd.Valid {
+		return statement.PeriodEnd
+	}
+	return statement.ClosingDate
 }
 
 // foundAccount is what a statement reports of an account, with the account and its units found.
