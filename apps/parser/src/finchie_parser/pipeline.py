@@ -42,7 +42,7 @@ def parse_document(
         _check(wanted)
         with _tracer.start_as_current_span("parse", attributes={"finchie.parser.name": parser.name}):
             parsed = parser.parse(document, _WantedOcr(ocr, wanted) if ocr is not None else None)
-    return ParseResult(parser.name, parser.version, parsed.statement, parsed.warnings)
+    return ParseResult(parser.name, parser.version, parsed.statement, parsed.warnings, mail.date)
 
 
 class _WantedOcr:

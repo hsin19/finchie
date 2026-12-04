@@ -1,7 +1,7 @@
 """Internal model -> generated proto messages, field by field. Every enum value has its proto value, and every
 field of the model reaches the wire (test_convert.py checks both)."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import assert_never
 
@@ -33,12 +33,15 @@ _LINE_KINDS = {k: pb.LineKind.Value(f"LINE_KIND_{k.name}") for k in LineKind}
 
 
 def to_response(result: ParseResult) -> pb.ParseDocumentResponse:
-    return pb.ParseDocumentResponse(
+    response = pb.ParseDocumentResponse(
         parser=result.parser,
         parser_version=result.parser_version,
         statement=_statement(result.statement),
         warnings=result.warnings,
     )
+    if result.sent_at is not None:
+        response.sent_at.CopyFrom(_timestamp(result.sent_at))
+    return response
 
 
 def to_open_response(opened: OpenedDocument) -> pb.OpenDocumentResponse:
@@ -55,10 +58,14 @@ def to_open_response(opened: OpenedDocument) -> pb.OpenDocumentResponse:
         pb.Email(sender=mail.sender, recipient=mail.recipient, subject=mail.subject, html=mail.html, text=mail.text)
     )
     if mail.date is not None:
-        stamp = timestamp_pb2.Timestamp()
-        stamp.FromDatetime(mail.date)
-        response.email.date.CopyFrom(stamp)
+        response.email.date.CopyFrom(_timestamp(mail.date))
     return response
+
+
+def _timestamp(moment: datetime) -> timestamp_pb2.Timestamp:
+    stamp = timestamp_pb2.Timestamp()
+    stamp.FromDatetime(moment)
+    return stamp
 
 
 def _statement(statement: Statement) -> pb.Statement:

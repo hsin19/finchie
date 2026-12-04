@@ -110,6 +110,10 @@ message ParseDocumentResponse {
   // Problems that did not stop parsing, e.g. OCR text that could not be read.
   // A figure that does not add up is a Check, never a warning.
   repeated string warnings = 4;
+  // When the bank sent the e-mail, by its Date header (the original's when
+  // forwarded); unset when it has none. Of two statements of an account that
+  // cover the same days, the one sent later stands (ADR 0026).
+  google.protobuf.Timestamp sent_at = 5;
 }
 
 // What one statement reports.

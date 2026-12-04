@@ -135,16 +135,18 @@ class File(_message.Message):
     def __init__(self, filename: _Optional[str] = ..., content_type: _Optional[str] = ..., content: _Optional[bytes] = ..., locked: _Optional[bool] = ..., primary: _Optional[bool] = ...) -> None: ...
 
 class ParseDocumentResponse(_message.Message):
-    __slots__ = ("parser", "parser_version", "statement", "warnings")
+    __slots__ = ("parser", "parser_version", "statement", "warnings", "sent_at")
     PARSER_FIELD_NUMBER: _ClassVar[int]
     PARSER_VERSION_FIELD_NUMBER: _ClassVar[int]
     STATEMENT_FIELD_NUMBER: _ClassVar[int]
     WARNINGS_FIELD_NUMBER: _ClassVar[int]
+    SENT_AT_FIELD_NUMBER: _ClassVar[int]
     parser: str
     parser_version: str
     statement: Statement
     warnings: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, parser: _Optional[str] = ..., parser_version: _Optional[str] = ..., statement: _Optional[_Union[Statement, _Mapping]] = ..., warnings: _Optional[_Iterable[str]] = ...) -> None: ...
+    sent_at: _timestamp_pb2.Timestamp
+    def __init__(self, parser: _Optional[str] = ..., parser_version: _Optional[str] = ..., statement: _Optional[_Union[Statement, _Mapping]] = ..., warnings: _Optional[_Iterable[str]] = ..., sent_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Statement(_message.Message):
     __slots__ = ("institution", "period_start", "closing_date", "period_end", "accounts", "checks", "card_bill")

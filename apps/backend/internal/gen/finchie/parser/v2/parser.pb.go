@@ -667,7 +667,11 @@ type ParseDocumentResponse struct {
 	Statement     *Statement `protobuf:"bytes,3,opt,name=statement,proto3" json:"statement,omitempty"`
 	// Problems that did not stop parsing, e.g. OCR text that could not be read.
 	// A figure that does not add up is a Check, never a warning.
-	Warnings      []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Warnings []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	// When the bank sent the e-mail, by its Date header (the original's when
+	// forwarded); unset when it has none. Of two statements of an account that
+	// cover the same days, the one sent later stands (ADR 0026).
+	SentAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -726,6 +730,13 @@ func (x *ParseDocumentResponse) GetStatement() *Statement {
 func (x *ParseDocumentResponse) GetWarnings() []string {
 	if x != nil {
 		return x.Warnings
+	}
+	return nil
+}
+
+func (x *ParseDocumentResponse) GetSentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SentAt
 	}
 	return nil
 }
@@ -1778,12 +1789,13 @@ const file_finchie_parser_v2_parser_proto_rawDesc = "" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x18\n" +
 	"\acontent\x18\x03 \x01(\fR\acontent\x12\x16\n" +
 	"\x06locked\x18\x04 \x01(\bR\x06locked\x12\x18\n" +
-	"\aprimary\x18\x05 \x01(\bR\aprimary\"\xae\x01\n" +
+	"\aprimary\x18\x05 \x01(\bR\aprimary\"\xe3\x01\n" +
 	"\x15ParseDocumentResponse\x12\x16\n" +
 	"\x06parser\x18\x01 \x01(\tR\x06parser\x12%\n" +
 	"\x0eparser_version\x18\x02 \x01(\tR\rparserVersion\x12:\n" +
 	"\tstatement\x18\x03 \x01(\v2\x1c.finchie.parser.v2.StatementR\tstatement\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"\xf5\x02\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x123\n" +
+	"\asent_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\"\xf5\x02\n" +
 	"\tStatement\x12 \n" +
 	"\vinstitution\x18\x01 \x01(\tR\vinstitution\x124\n" +
 	"\fperiod_start\x18\x02 \x01(\v2\x11.google.type.DateR\vperiodStart\x124\n" +
@@ -1937,52 +1949,53 @@ var file_finchie_parser_v2_parser_proto_depIdxs = []int32{
 	9,  // 2: finchie.parser.v2.OpenDocumentResponse.files:type_name -> finchie.parser.v2.File
 	23, // 3: finchie.parser.v2.Email.date:type_name -> google.protobuf.Timestamp
 	11, // 4: finchie.parser.v2.ParseDocumentResponse.statement:type_name -> finchie.parser.v2.Statement
-	24, // 5: finchie.parser.v2.Statement.period_start:type_name -> google.type.Date
-	24, // 6: finchie.parser.v2.Statement.closing_date:type_name -> google.type.Date
-	24, // 7: finchie.parser.v2.Statement.period_end:type_name -> google.type.Date
-	13, // 8: finchie.parser.v2.Statement.accounts:type_name -> finchie.parser.v2.AccountReport
-	22, // 9: finchie.parser.v2.Statement.checks:type_name -> finchie.parser.v2.Check
-	12, // 10: finchie.parser.v2.Statement.card_bill:type_name -> finchie.parser.v2.CardBill
-	24, // 11: finchie.parser.v2.CardBill.due_date:type_name -> google.type.Date
-	25, // 12: finchie.parser.v2.CardBill.total_due:type_name -> google.type.Decimal
-	0,  // 13: finchie.parser.v2.AccountReport.kind:type_name -> finchie.parser.v2.AccountKind
-	14, // 14: finchie.parser.v2.AccountReport.balances:type_name -> finchie.parser.v2.Balance
-	15, // 15: finchie.parser.v2.AccountReport.lines:type_name -> finchie.parser.v2.Line
-	19, // 16: finchie.parser.v2.AccountReport.expiries:type_name -> finchie.parser.v2.Expiry
-	20, // 17: finchie.parser.v2.AccountReport.lapse_rules:type_name -> finchie.parser.v2.LapseRule
-	24, // 18: finchie.parser.v2.Balance.as_of:type_name -> google.type.Date
-	25, // 19: finchie.parser.v2.Balance.amount:type_name -> google.type.Decimal
-	24, // 20: finchie.parser.v2.Line.date:type_name -> google.type.Date
-	25, // 21: finchie.parser.v2.Line.amount:type_name -> google.type.Decimal
-	1,  // 22: finchie.parser.v2.Line.kind:type_name -> finchie.parser.v2.LineKind
-	16, // 23: finchie.parser.v2.Line.card:type_name -> finchie.parser.v2.CardLine
-	17, // 24: finchie.parser.v2.Line.deposit:type_name -> finchie.parser.v2.DepositLine
-	18, // 25: finchie.parser.v2.Line.trade:type_name -> finchie.parser.v2.Trade
-	24, // 26: finchie.parser.v2.CardLine.posting_date:type_name -> google.type.Date
-	25, // 27: finchie.parser.v2.CardLine.original_amount:type_name -> google.type.Decimal
-	25, // 28: finchie.parser.v2.DepositLine.balance:type_name -> google.type.Decimal
-	25, // 29: finchie.parser.v2.Trade.price:type_name -> google.type.Decimal
-	25, // 30: finchie.parser.v2.Trade.amount:type_name -> google.type.Decimal
-	25, // 31: finchie.parser.v2.Trade.fee:type_name -> google.type.Decimal
-	25, // 32: finchie.parser.v2.Trade.tax:type_name -> google.type.Decimal
-	25, // 33: finchie.parser.v2.Trade.net:type_name -> google.type.Decimal
-	25, // 34: finchie.parser.v2.Trade.prepaid:type_name -> google.type.Decimal
-	25, // 35: finchie.parser.v2.Expiry.amount:type_name -> google.type.Decimal
-	24, // 36: finchie.parser.v2.Expiry.by:type_name -> google.type.Date
-	21, // 37: finchie.parser.v2.LapseRule.yearly_purge:type_name -> finchie.parser.v2.YearlyPurge
-	25, // 38: finchie.parser.v2.Check.computed:type_name -> google.type.Decimal
-	25, // 39: finchie.parser.v2.Check.stated:type_name -> google.type.Decimal
-	5,  // 40: finchie.parser.v2.ParserService.ParseDocument:input_type -> finchie.parser.v2.ParseDocumentRequest
-	6,  // 41: finchie.parser.v2.ParserService.OpenDocument:input_type -> finchie.parser.v2.OpenDocumentRequest
-	2,  // 42: finchie.parser.v2.ParserService.DescribeParsers:input_type -> finchie.parser.v2.DescribeParsersRequest
-	10, // 43: finchie.parser.v2.ParserService.ParseDocument:output_type -> finchie.parser.v2.ParseDocumentResponse
-	7,  // 44: finchie.parser.v2.ParserService.OpenDocument:output_type -> finchie.parser.v2.OpenDocumentResponse
-	3,  // 45: finchie.parser.v2.ParserService.DescribeParsers:output_type -> finchie.parser.v2.DescribeParsersResponse
-	43, // [43:46] is the sub-list for method output_type
-	40, // [40:43] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	23, // 5: finchie.parser.v2.ParseDocumentResponse.sent_at:type_name -> google.protobuf.Timestamp
+	24, // 6: finchie.parser.v2.Statement.period_start:type_name -> google.type.Date
+	24, // 7: finchie.parser.v2.Statement.closing_date:type_name -> google.type.Date
+	24, // 8: finchie.parser.v2.Statement.period_end:type_name -> google.type.Date
+	13, // 9: finchie.parser.v2.Statement.accounts:type_name -> finchie.parser.v2.AccountReport
+	22, // 10: finchie.parser.v2.Statement.checks:type_name -> finchie.parser.v2.Check
+	12, // 11: finchie.parser.v2.Statement.card_bill:type_name -> finchie.parser.v2.CardBill
+	24, // 12: finchie.parser.v2.CardBill.due_date:type_name -> google.type.Date
+	25, // 13: finchie.parser.v2.CardBill.total_due:type_name -> google.type.Decimal
+	0,  // 14: finchie.parser.v2.AccountReport.kind:type_name -> finchie.parser.v2.AccountKind
+	14, // 15: finchie.parser.v2.AccountReport.balances:type_name -> finchie.parser.v2.Balance
+	15, // 16: finchie.parser.v2.AccountReport.lines:type_name -> finchie.parser.v2.Line
+	19, // 17: finchie.parser.v2.AccountReport.expiries:type_name -> finchie.parser.v2.Expiry
+	20, // 18: finchie.parser.v2.AccountReport.lapse_rules:type_name -> finchie.parser.v2.LapseRule
+	24, // 19: finchie.parser.v2.Balance.as_of:type_name -> google.type.Date
+	25, // 20: finchie.parser.v2.Balance.amount:type_name -> google.type.Decimal
+	24, // 21: finchie.parser.v2.Line.date:type_name -> google.type.Date
+	25, // 22: finchie.parser.v2.Line.amount:type_name -> google.type.Decimal
+	1,  // 23: finchie.parser.v2.Line.kind:type_name -> finchie.parser.v2.LineKind
+	16, // 24: finchie.parser.v2.Line.card:type_name -> finchie.parser.v2.CardLine
+	17, // 25: finchie.parser.v2.Line.deposit:type_name -> finchie.parser.v2.DepositLine
+	18, // 26: finchie.parser.v2.Line.trade:type_name -> finchie.parser.v2.Trade
+	24, // 27: finchie.parser.v2.CardLine.posting_date:type_name -> google.type.Date
+	25, // 28: finchie.parser.v2.CardLine.original_amount:type_name -> google.type.Decimal
+	25, // 29: finchie.parser.v2.DepositLine.balance:type_name -> google.type.Decimal
+	25, // 30: finchie.parser.v2.Trade.price:type_name -> google.type.Decimal
+	25, // 31: finchie.parser.v2.Trade.amount:type_name -> google.type.Decimal
+	25, // 32: finchie.parser.v2.Trade.fee:type_name -> google.type.Decimal
+	25, // 33: finchie.parser.v2.Trade.tax:type_name -> google.type.Decimal
+	25, // 34: finchie.parser.v2.Trade.net:type_name -> google.type.Decimal
+	25, // 35: finchie.parser.v2.Trade.prepaid:type_name -> google.type.Decimal
+	25, // 36: finchie.parser.v2.Expiry.amount:type_name -> google.type.Decimal
+	24, // 37: finchie.parser.v2.Expiry.by:type_name -> google.type.Date
+	21, // 38: finchie.parser.v2.LapseRule.yearly_purge:type_name -> finchie.parser.v2.YearlyPurge
+	25, // 39: finchie.parser.v2.Check.computed:type_name -> google.type.Decimal
+	25, // 40: finchie.parser.v2.Check.stated:type_name -> google.type.Decimal
+	5,  // 41: finchie.parser.v2.ParserService.ParseDocument:input_type -> finchie.parser.v2.ParseDocumentRequest
+	6,  // 42: finchie.parser.v2.ParserService.OpenDocument:input_type -> finchie.parser.v2.OpenDocumentRequest
+	2,  // 43: finchie.parser.v2.ParserService.DescribeParsers:input_type -> finchie.parser.v2.DescribeParsersRequest
+	10, // 44: finchie.parser.v2.ParserService.ParseDocument:output_type -> finchie.parser.v2.ParseDocumentResponse
+	7,  // 45: finchie.parser.v2.ParserService.OpenDocument:output_type -> finchie.parser.v2.OpenDocumentResponse
+	3,  // 46: finchie.parser.v2.ParserService.DescribeParsers:output_type -> finchie.parser.v2.DescribeParsersResponse
+	44, // [44:47] is the sub-list for method output_type
+	41, // [41:44] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_finchie_parser_v2_parser_proto_init() }

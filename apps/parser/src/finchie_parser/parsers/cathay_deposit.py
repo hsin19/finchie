@@ -41,7 +41,7 @@ class _Entry:
 
 class CathayDepositParser(StatementParser):
     name = "cathay.deposit"
-    version = "3"
+    version = "4"
     institution = "cathay"
     # 【國泰世華銀行】電子存摺, from service@pxbillrc01.cathaybk.com.tw.
     sender_domains = ("cathaybk.com.tw",)

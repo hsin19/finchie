@@ -1,5 +1,6 @@
 import re
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fakes import FAKE_STATEMENT, FakeOcr, FakeParser
@@ -41,6 +42,13 @@ def test_known_attachment_name_wins_over_other_pdfs() -> None:
     assert parser.parsed == ["FAKE_202604.pdf"]
     assert (result.parser, result.parser_version, result.warnings) == ("fake.statement", "7", ["a warning"])
     assert result.statement is FAKE_STATEMENT
+
+
+def test_the_result_says_when_the_bank_sent_the_email_if_it_does() -> None:
+    result, _ = run(email_with(pdf("FAKE_1.pdf", STATEMENT_PDF), date="Fri, 06 Nov 2026 09:30:00 +0800"))
+    assert result.sent_at == datetime(2026, 11, 6, 9, 30, tzinfo=timezone(timedelta(hours=8)))
+    result, _ = run(email_with(pdf("FAKE_1.pdf", STATEMENT_PDF)))
+    assert result.sent_at is None
 
 
 def test_an_email_no_parser_claims_is_unsupported_even_with_its_statement_attached() -> None:

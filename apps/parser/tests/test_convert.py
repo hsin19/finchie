@@ -2,7 +2,7 @@
 Amounts are synthetic (ADR 0006)."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from enum import Enum
 
@@ -121,7 +121,9 @@ def sent(statement: Statement) -> pb.Statement:
 
 
 def test_every_field_of_a_statement_reaches_the_proto() -> None:
-    response = convert.to_response(ParseResult("x.y", "1", FULL, ["a warning"]))
+    sent_at = datetime(2026, 10, 2, 9, 30, 0, 500, tzinfo=UTC)
+    response = convert.to_response(ParseResult("x.y", "1", FULL, ["a warning"], sent_at))
+    assert response.sent_at.ToDatetime(tzinfo=UTC) == sent_at
     assert unset_fields(response) == []
     details = {line.WhichOneof("detail") for account in response.statement.accounts for line in account.lines}
     assert details == {"card", "deposit", "trade", None}
@@ -196,6 +198,7 @@ def test_unset_optional_fields_are_left_out() -> None:
     buy = replace(TRADE_LINE, detail=replace(TRADE, prepaid=None))
     accounts = [AccountReport(AccountKind.CREDIT_CARD, "", "", lines=[payment, deposit, buy])]
     statement = Statement("hsbc", None, DAY, accounts)
+    assert not convert.to_response(ParseResult("x.y", "1", statement)).HasField("sent_at")
     out = sent(statement)
     assert not out.HasField("period_start")
     assert not out.HasField("period_end")

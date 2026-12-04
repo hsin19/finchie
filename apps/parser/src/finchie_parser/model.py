@@ -3,7 +3,7 @@ its balances on a day and the lines between, the figures it can be checked again
 has. `convert.py` maps it to the proto field by field; the proto's comments define each field."""
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 
@@ -179,3 +179,5 @@ class ParseResult:
     parser_version: str
     statement: Statement
     warnings: list[str] = field(default_factory=list)
+    # When the bank sent the e-mail, if it says (ADR 0026).
+    sent_at: datetime | None = None

@@ -37,13 +37,18 @@ def _save(pdf: pikepdf.Pdf, user_password: str | None) -> bytes:
 
 
 def email_with(
-    *attachments: tuple[str, str, bytes], sender: str = "statements@bank.example", subject: str = "範例銀行 電子帳單"
+    *attachments: tuple[str, str, bytes],
+    sender: str = "statements@bank.example",
+    subject: str = "範例銀行 電子帳單",
+    date: str | None = None,
 ) -> bytes:
     """attachments: (filename, content type, data)."""
     message = EmailMessage()
     message["From"] = sender
     message["To"] = "someone@example.com"
     message["Subject"] = subject
+    if date is not None:
+        message["Date"] = date
     message.set_content("See attachment.")
     for filename, content_type, data in attachments:
         maintype, subtype = content_type.split("/")
