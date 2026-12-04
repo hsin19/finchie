@@ -17,20 +17,38 @@ import (
 // twice and the owner never has to pick dates that do not overlap.
 
 // span is a statement's period, its place among those it may overlap: from its first day to the last it
-// lists every line of, which a monthly securities statement closes days after (ADR 0026).
+// lists every line of, which a monthly securities statement closes days after (ADR 0026), and when it was
+// sent.
 type span struct {
 	id, documentID      int64
 	start, end, closing time.Time
+	sent                pgtype.Timestamptz
 }
 
-// keeps reports whether a's lines and balances stand over the days it shares with b: the statement whose
-// period ends later, since an export's last day may have been taken before that day ended, and a monthly
-// statement covers its month's daily reports; of two ending the same day, the one closing later, as a
-// monthly statement does after the report of its month's last day; then the later document. None depends
-// on the order the statements are stored in, so storing or re-parsing them in any order gives the same
-// lines.
+// keeps reports whether a's lines and balances stand over the days it shares with b: the statement sent
+// later, which has seen what the other had and any correction since (ADR 0026). Where neither says when it
+// was sent, or both say the same, the one whose period ends later, since an export's last day may have
+// been taken before that day ended; of two ending the same day, the one closing later, as a monthly
+// securities statement does after the report of its month's last day; then the later document. None
+// depends on the order the statements are stored in, so storing or re-parsing them in any order gives the
+// same lines.
 func keeps(a, b span) bool {
-	return cmp.Or(a.end.Compare(b.end), a.closing.Compare(b.closing), cmp.Compare(a.documentID, b.documentID)) > 0
+	return cmp.Or(compareSent(a.sent, b.sent), a.end.Compare(b.end), a.closing.Compare(b.closing),
+		cmp.Compare(a.documentID, b.documentID)) > 0
+}
+
+// compareSent orders two statements by when they were sent, one that does not say first: an e-mail
+// without a Date header, or a statement stored before its time was kept and not parsed again since.
+func compareSent(a, b pgtype.Timestamptz) int {
+	switch {
+	case a.Valid && b.Valid:
+		return a.Time.Compare(b.Time)
+	case a.Valid:
+		return 1
+	case b.Valid:
+		return -1
+	}
+	return 0
 }
 
 // trimOverlaps works out, for the account in the unit, or in every unit when none is given, every pair
@@ -44,7 +62,9 @@ func trimOverlaps(ctx context.Context, queries *dbq.Queries, this span, accountI
 		return fmt.Errorf("overlapping statements: %w", err)
 	}
 	for _, o := range others {
-		keeper, other := this, span{id: o.ID, documentID: o.DocumentID, start: o.PeriodStart.Time, end: o.PeriodEnd.Time, closing: o.ClosingDate.Time}
+		keeper, other := this, span{
+			id: o.ID, documentID: o.DocumentID, start: o.PeriodStart.Time, end: o.PeriodEnd.Time, closing: o.ClosingDate.Time, sent: o.SentAt,
+		}
 		if keeps(other, this) {
 			keeper, other = other, this
 		}

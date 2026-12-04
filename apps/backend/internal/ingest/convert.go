@@ -56,6 +56,13 @@ func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse)
 		errs = append(errs, fmt.Errorf("period start: %w", err))
 	}
 	statement.ClosingDate, errs = requiredDate(s.GetClosingDate(), "closing date", errs)
+	if sent := response.GetSentAt(); sent != nil {
+		if err := sent.CheckValid(); err != nil {
+			errs = append(errs, fmt.Errorf("sent at: %w", err))
+		} else {
+			statement.SentAt = pgtype.Timestamptz{Time: sent.AsTime(), Valid: true}
+		}
+	}
 	if statement.PeriodEnd, err = optionalDate(s.GetPeriodEnd()); err != nil {
 		errs = append(errs, fmt.Errorf("period end: %w", err))
 	}

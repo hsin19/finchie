@@ -107,8 +107,8 @@ func spendCheckAgain(ctx context.Context, queries *dbq.Queries, before []dbq.New
 }
 
 // replace deletes what the document derived before and, when another document already holds the same
-// statement, returns that document. A re-parse keeps the statement's id: its page and the links to it stay
-// where they were.
+// statement and this one's e-mail was not sent later, returns that document. A re-parse keeps the
+// statement's id, and so does a statement taken over: its page and the links to it stay where they were.
 func replace(ctx context.Context, queries *dbq.Queries, documentID int64, statement *dbq.InsertStatementParams) (*int64, error) {
 	// Before deleting anything: relinking (in Store, and in a statement stored at the same time) updates
 	// every linked line, so taking the lock only then would let each side hold rows the other waits for.
@@ -130,13 +130,26 @@ func replace(ctx context.Context, queries *dbq.Queries, documentID int64, statem
 		ClosingDate:    statement.ClosingDate,
 	})
 	switch {
-	case err == nil:
-		return &existing.DocumentID, nil
 	case errors.Is(err, pgx.ErrNoRows):
 		return nil, nil
-	default:
+	case err != nil:
 		return nil, fmt.Errorf("find statement: %w", err)
+	case compareSent(statement.SentAt, existing.SentAt) <= 0:
+		return &existing.DocumentID, nil
 	}
+	// Its e-mail was sent later, so it may carry a correction: it takes the statement over, as it would the
+	// days two statements share (ADR 0026), keeping its id unless it had one of its own. The document that
+	// held it becomes its duplicate, with those that were that one's.
+	if _, err := queries.DeleteStatementsForDocument(ctx, existing.DocumentID); err != nil {
+		return nil, fmt.Errorf("delete the statement taken over: %w", err)
+	}
+	if statement.ID == nil {
+		statement.ID = &existing.ID
+	}
+	if err := queries.HandOverStatement(ctx, dbq.HandOverStatementParams{DocumentID: existing.DocumentID, Holder: documentID}); err != nil {
+		return nil, fmt.Errorf("hand over statement: %w", err)
+	}
+	return nil, nil
 }
 
 // insert stores the statement and what it reports of each account, then what its kind derives from them.
@@ -194,6 +207,7 @@ func insert(ctx context.Context, queries *dbq.Queries, result stored) error {
 	this := span{
 		id: statementID, documentID: result.statement.DocumentID,
 		start: result.statement.PeriodStart.Time, end: periodEnd(result.statement).Time, closing: result.statement.ClosingDate.Time,
+		sent: result.statement.SentAt,
 	}
 	switch result.statement.Kind {
 	case domain.Deposit:

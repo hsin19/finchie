@@ -90,7 +90,7 @@ func (q *Queries) DeleteStatementsForDocument(ctx context.Context, documentID in
 }
 
 const findStatementByKey = `-- name: FindStatementByKey :one
-SELECT id, document_id
+SELECT id, document_id, sent_at
 FROM statements
 WHERE institution = $1
   AND kind = $2
@@ -110,9 +110,11 @@ type FindStatementByKeyParams struct {
 type FindStatementByKeyRow struct {
 	ID         int64
 	DocumentID int64
+	SentAt     pgtype.Timestamptz
 }
 
-// The statement another document holds that reports the same accounts over the same period (ADR 0013).
+// The statement another document holds that reports the same accounts over the same period (ADR 0013), and
+// when its e-mail was sent (ADR 0026).
 func (q *Queries) FindStatementByKey(ctx context.Context, arg FindStatementByKeyParams) (FindStatementByKeyRow, error) {
 	row := q.db.QueryRow(ctx, findStatementByKey,
 		arg.Institution,
@@ -122,7 +124,7 @@ func (q *Queries) FindStatementByKey(ctx context.Context, arg FindStatementByKey
 		arg.ClosingDate,
 	)
 	var i FindStatementByKeyRow
-	err := row.Scan(&i.ID, &i.DocumentID)
+	err := row.Scan(&i.ID, &i.DocumentID, &i.SentAt)
 	return i, err
 }
 
@@ -167,11 +169,11 @@ func (q *Queries) GetStatement(ctx context.Context, id int64) (GetStatementRow, 
 
 const insertStatement = `-- name: InsertStatement :one
 INSERT INTO statements (id, document_id, institution, kind, account_numbers, period_start, closing_date, period_end,
-                        due_date, currency, total_due, balanced)
+                        due_date, currency, total_due, balanced, sent_at)
 OVERRIDING SYSTEM VALUE
 VALUES (coalesce($1::bigint, nextval(pg_get_serial_sequence('statements', 'id'))),
         $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, $12)
+        $10, $11, $12, $13)
 RETURNING id
 `
 
@@ -188,6 +190,7 @@ type InsertStatementParams struct {
 	Currency       *string
 	TotalDue       pgtype.Numeric
 	Balanced       bool
+	SentAt         pgtype.Timestamptz
 }
 
 // The bill's columns are null for a deposit statement (ADR 0013). With `id`, a re-parsed statement keeps
@@ -206,6 +209,7 @@ func (q *Queries) InsertStatement(ctx context.Context, arg InsertStatementParams
 		arg.Currency,
 		arg.TotalDue,
 		arg.Balanced,
+		arg.SentAt,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -465,7 +469,8 @@ func (q *Queries) ListTransactions(ctx context.Context, statementID int64) ([]Li
 }
 
 const overlappingStatements = `-- name: OverlappingStatements :many
-SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end, o.closing_date
+SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end, o.closing_date,
+       o.sent_at
 FROM statements s
 JOIN statements o ON o.id <> s.id
     AND o.kind = s.kind
@@ -490,6 +495,7 @@ type OverlappingStatementsRow struct {
 	PeriodStart pgtype.Date
 	PeriodEnd   pgtype.Date
 	ClosingDate pgtype.Date
+	SentAt      pgtype.Timestamptz
 }
 
 // The other statements of this one's kind whose periods share days with its period and that report the
@@ -512,6 +518,7 @@ func (q *Queries) OverlappingStatements(ctx context.Context, arg OverlappingStat
 			&i.PeriodStart,
 			&i.PeriodEnd,
 			&i.ClosingDate,
+			&i.SentAt,
 		); err != nil {
 			return nil, err
 		}

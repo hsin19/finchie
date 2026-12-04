@@ -52,6 +52,13 @@ SET status = 'pending', failure = NULL, error = NULL, duplicate_of = NULL
 WHERE duplicate_of = @id::bigint
 RETURNING id;
 
+-- name: HandOverStatement :exec
+-- A document whose statement another, its e-mail sent later, has taken over (ADR 0026): it becomes that
+-- one's duplicate, and so do those that were its own.
+UPDATE documents
+SET status = 'duplicate', failure = NULL, error = NULL, duplicate_of = @holder::bigint
+WHERE id = @document_id::bigint OR duplicate_of = @document_id::bigint;
+
 -- name: DeleteDocument :exec
 DELETE FROM documents
 WHERE id = @id;

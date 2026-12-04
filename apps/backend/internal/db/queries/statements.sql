@@ -4,8 +4,9 @@ WHERE document_id = @document_id
 RETURNING id;
 
 -- name: FindStatementByKey :one
--- The statement another document holds that reports the same accounts over the same period (ADR 0013).
-SELECT id, document_id
+-- The statement another document holds that reports the same accounts over the same period (ADR 0013), and
+-- when its e-mail was sent (ADR 0026).
+SELECT id, document_id, sent_at
 FROM statements
 WHERE institution = @institution
   AND kind = @kind
@@ -19,7 +20,8 @@ WHERE institution = @institution
 -- currencies, such as Cathay's e-passbook (ADR 0013); a securities statement, monthly or daily, lists the
 -- whole account (ADR 0026). A period ends on period_end, else on the closing date. Statements that only
 -- adjoin, as monthly ones do, share no day.
-SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end, o.closing_date
+SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end, o.closing_date,
+       o.sent_at
 FROM statements s
 JOIN statements o ON o.id <> s.id
     AND o.kind = s.kind
@@ -57,11 +59,11 @@ WHERE b.statement_id = @statement_id::bigint
 -- The bill's columns are null for a deposit statement (ADR 0013). With `id`, a re-parsed statement keeps
 -- the id it had, so its page and the links to it keep working; without, it takes the next.
 INSERT INTO statements (id, document_id, institution, kind, account_numbers, period_start, closing_date, period_end,
-                        due_date, currency, total_due, balanced)
+                        due_date, currency, total_due, balanced, sent_at)
 OVERRIDING SYSTEM VALUE
 VALUES (coalesce(sqlc.narg(id)::bigint, nextval(pg_get_serial_sequence('statements', 'id'))),
         @document_id, @institution, @kind, @account_numbers, @period_start, @closing_date, @period_end, @due_date,
-        @currency, @total_due, @balanced)
+        @currency, @total_due, @balanced, @sent_at)
 RETURNING id;
 
 -- name: InsertTransactions :copyfrom

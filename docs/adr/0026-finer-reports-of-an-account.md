@@ -27,9 +27,15 @@ A report arrives the evening of its trades, not a few days into the next month. 
 
 A statement says the last day it lists every line of (`period_end`), apart from its closing date, the day its closing balances are as of. They differ for one statement so far: the monthly statement's trades end with the month, while its holdings print a few days into the next (ADR 0017). ADR 0021's contract had one date for both. Unset, the period ends on the closing date.
 
-### Overlaps: securities statements too
+### Which stands: the one sent later
 
-Two statements of a securities account that share days are treated like two deposit exports (ADR 0013): over the days both cover, only the lines and balances of the one whose period ends later stand; of two ending the same day, the one closing later's, then the later document's. A monthly statement that arrives stands over its month's daily reports, the report of its month's last day too, since it closes days after. The reports of the days after its month, which its holdings count, stand beside it. A deposit export may list some of an account's currencies, and stands over another only in those; a securities statement lists the whole account, so it stands over another's every security. A report's holding of a security the monthly statement lists nothing of, held through the month and sold before the holdings date, goes with the rest; left, the report would still count as listing the account, and every security it no longer listed would be put at 0 on its day. The days two statements share are now those of their periods (`period_start` to `period_end`); for deposit statements nothing changes, since their periods end on their closing dates.
+Of two statements of an account that cover the same days, the one whose e-mail the bank sent later stands over them: it has seen everything the other had, and any correction since. Every document is an e-mail (ADR 0014); the parser reports when it was sent (`sent_at`, from its Date header, the original's when forwarded), and `statements` keeps it.
+
+- Over the days two statements share (ADR 0013), only the lines and balances of the one sent later stand. A monthly statement, sent days after its month, stands over its month's daily reports; the reports of the days after its month, which its holdings count, stand beside it.
+- Securities statements now share days as deposit exports do. A deposit export may list some of an account's currencies, and stands over another only in those; a securities statement lists the whole account, so it stands over another's every security. A report's holding of a security the monthly statement lists nothing of, held through the month and sold before the holdings date, goes with the rest; left, the report would still count as listing the account, and every security it no longer listed would be put at 0 on its day.
+- A statement sent again (the same accounts, period start, and closing date: a duplicate, ADR 0005) takes over from the copy stored before when sent later. It is stored under the statement's id, and the earlier copy's document becomes its duplicate, as do that one's own duplicates. The same e-mail forwarded says the same moment (an inline forward, to the minute), so whichever holds it, the statement is the same.
+- Where the sent time does not decide (an e-mail without a Date header, a statement stored before it was kept and not parsed since, two sent the same moment), the rule before stands: the one whose period ends later, since an export's last day may have been taken before that day ended; of two ending the same day, the one closing later; then the later document. A statement that does not say when it was sent counts as sent before every one that does. Each step compares the two alone, so whatever order statements are stored in, the same ones stand.
+- The days two statements share are those of their periods (`period_start` to `period_end`); for deposit statements nothing changes, since their periods end on their closing dates.
 
 ## Alternatives considered
 
@@ -38,12 +44,17 @@ Two statements of a securities account that share days are treated like two depo
 - **A cut-over date**: the monthly statement's parser refuses months from then on, the daily report's parser refuses days before it. No change to the backend, but a date in the code, a filter to change before the next monthly statement arrives, and a daily report that never arrives found and uploaded by hand.
 - **Closing the monthly statement on the month's last day**, one date for both. A securities statement's holdings are the whole account, and the backend places a 0 on its closing date for every security it does not list. A security sold out in the first days of the next month would be at 0 on the month's last day, while still held.
 - **The shorter period stands**, a daily report over its month's statement. As good for securities, but a second rule beside deposits' for no gain.
+- **The period ending later stands** (ADR 0013's rule, now kept for where the sent time does not decide). A monthly statement and the report of its month's last day end the same day, and a statement sent again or exported again to correct days already stored would lose to the copy it corrects.
+- **The sent time compared only where both statements have one**, the periods otherwise. Not one order: a statement sent later could lose to one without a time that loses to a third sent earlier than the first, and which stand would depend on the order they are stored in.
+- **The later upload stands.** The order the owner uploads in, backfilling old e-mails, is not the order the bank sent them in.
 - **Keep reading only the monthly statement** (ADR 0017). A month late, and its holdings count days whose trades only the next statement lists (`docs/known-issues.md`).
 
 ## Consequences
 
 - `finchie.parser.v2`'s `Statement` gains `period_end`, and `statements` a column for it, empty when the period ends on the closing date. Migration 00032 sets it for the securities statements stored before, each a month's, to the month's last day.
 - The parser gains `skis.daily`; `skis.securities` reports `period_end` and stays out of the Gmail filter.
+- `ParseDocumentResponse` gains `sent_at`, and `statements` a column for it (migration 00033). `cathay.deposit`'s version is bumped, so its exports, the deposit statements that share days, are parsed again and get theirs; the monthly securities statements are parsed again with `skis.securities`'s new version. Other statements get theirs when next parsed, and until then count as sent before any that has one.
+- Card bills too: a bill sent again later takes over from the copy stored before.
 - The owner imports the regenerated Gmail filter once, deleting the previous one, and uploads the daily reports since 2026-12-01. Earlier ones may come too: a monthly statement stands over them.
 - With the daily reports read, a monthly statement shows the gap of `docs/known-issues.md` only when the reports of the days after its month are missing.
-- Notes in ADRs 0013, 0014, 0017, and 0021 next to the sentences this changes.
+- Notes in ADRs 0005, 0013, 0014, 0017, and 0021 next to the sentences this changes.

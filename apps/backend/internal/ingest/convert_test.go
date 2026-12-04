@@ -7,6 +7,7 @@ import (
 	"google.golang.org/genproto/googleapis/type/date"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	parserv2 "github.com/hsin19/finchie/apps/backend/internal/gen/finchie/parser/v2"
@@ -117,6 +118,19 @@ func TestConvertRejectsResponsesThatBreakTheContract(t *testing.T) {
 				t.Fatalf("err = %v, want ErrInvalidResponse", err)
 			}
 		})
+	}
+}
+
+func TestConvertTakesWhenTheStatementWasSentAndRejectsATimeOutOfRange(t *testing.T) {
+	response := pt.Response("hsbc.credit_card", sampleStatement(true))
+	response.SentAt = &timestamppb.Timestamp{Seconds: 1_792_200_000}
+	result, err := convertResponse(1, response)
+	if err != nil || !result.statement.SentAt.Valid || result.statement.SentAt.Time.Unix() != 1_792_200_000 {
+		t.Fatalf("sent at = %+v (%v)", result.statement.SentAt, err)
+	}
+	response.SentAt = &timestamppb.Timestamp{Seconds: -1 << 40}
+	if _, err := convertResponse(1, response); !errors.Is(err, ErrInvalidResponse) {
+		t.Fatalf("err = %v, want ErrInvalidResponse", err)
 	}
 }
 

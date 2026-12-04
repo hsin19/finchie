@@ -20,7 +20,7 @@ The parser adds up the transactions that make up a statement's new charges and c
 
 ### Duplicates
 
-The same statement can arrive as an e-mail and as a bare PDF, which hash differently. A statement is identified by institution and closing date (later also by kind and period start, and by the accounts it reports: ADR 0013); a second document for the same statement is marked `duplicate`, names the document that holds the statement (`duplicate_of`), and its data is not stored again.
+The same statement can arrive as an e-mail and as a bare PDF, which hash differently. A statement is identified by institution and closing date (later also by kind and period start, and by the accounts it reports: ADR 0013); a second document for the same statement is marked `duplicate`, names the document that holds the statement (`duplicate_of`), and its data is not stored again. (Since ADR 0026 a copy whose e-mail was sent later takes the statement over, and the document that held it becomes its duplicate.)
 
 ### Errors and retries
 
