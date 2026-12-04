@@ -158,6 +158,14 @@ def test_skis_reads_the_month_the_account_and_the_holdings_as_balances_on_their_
     ]
 
 
+def test_skis_reads_trades_running_onto_the_next_page_past_its_number() -> None:
+    # The trades fill page 1 down to its number, printed alone at its foot; their totals open page 2.
+    first = [*HEADINGS, *TRADES, *row(807, ("1", 295, 300))]
+    second = [*(Word(w.text, w.x0, w.x1, w.top - 590) for w in [*TOTALS, *HOLDINGS]), *row(807, ("2", 295, 300))]
+    document = FakeDocument([PAGE_1], words={0: first, 1: second})
+    assert securities(SkisSecuritiesParser().parse(document, ocr=None)) == parse()
+
+
 def test_skis_reads_trades_as_lines_of_shares_sold_negative_with_their_money() -> None:
     [brokerage] = parse().accounts
     assert [(t.date, t.unit, t.description, t.kind, t.amount) for t in brokerage.lines] == [

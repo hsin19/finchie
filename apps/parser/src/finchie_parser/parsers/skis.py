@@ -73,7 +73,7 @@ def read_tables(document: Document, first: Sequence[str], start: date, end: date
     account = find(_ACCOUNT, first, "account number").group(1)
     reader = _Reader(start, end)
     for page in range(document.page_count()):
-        reader.read_page(document.page_words(page))
+        reader.read_page(document.page_words(page), page + 1)
     if reader.holdings_date is None:
         raise LayoutError("no holdings section found")
     if reader.trades and reader.totals is None:
@@ -116,8 +116,12 @@ class _Reader:
     halves: list[_Half] = field(default_factory=list)
     holdings: list[Balance] = field(default_factory=list)
 
-    def read_page(self, words: Sequence[Word]) -> None:
-        for row in rows_of(Word(clean(w.text), w.x0, w.x1, w.top) for w in words):
+    def read_page(self, words: Sequence[Word], number: int) -> None:
+        rows = rows_of(Word(clean(w.text), w.x0, w.x1, w.top) for w in words)
+        # The page's number, alone at its foot: within the trades when they run onto the next page.
+        if rows and [w.text for w in rows[-1]] == [str(number)]:
+            rows.pop()
+        for row in rows:
             texts = [w.text for w in row]
             line = " ".join(texts)
             if "交易資料明細" in texts:
