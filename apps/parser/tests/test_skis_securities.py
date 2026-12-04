@@ -232,7 +232,12 @@ def test_skis_refuses_a_security_held_twice() -> None:
         # Holdings as of a day within the month, which its trades after it would not count.
         (
             [Word("115/07/30", w.x0, w.x1, w.top) if w.text == "115/08/04" else w for w in WORDS],
-            "before the month ends",
+            "not after the month ends",
+        ),
+        # Holdings as of the month's last day, within the period another statement may stand over.
+        (
+            [Word("115/07/31", w.x0, w.x1, w.top) if w.text == "115/08/04" else w for w in WORDS],
+            "not after the month ends",
         ),
     ],
 )
