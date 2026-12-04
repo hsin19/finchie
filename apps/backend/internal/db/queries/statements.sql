@@ -15,35 +15,39 @@ WHERE institution = @institution
 
 -- name: OverlappingStatements :many
 -- The other statements of this one's kind whose periods share days with its period and that report the
--- account in the unit: on-demand deposit exports such as Cathay's e-passbook (ADR 0013), a securities
--- account's monthly statement and its daily reports (ADR 0026). A period ends on period_end, else on the
--- closing date. Statements that only adjoin, as monthly ones do, share no day.
-SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end
+-- account: in the unit, or with none given, in any. A deposit export may list some of an account's
+-- currencies, such as Cathay's e-passbook (ADR 0013); a securities statement, monthly or daily, lists the
+-- whole account (ADR 0026). A period ends on period_end, else on the closing date. Statements that only
+-- adjoin, as monthly ones do, share no day.
+SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end, o.closing_date
 FROM statements s
 JOIN statements o ON o.id <> s.id
     AND o.kind = s.kind
     AND o.period_start <= coalesce(s.period_end, s.closing_date)
     AND coalesce(o.period_end, o.closing_date) >= s.period_start
 WHERE s.id = @statement_id
-  AND (EXISTS (SELECT 1 FROM transactions t WHERE t.statement_id = o.id AND t.account_id = @account_id AND t.unit_id = @unit_id)
-    OR EXISTS (SELECT 1 FROM balances b WHERE b.statement_id = o.id AND b.account_id = @account_id AND b.unit_id = @unit_id));
+  AND (EXISTS (SELECT 1 FROM transactions t
+               WHERE t.statement_id = o.id AND t.account_id = @account_id AND t.unit_id = coalesce(sqlc.narg(unit_id)::bigint, t.unit_id))
+    OR EXISTS (SELECT 1 FROM balances b
+               WHERE b.statement_id = o.id AND b.account_id = @account_id AND b.unit_id = coalesce(sqlc.narg(unit_id)::bigint, b.unit_id)));
 
 -- name: TrimStatementLines :exec
--- A statement's lines of an account in a currency on the days another statement keeps.
+-- A statement's lines of an account, in the unit or with none given in any, on the days another statement
+-- keeps.
 DELETE FROM transactions
 WHERE statement_id = @statement_id::bigint
   AND account_id = @account_id
-  AND unit_id = @unit_id
+  AND unit_id = coalesce(sqlc.narg(unit_id)::bigint, unit_id)
   AND transaction_date BETWEEN @from_date AND @to_date;
 
 -- name: TrimStatementBalances :exec
--- A statement's balances of an account in a currency on the days another statement keeps, and on a day
--- before them that statement has a balance for too: the opening balance two exports starting the same
--- day both have.
+-- A statement's balances of an account, in the unit or with none given in any, on the days another
+-- statement keeps, and on a day before them that statement has a balance in the unit for too: the
+-- opening balance two exports starting the same day both have.
 DELETE FROM balances b
 WHERE b.statement_id = @statement_id::bigint
   AND b.account_id = @account_id
-  AND b.unit_id = @unit_id
+  AND b.unit_id = coalesce(sqlc.narg(unit_id)::bigint, b.unit_id)
   AND b.as_of <= @to_date
   AND (b.as_of >= @from_date OR EXISTS (
       SELECT 1 FROM balances k

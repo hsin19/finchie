@@ -191,14 +191,26 @@ func insert(ctx context.Context, queries *dbq.Queries, result stored) error {
 		return fmt.Errorf("insert lines: %w", err)
 	}
 
-	if kind := result.statement.Kind; kind == domain.Deposit || kind == domain.Securities {
-		// Before a securities statement's holdings are worked out: a report another stands over has none.
-		this := span{id: statementID, documentID: result.statement.DocumentID, start: result.statement.PeriodStart.Time, end: periodEnd(result.statement).Time}
+	this := span{
+		id: statementID, documentID: result.statement.DocumentID,
+		start: result.statement.PeriodStart.Time, end: periodEnd(result.statement).Time, closing: result.statement.ClosingDate.Time,
+	}
+	switch result.statement.Kind {
+	case domain.Deposit:
+		// An export may list some of an account's currencies: each stands over the others' in its own.
 		for _, account := range found {
-			for _, unit := range account.reportedUnits() {
-				if err := trimOverlaps(ctx, queries, this, account.id, account.unitID(account.units, unit)); err != nil {
+			for _, unit := range account.balanceUnits() {
+				if err := trimOverlaps(ctx, queries, this, account.id, new(account.unitID(account.units, unit))); err != nil {
 					return err
 				}
+			}
+		}
+	case domain.Securities:
+		// Each lists the whole account, so one stands over another's every security, even one it lists
+		// nothing of (ADR 0026). Before the holdings are worked out: a report another stands over has none.
+		for _, account := range found {
+			if err := trimOverlaps(ctx, queries, this, account.id, nil); err != nil {
+				return err
 			}
 		}
 	}

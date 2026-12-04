@@ -465,21 +465,23 @@ func (q *Queries) ListTransactions(ctx context.Context, statementID int64) ([]Li
 }
 
 const overlappingStatements = `-- name: OverlappingStatements :many
-SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end
+SELECT o.id, o.document_id, o.period_start, coalesce(o.period_end, o.closing_date)::date AS period_end, o.closing_date
 FROM statements s
 JOIN statements o ON o.id <> s.id
     AND o.kind = s.kind
     AND o.period_start <= coalesce(s.period_end, s.closing_date)
     AND coalesce(o.period_end, o.closing_date) >= s.period_start
 WHERE s.id = $1
-  AND (EXISTS (SELECT 1 FROM transactions t WHERE t.statement_id = o.id AND t.account_id = $2 AND t.unit_id = $3)
-    OR EXISTS (SELECT 1 FROM balances b WHERE b.statement_id = o.id AND b.account_id = $2 AND b.unit_id = $3))
+  AND (EXISTS (SELECT 1 FROM transactions t
+               WHERE t.statement_id = o.id AND t.account_id = $2 AND t.unit_id = coalesce($3::bigint, t.unit_id))
+    OR EXISTS (SELECT 1 FROM balances b
+               WHERE b.statement_id = o.id AND b.account_id = $2 AND b.unit_id = coalesce($3::bigint, b.unit_id)))
 `
 
 type OverlappingStatementsParams struct {
 	StatementID int64
 	AccountID   int64
-	UnitID      int64
+	UnitID      *int64
 }
 
 type OverlappingStatementsRow struct {
@@ -487,12 +489,14 @@ type OverlappingStatementsRow struct {
 	DocumentID  int64
 	PeriodStart pgtype.Date
 	PeriodEnd   pgtype.Date
+	ClosingDate pgtype.Date
 }
 
 // The other statements of this one's kind whose periods share days with its period and that report the
-// account in the unit: on-demand deposit exports such as Cathay's e-passbook (ADR 0013), a securities
-// account's monthly statement and its daily reports (ADR 0026). A period ends on period_end, else on the
-// closing date. Statements that only adjoin, as monthly ones do, share no day.
+// account: in the unit, or with none given, in any. A deposit export may list some of an account's
+// currencies, such as Cathay's e-passbook (ADR 0013); a securities statement, monthly or daily, lists the
+// whole account (ADR 0026). A period ends on period_end, else on the closing date. Statements that only
+// adjoin, as monthly ones do, share no day.
 func (q *Queries) OverlappingStatements(ctx context.Context, arg OverlappingStatementsParams) ([]OverlappingStatementsRow, error) {
 	rows, err := q.db.Query(ctx, overlappingStatements, arg.StatementID, arg.AccountID, arg.UnitID)
 	if err != nil {
@@ -507,6 +511,7 @@ func (q *Queries) OverlappingStatements(ctx context.Context, arg OverlappingStat
 			&i.DocumentID,
 			&i.PeriodStart,
 			&i.PeriodEnd,
+			&i.ClosingDate,
 		); err != nil {
 			return nil, err
 		}
@@ -577,7 +582,7 @@ const trimStatementBalances = `-- name: TrimStatementBalances :exec
 DELETE FROM balances b
 WHERE b.statement_id = $1::bigint
   AND b.account_id = $2
-  AND b.unit_id = $3
+  AND b.unit_id = coalesce($3::bigint, b.unit_id)
   AND b.as_of <= $4
   AND (b.as_of >= $5 OR EXISTS (
       SELECT 1 FROM balances k
@@ -587,15 +592,15 @@ WHERE b.statement_id = $1::bigint
 type TrimStatementBalancesParams struct {
 	StatementID int64
 	AccountID   int64
-	UnitID      int64
+	UnitID      *int64
 	ToDate      pgtype.Date
 	FromDate    pgtype.Date
 	KeeperID    int64
 }
 
-// A statement's balances of an account in a currency on the days another statement keeps, and on a day
-// before them that statement has a balance for too: the opening balance two exports starting the same
-// day both have.
+// A statement's balances of an account, in the unit or with none given in any, on the days another
+// statement keeps, and on a day before them that statement has a balance in the unit for too: the
+// opening balance two exports starting the same day both have.
 func (q *Queries) TrimStatementBalances(ctx context.Context, arg TrimStatementBalancesParams) error {
 	_, err := q.db.Exec(ctx, trimStatementBalances,
 		arg.StatementID,
@@ -612,19 +617,20 @@ const trimStatementLines = `-- name: TrimStatementLines :exec
 DELETE FROM transactions
 WHERE statement_id = $1::bigint
   AND account_id = $2
-  AND unit_id = $3
+  AND unit_id = coalesce($3::bigint, unit_id)
   AND transaction_date BETWEEN $4 AND $5
 `
 
 type TrimStatementLinesParams struct {
 	StatementID int64
 	AccountID   int64
-	UnitID      int64
+	UnitID      *int64
 	FromDate    pgtype.Date
 	ToDate      pgtype.Date
 }
 
-// A statement's lines of an account in a currency on the days another statement keeps.
+// A statement's lines of an account, in the unit or with none given in any, on the days another statement
+// keeps.
 func (q *Queries) TrimStatementLines(ctx context.Context, arg TrimStatementLinesParams) error {
 	_, err := q.db.Exec(ctx, trimStatementLines,
 		arg.StatementID,

@@ -19,22 +19,24 @@ import (
 // span is a statement's period, its place among those it may overlap: from its first day to the last it
 // lists every line of, which a monthly securities statement closes days after (ADR 0026).
 type span struct {
-	id, documentID int64
-	start, end     time.Time
+	id, documentID      int64
+	start, end, closing time.Time
 }
 
 // keeps reports whether a's lines and balances stand over the days it shares with b: the statement whose
 // period ends later, since an export's last day may have been taken before that day ended, and a monthly
-// statement covers its month's daily reports; of two ending the same day, the later document. Neither
-// depends on the order the statements are stored in, so storing or re-parsing them in any order gives
-// the same lines.
+// statement covers its month's daily reports; of two ending the same day, the one closing later, as a
+// monthly statement does after the report of its month's last day; then the later document. None depends
+// on the order the statements are stored in, so storing or re-parsing them in any order gives the same
+// lines.
 func keeps(a, b span) bool {
-	return cmp.Or(a.end.Compare(b.end), cmp.Compare(a.documentID, b.documentID)) > 0
+	return cmp.Or(a.end.Compare(b.end), a.closing.Compare(b.closing), cmp.Compare(a.documentID, b.documentID)) > 0
 }
 
-// trimOverlaps works out, for the account in the unit, every pair the stored statement makes with
-// another that shares days with it, and removes the lines and balances of whichever does not keep them.
-func trimOverlaps(ctx context.Context, queries *dbq.Queries, this span, accountID, unitID int64) error {
+// trimOverlaps works out, for the account in the unit, or in every unit when none is given, every pair
+// the stored statement makes with another that shares days with it, and removes the lines and balances of
+// whichever does not keep them.
+func trimOverlaps(ctx context.Context, queries *dbq.Queries, this span, accountID int64, unitID *int64) error {
 	others, err := queries.OverlappingStatements(ctx, dbq.OverlappingStatementsParams{
 		StatementID: this.id, AccountID: accountID, UnitID: unitID,
 	})
@@ -42,7 +44,7 @@ func trimOverlaps(ctx context.Context, queries *dbq.Queries, this span, accountI
 		return fmt.Errorf("overlapping statements: %w", err)
 	}
 	for _, o := range others {
-		keeper, other := this, span{id: o.ID, documentID: o.DocumentID, start: o.PeriodStart.Time, end: o.PeriodEnd.Time}
+		keeper, other := this, span{id: o.ID, documentID: o.DocumentID, start: o.PeriodStart.Time, end: o.PeriodEnd.Time, closing: o.ClosingDate.Time}
 		if keeps(other, this) {
 			keeper, other = other, this
 		}

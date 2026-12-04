@@ -59,9 +59,11 @@ func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse)
 	if statement.PeriodEnd, err = optionalDate(s.GetPeriodEnd()); err != nil {
 		errs = append(errs, fmt.Errorf("period end: %w", err))
 	}
-	// Between the period's first day and the closing date (ADR 0026).
-	if end := statement.PeriodEnd; end.Valid && statement.ClosingDate.Valid &&
-		(end.Time.After(statement.ClosingDate.Time) || statement.PeriodStart.Valid && end.Time.Before(statement.PeriodStart.Time)) {
+	// Of a period with a first day, between it and the closing date (ADR 0026).
+	if end := statement.PeriodEnd; end.Valid && !statement.PeriodStart.Valid {
+		errs = append(errs, errors.New("period end without a period start"))
+	} else if end.Valid && statement.ClosingDate.Valid &&
+		(end.Time.After(statement.ClosingDate.Time) || end.Time.Before(statement.PeriodStart.Time)) {
 		errs = append(errs, fmt.Errorf("period end %s is outside the period and its closing date", end.Time.Format(time.DateOnly)))
 	}
 

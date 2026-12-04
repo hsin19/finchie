@@ -5,7 +5,8 @@
 -- the next. Null: its period ends on its closing date.
 ALTER TABLE statements
     ADD COLUMN period_end DATE,
-    ADD CONSTRAINT statements_period_end_check CHECK (period_end <= closing_date AND period_start <= period_end);
+    ADD CONSTRAINT statements_period_end_check
+        CHECK (period_end IS NULL OR period_start IS NOT NULL AND period_start <= period_end AND period_end <= closing_date);
 
 -- Every securities statement stored so far is Shin Kong Securities' monthly statement, its period a month.
 UPDATE statements
