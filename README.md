@@ -51,7 +51,7 @@ browser ── Cloudflare Access ── Tunnel ──▶ backend (Go) ── gRP
 | CTBC Bank | Bank statement (對帳單) | Its Chinese text has no Unicode mapping, so it is read with OCR |
 | Taipei Fubon Bank | Bank statement (銀行對帳單) | |
 | Next Bank | Combined statement (綜合對帳單) | |
-| Shin Kong Securities | Monthly statement (證券月對帳單) | Its daily trade reports are not read (ADR 0017) |
+| Shin Kong Securities | Daily trade report (證券帳務回報通知) | Each prints the day's trades and the whole holdings. The monthly statement (證券月對帳單) is no longer forwarded, and one uploaded stands over its month's reports (ADR 0026) |
 
 A password-protected PDF opens with the password its bank's own rule builds from the owner's details ([ADR 0014](docs/adr/0014-recognizing-statements.md)); `apps/parser`'s README lists every parser and its rule. Crypto exchanges send no statements: MAX, Binance, and Bitget are read through read-only API keys ([ADR 0018](docs/adr/0018-exchange-accounts.md)).
 

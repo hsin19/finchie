@@ -34,6 +34,7 @@ IDENTITY = Identity(national_id="a123456789", birth_date=date(2000, 1, 2))
         ("ebill@estats.ctbcbank.com", "中國信託銀行電子對帳單 11510", "ctbc.deposit"),
         # Claimed, though the Gmail filter leaves it out (ADR 0026).
         ("SKSEM@ebill.sk88.com.tw", "新光證券115/07證券月對帳單", "skis.securities"),
+        ("SKSED@ebill.sk88.com.tw", "新光證券2026/11/20證券帳務回報通知", "skis.daily"),
         ("estatement@esunbank.com.example", "玉山銀行2026年09月信用卡電子帳單", None),
         # The banks' notices, from the same domains.
         ("webmaster@taishinbank.com.tw", "台新網路銀行/行動銀行登入成功通知", None),
@@ -65,6 +66,7 @@ def by_name(name: str) -> StatementParser:
         ("nextbank.deposit", ["A123456789"]),
         ("ctbc.deposit", ["A123456789"]),
         ("skis.securities", ["A123456789"]),
+        ("skis.daily", ["A123456789"]),
     ],
 )
 def test_each_banks_password_rule(parser: str, passwords: list[str]) -> None:
@@ -110,6 +112,7 @@ STATEMENT_NAMES = [
     ("nextbank.deposit", "NEXTBANK_綜合對帳單_2026_9.pdf"),
     ("ctbc.deposit", "CTBC_Bank_Estatement_11510.pdf"),
     ("skis.securities", "新光證券115年07月證券月對帳單.pdf"),
+    ("skis.daily", "RKDSTXBILL20261120.pdf"),
 ]
 
 
