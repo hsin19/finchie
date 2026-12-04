@@ -177,7 +177,8 @@ func (q *Queries) GetDocumentContent(ctx context.Context, id int64) (GetDocument
 const handOverStatement = `-- name: HandOverStatement :exec
 UPDATE documents
 SET status = 'duplicate', failure = NULL, error = NULL, duplicate_of = $1::bigint
-WHERE id = $2::bigint OR duplicate_of = $2::bigint
+WHERE (id = $2::bigint OR duplicate_of = $2::bigint)
+  AND id <> $1::bigint
 `
 
 type HandOverStatementParams struct {
@@ -186,7 +187,7 @@ type HandOverStatementParams struct {
 }
 
 // A document whose statement another, its e-mail sent later, has taken over (ADR 0026): it becomes that
-// one's duplicate, and so do those that were its own.
+// one's duplicate, and so do those that were its own, never the one taking over.
 func (q *Queries) HandOverStatement(ctx context.Context, arg HandOverStatementParams) error {
 	_, err := q.db.Exec(ctx, handOverStatement, arg.Holder, arg.DocumentID)
 	return err

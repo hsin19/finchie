@@ -54,10 +54,11 @@ RETURNING id;
 
 -- name: HandOverStatement :exec
 -- A document whose statement another, its e-mail sent later, has taken over (ADR 0026): it becomes that
--- one's duplicate, and so do those that were its own.
+-- one's duplicate, and so do those that were its own, never the one taking over.
 UPDATE documents
 SET status = 'duplicate', failure = NULL, error = NULL, duplicate_of = @holder::bigint
-WHERE id = @document_id::bigint OR duplicate_of = @document_id::bigint;
+WHERE (id = @document_id::bigint OR duplicate_of = @document_id::bigint)
+  AND id <> @holder::bigint;
 
 -- name: DeleteDocument :exec
 DELETE FROM documents
