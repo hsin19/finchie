@@ -4,7 +4,7 @@
 
 ```
 check.yml    push to main · workflow_call · workflow_dispatch
-             → proto (format, lint, breaking) · generated code · parser · CLI · backend · web · mailbox · shellcheck
+             → proto (format, lint, breaking) · commits and migrations · generated code · parser · CLI · backend · web · mailbox · shellcheck
              → each app's coverage and test results to Codecov
 pr.yml       pull_request → check.yml · dependency review → auto-merge (Dependabot)
 release.yml  v* tag       → check.yml → build each image on x64 + arm64 runners, smoke-check → push to GHCR
@@ -15,6 +15,7 @@ release.yml  v* tag       → check.yml → build each image on x64 + arm64 runn
 | Job | What it guards |
 |---|---|
 | Proto contracts | `buf format`, `buf lint`, and `buf breaking`: against `main` on a PR, against the commit before the push on `main`. Not on release tags (their commit was compared when it reached `main`), nor while the baseline has no contracts. Locally `task proto:breaking` compares against `main`, or `AGAINST=<ref>` |
+| Commits and migrations | `task history`: every commit subject since the baseline (a PR's base, the commit before a push to `main`) is a Conventional Commit in English with one of the components as scope, and no migration the baseline has is changed, renamed, or deleted, nor a new one numbered before its newest. Locally the baseline is the upstream branch, else `origin/main` |
 | Generated code is committed | Regenerates proto, sqlc, and oapi-codegen output and the Gmail filter; fails if anything differs from the commit |
 | Parser | ruff, mypy (strict), then pytest on synthetic fixtures. Real statements are never in CI (ADR 0006) |
 | CLI | ruff, mypy (strict), then pytest: against a fake API; every operation of `apps/backend/api/openapi.yaml` has to make a command, and every command and option `.agents/skills/finchie/SKILL.md` names has to exist |

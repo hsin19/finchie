@@ -1,7 +1,7 @@
 name: Check
 
-# The one definition of "is this tree good": proto contracts, generated code, and lint + tests for each
-# service. pr.yml and release.yml call it, so PRs and releases meet the same bar. main has no deploy
+# The one definition of "is this tree good": proto contracts, generated code, commit subjects and applied
+# migrations, and lint + tests for each service. pr.yml and release.yml call it, so PRs and releases meet the same bar. main has no deploy
 # workflow, so pushes to main run it here as well. Every check runs through Task, the same commands as
 # locally (`task check`).
 on:
@@ -70,6 +70,48 @@ jobs:
         run: task proto:breaking AGAINST="$AGAINST"
         env:
           AGAINST: ${{ steps.baseline.outputs.ref }}
+
+  history:
+    name: Commits and migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Every commit since the baseline, which a shallow clone leaves out.
+          fetch-depth: 0
+
+      # A PR's commits against the main it started from; a push to main's against the commit before it. A
+      # release tag's commits, and a run by hand, were checked when they reached main.
+      - name: Find the baseline
+        id: baseline
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            pull_request:*)
+              echo "ref=$PR_BASE" >> "$GITHUB_OUTPUT" ;;
+            push:refs/heads/main)
+              if [[ "$BEFORE" =~ ^0+$ ]]; then
+                echo "New branch: no baseline"
+              else
+                echo "ref=$BEFORE" >> "$GITHUB_OUTPUT"
+              fi ;;
+            *)
+              echo "No baseline" ;;
+          esac
+
+      - name: Setup Task
+        if: ${{ steps.baseline.outputs.ref != '' }}
+        uses: go-task/setup-task@v2
+
+      - name: Commit subjects and applied migrations
+        if: ${{ steps.baseline.outputs.ref != '' }}
+        run: task history BASE="$BASE"
+        env:
+          BASE: ${{ steps.baseline.outputs.ref }}
 
   generated:
     name: Generated code is committed

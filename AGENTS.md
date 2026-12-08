@@ -77,7 +77,6 @@ docker compose up -d    # local Postgres for `task backend:run`
 - Each bank parser reconciles its own statements. Never "fix" a mismatch by adjusting numbers; report it.
 - Parser edge cases are fixed when a real statement shows them, not in advance. Format guesses from a review or from reading the code (wrapped lines, row types not seen yet, category fallbacks) wait until a real statement fails to reconcile or to parse; then fix it with that statement as the example: fix the parser, add a synthetic fixture test, run `task parser:test-real` to see the other statements still pass, and re-parse the statement (`r` on its page). Raise a case up front only when it would change data without failing reconciliation.
 - Python: type hints everywhere, checked by mypy (strict); ruff for lint and format, pytest. Test names describe behavior (`test_taishin_splits_wrapped_merchant_lines`).
-- Schema changes are new goose migrations; never edit an applied one.
 - Web (SvelteKit 3, Svelte 5 runes): see [`apps/web/README.md`](apps/web/README.md) for its pitfalls. Format with dprint (`task web:fmt`), not Prettier. Every filter belongs in the URL.
 
 ## Documentation rules
@@ -89,7 +88,6 @@ docker compose up -d    # local Postgres for `task backend:run`
 ## Commits
 
 - Agents commit without being asked, one finished unit of work per commit, once its checks pass. Commit with `git ccc`, which writes the message (`git ccc "# <focus>"` steers it). With nothing staged it stages everything, so when the tree holds other changes, stage the unit's files first. Push only when asked.
-- Conventional Commits in English: `type(scope): summary`. Scopes: `backend`, `parser`, `mailbox`, `cli`, `proto`, `web`, `docs`; omit for changes across components.
 
 ## Secrets and local state
 
