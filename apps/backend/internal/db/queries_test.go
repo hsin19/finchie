@@ -25,8 +25,8 @@ import (
 // and in a query with a list of constants (IN ('a', 'b'), ARRAY[...]) every use of a parameter as well.
 // It PREPAREs that text and EXPLAINs its generic plan with every parameter NULL. A constant that only its literal gave a type (a key of jsonb_build_object, a day added to a date)
 // leaves its parameter untyped and the query unplannable, an error in Postgres's log each time the query
-// runs (AGENTS.md, Conventions). This does the same to every query sqlc generated, with the text
-// pg_stat_statements itself makes of it.
+// runs. This does the same to every query sqlc generated, with the text pg_stat_statements itself makes of
+// it, and says what to cast (unplannable).
 //
 // Alloy leaves out a query with a word of its deny list (ExplainReservedWordDenyList), the writes
 // among them, and so does this: an ON CONFLICT clause infers its index from the constants of the index's
@@ -98,18 +98,21 @@ func TestEveryQueryPlansWithItsConstantsTurnedIntoParameters(t *testing.T) {
 				blamed = true
 				at := fmt.Sprintf("%s:%d: %s", q.file, sourceLine(lines, q, p), q.name)
 				if p.param {
-					t.Errorf("%s: parameter %s here takes its type from another of its uses, and in a query with a list of constants pg_stat_statements makes each use a parameter of its own: %v; cast it here as well", at, literal, err)
+					t.Errorf("%s: parameter %s here takes its type from another of its uses: %v\n%s In a query with a list of constants (IN ('a', 'b'), ARRAY[...]), pg_stat_statements makes each use of a parameter a parameter of its own: cast this use as well, as the others are (for example @accounts::bigint[] each time).", at, literal, err, unplannable)
 				} else {
-					t.Errorf("%s: the literal %s, as an untyped parameter, leaves the query unplannable: %v; give it a :: cast (AGENTS.md, Conventions)", at, literal, err)
+					t.Errorf("%s: the literal %s, as an untyped parameter, leaves the query unplannable: %v\n%s Give the literal a :: cast: a key of jsonb_build_object is 'id'::text; a day after a date is + '1 day'::interval, not + 1; and write '1 day'::interval, not interval '1 day', which becomes interval $1 and does not parse. A literal its context fixes (= 1, ON true, round(x, 2)) needs none.", at, literal, err, unplannable)
 				}
 			}
 			if !blamed {
-				t.Errorf("%s:%d: %s: unplannable with its constants as parameters, though none of them alone is: %v\nkept:\n%s",
-					q.file, sourceLine(lines, q, piece{}), q.name, planErr, text)
+				t.Errorf("%s:%d: %s: unplannable with its constants as parameters, though none of them alone is: %v\n%s Cast the literals.\nkept:\n%s",
+					q.file, sourceLine(lines, q, piece{}), q.name, planErr, unplannable, text)
 			}
 		})
 	}
 }
+
+// Why a failure matters, for its message.
+const unplannable = "The deployment's Database Observability (Grafana Alloy) PREPAREs every query it explains with its constants turned into untyped parameters, as pg_stat_statements keeps the query, and one Postgres cannot type leaves the query unplannable, with an error in Postgres's log each time the query runs."
 
 type sqlcQuery struct {
 	file string // its .sql under queries/
