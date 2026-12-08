@@ -92,7 +92,7 @@ docker compose up -d    # local Postgres for `task backend:run`
 
 ## Commits
 
-- Agents do not commit or push unless asked; the owner reviews and commits.
+- Agents commit without being asked, one finished unit of work per commit, once its checks pass. Commit with `git ccc`, which writes the message (`git ccc "# <focus>"` steers it). With nothing staged it stages everything, so when the tree holds other changes, stage the unit's files first. Push only when asked.
 - Conventional Commits in English: `type(scope): summary`. Scopes: `backend`, `parser`, `mailbox`, `cli`, `proto`, `web`, `docs`; omit for changes across components.
 
 ## Secrets and local state
