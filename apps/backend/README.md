@@ -144,6 +144,8 @@ task backend:run
 
 Integration tests need a Docker daemon and are skipped without one, except in CI (`CI` set), where they fail: a runner without Docker must not pass as green. Testcontainers uses `DOCKER_HOST` or the current Docker context; with Colima, `docker context use colima` (or `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock`).
 
+Their Postgres loads `pg_stat_statements`, as the homelab's does, for `internal/db`'s test that every read query in `dbq` still plans with its constants turned into parameters, the way the deployment's Database Observability explains it (AGENTS.md, the `::` cast rule). A failure names the `.sql` file and line, the query, and the literal to cast.
+
 Generated code (`internal/gen/`, `internal/db/dbq/`, `internal/api/openapi.gen.go`) is committed; don't edit it. After changing `api/openapi.yaml`, also run `task web:generate` for the web app's types.
 
 The web app is embedded from `internal/web/dist/` (gitignored apart from `.gitkeep`). `task backend:web` builds `apps/web/` and copies it there; without it, the binary still serves the API and answers app routes with a hint to build the UI.
