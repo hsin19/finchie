@@ -68,6 +68,7 @@ def test_the_search_help_carries_what_its_totals_mean(real: Contract) -> None:
 SKILL = Path(__file__).parents[3] / ".agents" / "skills" / "finchie" / "SKILL.md"
 
 
+@pytest.mark.skipif(not SKILL.exists(), reason="no skill in this tree to keep in step with the contract")
 def test_the_skill_names_only_commands_and_options_the_contract_has(real: Contract) -> None:
     """The skill teaches agents the CLI: a command renamed in openapi.yaml must not leave it stale."""
     text = SKILL.read_text()

@@ -3,6 +3,7 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
+[[ -d docs/adr ]] || exit 0
 bad=()
 expected=1
 for path in docs/adr/*.md; do
