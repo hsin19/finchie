@@ -33,36 +33,22 @@ Finchie exists to take work off its owner, never to hand them any. V1 died of a 
 Run from the repository root; `task --list` shows everything.
 
 ```sh
-task proto              # regenerate Go and Python code from proto/ (commit the output)
-task parser:generate    # regenerate the Gmail filter from the parsers' claims (commit it)
-task backend:generate   # regenerate sqlc and oapi-codegen output (commit it)
 task parser:test
 task parser:lint
 task backend:test       # integration tests start Postgres with testcontainers; skipped without Docker, except in CI
 task backend:lint
-task web:generate       # regenerate the web app's API types after editing openapi.yaml (commit them)
 task cli:test           # the CLI against a fake API and every operation of openapi.yaml
 task cli:lint
 task web:check          # dprint, ESLint, svelte-check, Vitest, build
 task web:dev            # Vite on :5173, /api proxied to the backend on :8080
 task backend:web        # build apps/web/ into the backend, so `task backend:run` serves the UI
-task check              # everything CI runs (except the generated-code check, which needs a clean tree)
+task check              # everything CI runs
 docker compose up -d    # local Postgres for `task backend:run`
 .github/scripts/smoke.sh backend <image>   # the release smoke check, against a local image
 ```
 
 - Each app's `test` task also writes a coverage report and `junit.xml` (both git-ignored), which CI uploads to Codecov per app (`codecov.yml`).
 - CI lives in `.github/workflows/` (layout in its README). `check.yml` is the only definition of the checks and calls Task targets; a new check goes into a Taskfile and into `check.yml`, nowhere else. Releases are `v*` tags.
-
-- Generated code is committed; never edit it by hand:
-
-  | Generated | From | Command |
-  |---|---|---|
-  | `apps/backend/internal/gen/`, `apps/parser/src/finchie/` | `proto/` | `task proto` |
-  | `apps/backend/internal/db/dbq/` | `internal/db/queries/*.sql`, migrations | `task backend:generate` |
-  | `apps/backend/internal/api/openapi.gen.go` | `apps/backend/api/openapi.yaml` | `task backend:generate` |
-  | `apps/web/src/lib/api/schema.d.ts` | `apps/backend/api/openapi.yaml` | `task web:generate` |
-  | `apps/backend/internal/mailfilter/gmail-filters.xml` | the parsers' claims (sender domains, subject terms) | `task parser:generate` |
 
 - `buf breaking` guards the proto contract against incompatible changes once it exists on `main`: CI compares a push to `main` with the commit before it and a PR with `main`; locally `task proto:breaking AGAINST=<ref>` (default `main`).
 - Real-statement regression: put statement e-mails (`.eml`, never bare PDFs: ADR 0014) in `.local/statements/`, the details the banks' password rules use (`PARSER_IDENTITY__*`) in `.local/parser.env`, and run `task parser:test-real`. It asserts that every statement reconciles. `task parser:sync-real` fills the folder through the CLI (its settings, `apps/cli/README.md`) with every statement the deployment parsed, fetching only what is not there yet. These files never leave `.local/` (ADR 0006).

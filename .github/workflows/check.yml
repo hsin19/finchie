@@ -136,17 +136,9 @@ jobs:
       - name: Setup Task
         uses: go-task/setup-task@v2
 
-      - name: Regenerate
-        run: task proto backend:generate parser:generate
-
-      - name: Compare with the commit
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git status --short
-            git diff
-            echo "::error::Generated code is stale: run 'task proto backend:generate parser:generate' and commit the result"
-            exit 1
-          fi
+      # The web app's API types are the web job's: generating them needs its dependencies.
+      - name: Regenerate and compare with the commit
+        run: .github/scripts/generated.sh proto backend:generate parser:generate
 
   parser:
     name: Parser
@@ -343,12 +335,7 @@ jobs:
       # One step per check, gated on `!cancelled()`, so a single run reports every failure.
       - name: API types match the OpenAPI spec
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          task web:generate
-          if ! git diff --exit-code -- apps/web/src/lib/api/schema.d.ts; then
-            echo "::error::apps/web/src/lib/api/schema.d.ts is stale: run 'task web:generate' and commit the result"
-            exit 1
-          fi
+        run: .github/scripts/generated.sh web:generate
 
       - name: Lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

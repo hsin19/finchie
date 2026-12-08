@@ -16,7 +16,7 @@ release.yml  v* tag       → check.yml → build each image on x64 + arm64 runn
 |---|---|
 | Proto contracts | `buf format`, `buf lint`, and `buf breaking`: against `main` on a PR, against the commit before the push on `main`. Not on release tags (their commit was compared when it reached `main`), nor while the baseline has no contracts. Locally `task proto:breaking` compares against `main`, or `AGAINST=<ref>` |
 | Commits and migrations | `task history`: every commit subject since the baseline (a PR's base, the commit before a push to `main`) is a Conventional Commit in English with one of the components as scope, and no migration the baseline has is changed, renamed, or deleted, nor a new one numbered before its newest. Locally the baseline is the upstream branch, else `origin/main` |
-| Generated code is committed | Regenerates proto, sqlc, and oapi-codegen output and the Gmail filter; fails if anything differs from the commit |
+| Generated code is committed | `.github/scripts/generated.sh`: regenerates proto, sqlc, and oapi-codegen output and the Gmail filter, and fails if that changed any file; the web job does the same for its API types. Locally `task generated` runs all of them, on a dirty tree too, as part of `task check` |
 | Parser | ruff, mypy (strict), then pytest on synthetic fixtures. Real statements are never in CI (ADR 0006) |
 | CLI | ruff, mypy (strict), then pytest: against a fake API; every operation of `apps/backend/api/openapi.yaml` has to make a command, and every command and option `.agents/skills/finchie/SKILL.md` names has to exist |
 | Backend | build, golangci-lint, then tests. Integration tests start Postgres with testcontainers on the runner's Docker, and fail rather than skip without it |

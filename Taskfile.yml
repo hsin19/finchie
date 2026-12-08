@@ -55,6 +55,11 @@ tasks:
     cmds:
       - '{{.BUF}} breaking --against ".git#ref={{.AGAINST}}"'
 
+  generated:
+    desc: Regenerate all generated code and fail if any of it changed (stale or edited by hand)
+    cmds:
+      - .github/scripts/generated.sh proto backend:generate parser:generate web:generate
+
   history:
     desc: Fail on commit subjects that are not Conventional Commits with this repository's scopes, and on changes to migrations already on BASE (default the upstream branch, else origin/main)
     vars:
@@ -74,9 +79,10 @@ tasks:
       - shellcheck .github/scripts/*.sh apps/parser/scripts/*.sh
 
   check:
-    desc: Everything CI runs, except the generated-code check (it needs a clean working tree)
+    desc: Everything CI runs
     cmds:
       - task: proto:check
+      - task: generated
       - task: parser:check
       - task: backend:check
       - task: web:check
