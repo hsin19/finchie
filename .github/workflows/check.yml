@@ -439,7 +439,7 @@ jobs:
         run: task mailbox:build
 
   scripts:
-    name: Shell scripts
+    name: Shell scripts and private data
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -452,3 +452,7 @@ jobs:
       # shellcheck ships with the ubuntu runner image.
       - name: ShellCheck
         run: task shellcheck
+
+      - name: No statements or national IDs (ADR 0006)
+        if: ${{ !cancelled() }}
+        run: task private

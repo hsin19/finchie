@@ -73,6 +73,11 @@ tasks:
         .github/scripts/migrations.sh "{{.BASE}}" || status=1
         exit $status
 
+  private:
+    desc: Fail on files that look like the owner's statements or details (ADR 0006)
+    cmds:
+      - .github/scripts/private.sh
+
   shellcheck:
     desc: Lint the repository's shell scripts
     cmds:
@@ -89,4 +94,5 @@ tasks:
       - task: mailbox:check
       - task: cli:check
       - task: shellcheck
+      - task: private
       - task: history
