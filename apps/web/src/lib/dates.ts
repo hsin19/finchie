@@ -1,3 +1,5 @@
+import { wholeNumber } from "#lib/numbers.js";
+
 // Statement and transaction dates are calendar dates ("2026-10-08", ADR 0004): no time zone, so they
 // are handled as strings and UTC dates, never as local time.
 
@@ -22,7 +24,7 @@ export function shiftMonth(month: Month, delta: number): Month {
 
 /** First and last day of the month, inclusive. */
 export function monthRange(month: Month): { from: string; to: string; } {
-    const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));
+    const last = new Date(Date.UTC(wholeNumber(month.slice(0, 4)), wholeNumber(month.slice(5, 7)), 0));
     return { from: `${month}-01`, to: last.toISOString().slice(0, 10) };
 }
 

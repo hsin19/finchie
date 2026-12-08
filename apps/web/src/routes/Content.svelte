@@ -29,6 +29,7 @@ import {
     sign,
 } from "#lib/money.js";
 import { netWorthChange } from "#lib/networth.js";
+import { wholeNumber } from "#lib/numbers.js";
 import type { Shown } from "#lib/stream.svelte.js";
 import { statementsHref } from "#lib/urls.js";
 import { resolve } from "$app/paths";
@@ -40,7 +41,7 @@ let { data }: { data: Shown<PageData>; } = $props();
 const now = thisMonth();
 const day = today();
 const lastMonth = shiftMonth(now, -1);
-const monthNumber = (m: Month) => Number(m.slice(5));
+const monthNumber = (m: Month) => wholeNumber(m.slice(5));
 
 // What needs the owner comes first, and only when there is something.
 const found = $derived(needs({ notifications: data.notifications, accounts: data.accounts, today: day, base: data.settings.baseCurrency }));

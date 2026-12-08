@@ -103,6 +103,7 @@ export function formatPrice(value: string): string {
 
 /** For proportions only (bar widths, percentages); never for arithmetic on money. */
 export function approx(value: string): number {
+    // eslint-disable-next-line finchie/no-number-from-string -- the one way an amount becomes a number
     return Number(value);
 }
 

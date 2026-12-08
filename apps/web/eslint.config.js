@@ -6,9 +6,11 @@ import {
 } from "eslint/config";
 import globals from "globals";
 import ts from "typescript-eslint";
+import { noNumberFromString } from "./eslint.rules.js";
 
 export default defineConfig(
-    globalIgnores(["build/", ".svelte-kit/", "node_modules/", "src/lib/api/schema.d.ts"]),
+    // src/lint/ breaks the web app's own rules on purpose, for their tests.
+    globalIgnores(["build/", ".svelte-kit/", "node_modules/", "src/lib/api/schema.d.ts", "src/lint/"]),
     js.configs.recommended,
     ts.configs.recommended,
     svelte.configs.recommended,
@@ -35,6 +37,8 @@ export default defineConfig(
             "@typescript-eslint/await-thenable": "error",
             "@typescript-eslint/no-floating-promises": "error",
             "@typescript-eslint/no-misused-promises": "error",
+            "finchie/no-number-from-string": "error",
         },
+        plugins: { finchie: { rules: { "no-number-from-string": noNumberFromString } } },
     },
 );

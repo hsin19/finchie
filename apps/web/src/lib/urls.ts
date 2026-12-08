@@ -5,6 +5,7 @@ import {
     isMonth,
     type Month,
 } from "#lib/dates.js";
+import { wholeNumber } from "#lib/numbers.js";
 import { resolve } from "$app/paths";
 import type { ResolvedPathname } from "$app/types";
 
@@ -30,6 +31,6 @@ export function statementHref(id: number, line?: number): ResolvedPathname {
 
 /** The line a statement's page shows, if any. */
 export function readLine(params: Pick<URLSearchParams, "get">): number | undefined {
-    const line = Number(params.get("line"));
+    const line = wholeNumber(params.get("line"));
     return Number.isSafeInteger(line) && line > 0 ? line : undefined;
 }

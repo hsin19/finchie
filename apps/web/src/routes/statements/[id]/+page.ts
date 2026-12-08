@@ -3,6 +3,7 @@ import {
     LEDGER,
     need,
 } from "#lib/api/client.js";
+import { wholeNumber } from "#lib/numbers.js";
 import { defer } from "#lib/stream.svelte.js";
 import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
@@ -10,7 +11,7 @@ import type { PageLoad } from "./$types";
 export const load = (async ({ fetch, params, depends }) => {
     // A re-parse keeps the statement's id: once it is done, the ledger reloads and so does this page.
     depends(LEDGER);
-    const id = Number(params.id);
+    const id = wholeNumber(params.id);
     if (!Number.isSafeInteger(id) || id <= 0) error(404, `statement ${params.id} not found`);
 
     const client = api(fetch);

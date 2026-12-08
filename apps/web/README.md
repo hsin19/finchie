@@ -46,6 +46,8 @@ Node 26 (`.node-version`); the pnpm version is pinned in `package.json`.
 | `src/lib/telemetry.ts` | Grafana Faro, loaded only when `/api/settings` names a collector (`BACKEND_FARO_URL`, ADR 0024): errors, Web Vitals, sessions, and request spans the backend's traces continue. `scrub` keeps every URL's query and fragment, and the browser's user agent string, in the browser. `src/hooks.client.ts` and `Settled` report the errors SvelteKit and deferred loads catch themselves (not redirects or the API's 4xx; each once; those from before the SDK is in wait for it) |
 | `icons.ts` | The home screen icons: which there are, and the Vite plugin that serves them while developing and writes them into the build. `src/lib/install.test.ts` checks that the manifest, `src/app.html`, and the background colour agree with it |
 | `src/lib/money.ts` | Exact decimal arithmetic (an average included: `divide`) and formatting for amounts (ADR 0004) |
+| `src/lib/numbers.ts` | Whole numbers read from a URL or storage, such as ids and pages (`wholeNumber`) |
+| `eslint.rules.js`, `src/lint/` | The app's own lint rules (`finchie/no-number-from-string`: a string becomes a number only through `money.ts` or `numbers.ts`), and the files their test lints |
 | `src/lib/api/mutations.ts` | Every change the owner makes goes through `change()`: one way to report a failure, then the ledger reloads |
 | `src/lib/institutions.ts` | The banks, brokers, and exchanges: names, codes, chart colors, how a kind of statement gets here where the owner has a part in it |
 | `src/lib/kinds.ts`, `statuses.ts`, `tone.ts` | Account and line kinds, document status tags, and text colors by meaning |
