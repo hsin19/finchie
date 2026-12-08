@@ -456,3 +456,7 @@ jobs:
       - name: No statements or national IDs (ADR 0006)
         if: ${{ !cancelled() }}
         run: task private
+
+      - name: ADRs numbered and listed in README.md
+        if: ${{ !cancelled() }}
+        run: task adrs

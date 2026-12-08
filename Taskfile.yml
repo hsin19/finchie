@@ -73,6 +73,11 @@ tasks:
         .github/scripts/migrations.sh "{{.BASE}}" || status=1
         exit $status
 
+  adrs:
+    desc: Fail when docs/adr/ breaks its numbering or README.md's list of ADRs leaves one out
+    cmds:
+      - .github/scripts/adrs.sh
+
   private:
     desc: Fail on files that look like the owner's statements or details (ADR 0006)
     cmds:
@@ -95,4 +100,5 @@ tasks:
       - task: cli:check
       - task: shellcheck
       - task: private
+      - task: adrs
       - task: history
