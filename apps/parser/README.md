@@ -119,6 +119,8 @@ task parser:run         # gRPC on :50051, with health checking and reflection
 task parser:generate    # the Gmail filter, from the parsers' claims
 ```
 
+The tests run offline (`tests/conftest.py`): an audit hook refuses every connection and name lookup past the machine, so a parser that reaches out fails its tests, even where its code catches the error; the tests' gRPC to the parser on 127.0.0.1 goes on. `task parser:test-real` runs under the same hook.
+
 Code under `src/finchie/` is generated from `proto/` (`task proto`); don't edit it. `task parser:generate` writes the Gmail filter to [`../backend/internal/mailfilter/gmail-filters.xml`](../backend/internal/mailfilter/gmail-filters.xml), which the backend serves (ADR 0014); commit it with the parser change.
 
 ## Image
