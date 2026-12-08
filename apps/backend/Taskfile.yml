@@ -34,6 +34,11 @@ tasks:
   test:
     desc: Unit and integration tests, with coverage in coverage.out and results in junit.xml (integration tests need Docker and skip without it, except in CI)
     env:
+      # testcontainers ignores the docker CLI's current context: without DOCKER_HOST, Docker in a VM such as
+      # Colima looks absent and the integration tests skip, reporting ok.
+      DOCKER_HOST:
+        sh: |
+          echo "${DOCKER_HOST:-$(docker context inspect 2>/dev/null | sed -n 's/.*"Host": "\([^"]*\)".*/\1/p' | head -1)}"
       # Colima and similar VMs expose a host-side socket path that does not exist inside the VM.
       TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
     cmds:
