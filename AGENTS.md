@@ -74,7 +74,7 @@ docker compose up -d    # local Postgres for `task backend:run`
 - **English everywhere**: code, comments, docs, commit messages, log and error strings.
 - Comments only for what the code cannot say: why, constraints, pitfalls. Don't restate the code.
 - Money and dates follow ADR 0004: no floats for amounts, every amount has a currency, statement dates are dates without time zones.
-- The parser stays stateless: no database, no files written outside temp space, no network calls. Anything stateful belongs in the backend. The network calls are checked by `apps/parser/tests/conftest.py`, in `task parser:test` and `task parser:test-real`: it refuses every connection and name lookup past the machine, and a test whose code catches the refusal fails all the same (`tests/test_offline.py`).
+- The parser stays stateless: no database, no files written outside temp space. Anything stateful belongs in the backend.
 - gRPC status codes carry the retry decision (ADR 0005). A parser that cannot handle a document returns `UNIMPLEMENTED`; a wrong password is `FAILED_PRECONDITION`.
 - Each bank parser reconciles its own statements. Never "fix" a mismatch by adjusting numbers; report it.
 - Parser edge cases are fixed when a real statement shows them, not in advance. Format guesses from a review or from reading the code (wrapped lines, row types not seen yet, category fallbacks) wait until a real statement fails to reconcile or to parse; then fix it with that statement as the example: fix the parser, add a synthetic fixture test, run `task parser:test-real` to see the other statements still pass, and re-parse the statement (`r` on its page). Raise a case up front only when it would change data without failing reconciliation.

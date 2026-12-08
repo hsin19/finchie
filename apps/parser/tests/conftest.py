@@ -1,7 +1,6 @@
 """Keeps the tests hermetic: no PARSER_* variable from the shell reaches them, unless a test is marked
-`real_environment` (the real-statement regression, ADR 0006); and offline: the parser makes no network calls
-(AGENTS.md, Conventions), so a test whose code reaches past the machine fails, even if the code catches the
-error."""
+`real_environment` (the real-statement regression, ADR 0006); and offline, so a test whose code reaches past the
+machine fails, even if the code catches the error."""
 
 import ipaddress
 import os
@@ -17,6 +16,15 @@ def _no_parser_environment(request: pytest.FixtureRequest, monkeypatch: pytest.M
     if request.node.get_closest_marker("real_environment") is None:
         for name in [name for name in os.environ if name.startswith("PARSER_")]:
             monkeypatch.delenv(name)
+
+
+# Why, and what to do instead, for every refusal.
+STATELESS = (
+    "The parser is stateless and makes no network calls: what it parses comes in the request, and what it needs to"
+    " parse it is in its image or its settings. Anything that needs the network or keeps state belongs in the"
+    " backend. A library that fetches something as it runs, such as a model, gets it when the image is built"
+    " instead, as the Dockerfile does for the OCR models."
+)
 
 
 class NetworkCallError(RuntimeError):
@@ -61,7 +69,7 @@ def _refuse_the_network(event: str, args: tuple[object, ...]) -> None:
     if _is_local(host):
         return
     _reached.append(f"{event}({host!r})")
-    raise NetworkCallError(f"{event} to {host!r}: the parser makes no network calls (AGENTS.md)")
+    raise NetworkCallError(f"{event} to {host!r}, past this machine. {STATELESS}")
 
 
 # For the whole run, collection included, so a module that reaches out as it is imported fails too; Python
@@ -84,5 +92,7 @@ def pytest_runtest_makereport(
     # A test the refusal already failed stays as it is; one whose code caught it fails here.
     if report.when == "call" and report.passed and _reached:
         report.outcome = "failed"
-        report.longrepr = f"the test reached the network, and its code caught the refusal: {', '.join(_reached)}"
+        report.longrepr = (
+            f"the test reached the network, and its code caught the refusal: {', '.join(_reached)}. {STATELESS}"
+        )
     return report

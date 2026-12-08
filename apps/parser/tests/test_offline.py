@@ -48,4 +48,5 @@ def test_a_test_that_reaches_past_the_machine_fails_even_when_its_code_catches_t
     assert caught in run.stdout, run.stdout
     assert "FAILED test_reaching_out.py::test_reaches_out - conftest.NetworkCallError" in run.stdout, run.stdout
     assert "PASSED test_reaching_out.py::test_connects_to_this_machine" in run.stdout, run.stdout
+    assert run.stdout.count("The parser is stateless and makes no network calls") >= 2, run.stdout
     assert "2 failed, 1 passed" in run.stdout, run.stdout
