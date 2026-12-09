@@ -23,9 +23,9 @@
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@grafana/faro-web-sdk": "^2.15.0",
-    "@grafana/faro-web-tracing": "^2.15.0",
-    "@lucide/svelte": "^1.82.0",
+    "@grafana/faro-web-sdk": "^2.16.0",
+    "@grafana/faro-web-tracing": "^2.16.0",
+    "@lucide/svelte": "^1.85.0",
     "openapi-fetch": "^0.17.0"
   },
   "devDependencies": {
@@ -37,10 +37,10 @@
     "@types/node": "^26.6.11",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "dprint": "^0.65.0",
+    "dprint": "^0.66.1",
     "eslint": "^10.16.0",
     "eslint-plugin-svelte": "^3.24.1",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "openapi-typescript": "^7.13.0",
     "svelte": "^5.59.2",
