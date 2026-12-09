@@ -88,20 +88,10 @@ const ENCODED_RUN = /(?:=\?utf-8\?[bq]\?[^?]*\?=\s*)+/gi;
 const ENCODED_WORD = /=\?utf-8\?([bq])\?([^?]*)\?=/gi;
 
 function wordBytes(encoding: string, text: string): number[] {
-    if (encoding.toLowerCase() === "b") return Array.from(atob(text), c => c.charCodeAt(0));
-    const bytes: number[] = [];
-    for (let i = 0; i < text.length; i++) {
-        const c = text[i];
-        if (c === "_") {
-            bytes.push(0x20);
-        } else if (c === "=" && /^[0-9a-f]{2}$/i.test(text.slice(i + 1, i + 3))) {
-            bytes.push(parseInt(text.slice(i + 1, i + 3), 16));
-            i += 2;
-        } else {
-            bytes.push(text.charCodeAt(i));
-        }
-    }
-    return bytes;
+    const binary = encoding.toLowerCase() === "b"
+        ? atob(text)
+        : text.replace(/_|=([0-9a-f]{2})/gi, (_, hex?: string) => hex ? String.fromCharCode(parseInt(hex, 16)) : " ");
+    return binary.split("").map(c => c.charCodeAt(0));
 }
 
 /**

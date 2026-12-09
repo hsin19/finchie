@@ -21,20 +21,18 @@ async function upload(message: ForwardableEmailMessage, env: Required<Env>): Pro
     const raw = await new Response(message.raw).arrayBuffer();
     const form = new FormData();
     form.append("file", new File([raw], filename(message.headers.get("subject"), new Date()), { type: "message/rfc822" }));
-    let response: Response;
     try {
-        response = await fetch(new URL("/api/documents", env.FINCHIE_URL), {
+        const response = await fetch(new URL("/api/documents", env.FINCHIE_URL), {
             method: "POST",
             body: form,
             headers: { "CF-Access-Client-Id": env.ACCESS_CLIENT_ID, "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET },
             // Access answers a rejected service token with a redirect to its sign-in page.
             redirect: "manual",
         });
+        return response.ok ? undefined : `Finchie answered HTTP ${response.status}`;
     } catch (error) {
         return `could not reach Finchie (${(error as Error).message})`;
     }
-    if (response.ok) return undefined;
-    return `Finchie answered HTTP ${response.status}`;
 }
 
 async function receive(message: ForwardableEmailMessage, env: Env): Promise<void> {

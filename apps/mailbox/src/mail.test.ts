@@ -37,6 +37,7 @@ describe("isForwardingConfirmation", () => {
         expect(isForwardingConfirmation("forwarding-noreply@google.com")).toBe(true);
         expect(isForwardingConfirmation('"Gmail Team, Google" <Forwarding-Noreply@Google.com>')).toBe(true);
         expect(isForwardingConfirmation("forwarding-noreply@google.com (Gmail Team)")).toBe(true);
+        expect(isForwardingConfirmation('"Gmail \\"Team\\"" <forwarding-noreply@google.com> (a (nested\\)) comment)')).toBe(true);
     });
 
     it("refuses other mail from Google", () => {
@@ -59,6 +60,13 @@ describe("isForwardingConfirmation", () => {
         expect(isForwardingConfirmation("someone@spam.example (forwarding-noreply@google.com)")).toBe(false);
         expect(isForwardingConfirmation('"Gmail Team <forwarding-noreply@google.com>')).toBe(false);
         expect(isForwardingConfirmation(null)).toBe(false);
+    });
+
+    it("refuses a header that does not parse", () => {
+        expect(isForwardingConfirmation('<forwarding-noreply@google.com> "Gmail Team"')).toBe(false);
+        expect(isForwardingConfirmation("<someone@spam.example> <forwarding-noreply@google.com>")).toBe(false);
+        expect(isForwardingConfirmation("<forwarding-noreply@google.com")).toBe(false);
+        expect(isForwardingConfirmation("forwarding-noreply@google.com (Gmail Team")).toBe(false);
     });
 });
 

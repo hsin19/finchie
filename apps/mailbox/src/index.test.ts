@@ -16,27 +16,36 @@ const env: Env = {
 
 const RAW = "From: Example Bank <statements@bank.example>\r\nSubject: Statement\r\n\r\nbody";
 
-function message(from: string, headers: HeadersInit) {
-    const sent = { rejected: undefined as string | undefined, forwardedTo: undefined as string | undefined };
-    const msg = {
-        from,
+interface Mail {
+    from?: string;
+    headers?: HeadersInit;
+    // How fetch answers the upload; by default Finchie takes it.
+    fetch?: () => Promise<Response>;
+    forward?: () => Promise<void>;
+    env?: Env;
+}
+
+/** Runs the Worker on one mail, by default the owner's, and says what it did with it. */
+async function receive(mail: Mail = {}) {
+    const fetch = vi.fn<(url: URL, init: RequestInit) => Promise<Response>>(mail.fetch ?? (async () => new Response("{}", { status: 201 })));
+    vi.stubGlobal("fetch", fetch);
+    const sent = { fetch, rejected: undefined as string | undefined, forwardedTo: undefined as string | undefined };
+    const message = {
+        from: mail.from ?? "owner@gmail.com",
         to: "finchie@example.com",
-        headers: new Headers(headers),
+        headers: new Headers(mail.headers ?? { subject: "x" }),
         raw: new Response(RAW).body!,
         rawSize: RAW.length,
         setReject(reason: string) {
             sent.rejected = reason;
         },
-        async forward(to: string) {
+        forward: mail.forward ?? (async (to: string) => {
             sent.forwardedTo = to;
-        },
+        }),
         async reply() {},
     };
-    return { msg: msg as unknown as ForwardableEmailMessage, sent };
-}
-
-async function receive(msg: ForwardableEmailMessage, withEnv: Env = env) {
-    await worker.email(msg, withEnv);
+    await worker.email(message as unknown as ForwardableEmailMessage, mail.env ?? env);
+    return sent;
 }
 
 afterEach(() => {
@@ -45,13 +54,9 @@ afterEach(() => {
 
 describe("mailbox", () => {
     it("uploads mail forwarded by the owner, as an .eml with the service token", async () => {
-        const fetch = vi.fn<(url: URL, init: RequestInit) => Promise<Response>>(async () => new Response("{}", { status: 201 }));
-        vi.stubGlobal("fetch", fetch);
-        const { msg, sent } = message("owner+caf_=finchie=example.com@gmail.com", { subject: "Example Bank statement" });
+        const { fetch, rejected } = await receive({ from: "owner+caf_=finchie=example.com@gmail.com", headers: { subject: "Example Bank statement" } });
 
-        await receive(msg);
-
-        expect(sent.rejected).toBeUndefined();
+        expect(rejected).toBeUndefined();
         const [url, init] = fetch.mock.calls[0]!;
         expect(String(url)).toBe("https://finchie.example.com/api/documents");
         expect(init.method).toBe("POST");
@@ -64,101 +69,39 @@ describe("mailbox", () => {
         expect(await file.text()).toBe(RAW);
     });
 
-    it("bounces the mail when Finchie does not take it, so the owner knows", async () => {
-        vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 302 })));
-        const { msg, sent } = message("owner@gmail.com", { subject: "x" });
-
-        await receive(msg);
-
-        expect(sent.rejected).toMatch(/HTTP 302.*upload it by hand/);
-    });
-
-    it("bounces the mail when Finchie cannot be reached", async () => {
-        vi.stubGlobal(
-            "fetch",
-            vi.fn(async () => {
-                throw new Error("connection refused");
-            }),
-        );
-        const { msg, sent } = message("owner@gmail.com", { subject: "x" });
-
-        await receive(msg);
-
-        expect(sent.rejected).toMatch(/could not reach Finchie/);
-    });
-
-    it("rejects mail nobody forwarded, without uploading it", async () => {
-        const fetch = vi.fn();
-        vi.stubGlobal("fetch", fetch);
-        const { msg, sent } = message("someone@spam.example", { subject: "hello" });
-
-        await receive(msg);
-
-        expect(sent.rejected).toMatch(/only takes mail forwarded by its owner/);
-        expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it("passes Gmail's forwarding confirmation to the owner", async () => {
-        const fetch = vi.fn();
-        vi.stubGlobal("fetch", fetch);
-        const { msg, sent } = message("forwarding-noreply@google.com", { from: "Gmail Team <forwarding-noreply@google.com>" });
-
-        await receive(msg);
-
-        expect(sent.forwardedTo).toBe("owner@gmail.com");
-        expect(sent.rejected).toBeUndefined();
-        expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it("rejects other mail from Google, such as a stranger's Drive share", async () => {
-        const fetch = vi.fn();
-        vi.stubGlobal("fetch", fetch);
-        const { msg, sent } = message("drive-shares-dm-noreply@google.com", { from: '"Stranger (via Google Drive)" <drive-shares-dm-noreply@google.com>' });
-
-        await receive(msg);
-
-        expect(sent.forwardedTo).toBeUndefined();
-        expect(sent.rejected).toMatch(/only takes mail forwarded by its owner/);
-        expect(fetch).not.toHaveBeenCalled();
-    });
-
-    it("rejects mail with a second From header naming Gmail's forwarding sender", async () => {
-        const { msg, sent } = message("someone@spam.example", [["from", "someone@spam.example"], ["from", "forwarding-noreply@google.com"]]);
-
-        await receive(msg);
-
-        expect(sent.forwardedTo).toBeUndefined();
-        expect(sent.rejected).toMatch(/only takes mail forwarded by its owner/);
-    });
-
     it("uploads mail whose subject does not decode", async () => {
-        const fetch = vi.fn<(url: URL, init: RequestInit) => Promise<Response>>(async () => new Response("{}", { status: 201 }));
-        vi.stubGlobal("fetch", fetch);
-        const { msg, sent } = message("owner@gmail.com", { subject: "=?UTF-8?B?a?=" });
+        const { fetch, rejected } = await receive({ headers: { subject: "=?UTF-8?B?a?=" } });
 
-        await receive(msg);
-
-        expect(sent.rejected).toBeUndefined();
+        expect(rejected).toBeUndefined();
         expect(fetch).toHaveBeenCalledOnce();
     });
 
-    it("bounces the mail when something unexpected fails", async () => {
-        vi.stubGlobal("fetch", vi.fn());
-        const { msg, sent } = message("forwarding-noreply@google.com", { from: "forwarding-noreply@google.com" });
-        msg.forward = async () => {
-            throw new Error("destination not verified");
-        };
+    it("passes Gmail's forwarding confirmation to the owner", async () => {
+        const { fetch, rejected, forwardedTo } = await receive({ from: "forwarding-noreply@google.com", headers: { from: "Gmail Team <forwarding-noreply@google.com>" } });
 
-        await receive(msg);
-
-        expect(sent.rejected).toMatch(/failed to handle this mail/);
+        expect(forwardedTo).toBe("owner@gmail.com");
+        expect(rejected).toBeUndefined();
+        expect(fetch).not.toHaveBeenCalled();
     });
 
-    it("rejects everything until its settings are in place", async () => {
-        const { msg, sent } = message("owner@gmail.com", { subject: "x" });
+    it.each<[string, Mail]>([
+        ["mail nobody forwarded", { from: "someone@spam.example", headers: { subject: "hello" } }],
+        ["other mail from Google, such as a stranger's Drive share", { from: "drive-shares-dm-noreply@google.com", headers: { from: '"Stranger (via Google Drive)" <drive-shares-dm-noreply@google.com>' } }],
+        ["mail with a second From header naming Gmail's forwarding sender", { from: "someone@spam.example", headers: [["from", "someone@spam.example"], ["from", "forwarding-noreply@google.com"]] }],
+    ])("rejects %s, without uploading it", async (_, mail) => {
+        const { fetch, rejected, forwardedTo } = await receive(mail);
 
-        await receive(msg, { ...env, ACCESS_CLIENT_SECRET: undefined });
+        expect(rejected).toMatch(/only takes mail forwarded by its owner/);
+        expect(forwardedTo).toBeUndefined();
+        expect(fetch).not.toHaveBeenCalled();
+    });
 
-        expect(sent.rejected).toMatch(/not set up/);
+    it.each<[string, Mail, RegExp]>([
+        ["Finchie does not take it, so the owner knows", { fetch: async () => new Response("", { status: 302 }) }, /HTTP 302.*upload it by hand/],
+        ["Finchie cannot be reached", { fetch: () => Promise.reject(new Error("connection refused")) }, /could not reach Finchie/],
+        ["something unexpected fails", { from: "forwarding-noreply@google.com", headers: { from: "forwarding-noreply@google.com" }, forward: () => Promise.reject(new Error("destination not verified")) }, /failed to handle this mail/],
+        ["its settings are not in place yet", { env: { ...env, ACCESS_CLIENT_SECRET: undefined } }, /not set up/],
+    ])("bounces the mail when %s", async (_, mail, reason) => {
+        expect((await receive(mail)).rejected).toMatch(reason);
     });
 });
