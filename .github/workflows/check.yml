@@ -84,8 +84,8 @@ jobs:
 
       # A PR's commits against the main it merges into: the first parent of the merge commit checked out, which
       # is main as GitHub merged it, however far main moved after the event. A push to main's against the
-      # commit before it, fetched if a force push left it out of the clone. A release tag's commits, and a run
-      # by hand, were checked when they reached main.
+      # commit before it, fetched if a force push left it out of the clone, every migration of which it must
+      # keep. A release tag's commits, and a run by hand, were checked when they reached main.
       - name: Find the baseline
         id: baseline
         env:
@@ -95,15 +95,15 @@ jobs:
           case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
             pull_request:*)
               if git rev-parse --verify --quiet HEAD^2 >/dev/null; then
-                echo "ref=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+                echo "var=BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
               else
-                echo "ref=$PR_BASE" >> "$GITHUB_OUTPUT"
+                echo "var=BASE=$PR_BASE" >> "$GITHUB_OUTPUT"
               fi ;;
             push:refs/heads/main)
               if [[ "$BEFORE" =~ ^0+$ ]]; then
                 echo "New branch: no baseline"
               elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags origin "$BEFORE"; then
-                echo "ref=$BEFORE" >> "$GITHUB_OUTPUT"
+                echo "var=BEFORE=$BEFORE" >> "$GITHUB_OUTPUT"
               else
                 echo "::warning::$BEFORE is gone from the remote (a force push): commits and migrations not checked"
               fi ;;
@@ -112,14 +112,14 @@ jobs:
           esac
 
       - name: Setup Task
-        if: ${{ steps.baseline.outputs.ref != '' }}
+        if: ${{ steps.baseline.outputs.var != '' }}
         uses: go-task/setup-task@v2
 
       - name: Commit subjects and applied migrations
-        if: ${{ steps.baseline.outputs.ref != '' }}
-        run: task history BASE="$BASE"
+        if: ${{ steps.baseline.outputs.var != '' }}
+        run: task history "$BASELINE"
         env:
-          BASE: ${{ steps.baseline.outputs.ref }}
+          BASELINE: ${{ steps.baseline.outputs.var }}
 
   generated:
     name: Generated code is committed
