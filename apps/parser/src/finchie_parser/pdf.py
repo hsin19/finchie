@@ -51,7 +51,6 @@ class Document(Protocol):
 
     def page_texts(self, limit: int | None = None) -> list[str]:
         """The text of every page, or of the first `limit` pages."""
-        ...
 
     def page_lines(self, page_index: int) -> list[TextLine]: ...
 
@@ -117,11 +116,9 @@ def _reading[T](filename: str, read: Callable[[], T]) -> T:
 
 
 def decrypt(attachment: Attachment, passwords: Iterable[str]) -> bytes | None:
-    """A copy without encryption, opened with the first of `passwords` that does, or None if none does.
-
-    InvalidDocumentError for bytes that are not a PDF, or a PDF past MAX_PAGES. `passwords` is consumed
-    lazily, and whatever it raises (MissingDetailError) passes through.
-    """
+    """A copy without encryption, opened with the first of `passwords` that does, or None if none does; an
+    InvalidDocumentError for bytes that are not a PDF, or one past MAX_PAGES. `passwords` is consumed lazily, and
+    whatever it raises (MissingDetailError) passes through."""
     for password in passwords:
         with _PDFIUM:
             try:

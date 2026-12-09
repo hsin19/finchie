@@ -18,7 +18,7 @@ from opentelemetry.trace import Span, StatusCode
 from finchie.parser.v2 import parser_pb2, parser_pb2_grpc
 from finchie_parser import telemetry
 from finchie_parser.auth import TokenInterceptor
-from finchie_parser.convert import to_open_response, to_response
+from finchie_parser.convert import to_response
 from finchie_parser.errors import ParserError
 from finchie_parser.ocr import Ocr, RapidOcr
 from finchie_parser.parsers import PARSERS, StatementParser
@@ -77,8 +77,7 @@ class ParserService(parser_pb2_grpc.ParserServiceServicer):
         self, request: parser_pb2.OpenDocumentRequest, context: grpc.ServicerContext
     ) -> parser_pb2.OpenDocumentResponse:
         with _document(request.document_id, context):
-            opened = open_document(request.content, passwords=self._passwords, parsers=self._parsers)
-        return to_open_response(opened)
+            return open_document(request.content, passwords=self._passwords, parsers=self._parsers)
 
     def DescribeParsers(  # noqa: N802 - name fixed by the generated base class
         self, request: parser_pb2.DescribeParsersRequest, context: grpc.ServicerContext

@@ -12,7 +12,6 @@ from google.type import date_pb2, decimal_pb2
 
 from finchie.parser.v2 import parser_pb2 as pb
 from finchie_parser.model import AccountKind, CardLine, Check, DepositLine, LapseRule, LineKind, ParseResult, Trade
-from finchie_parser.reading import OpenedDocument
 
 # The model's kinds are the contract's by name: one the contract lacks fails here, at import.
 _ACCOUNT_KINDS = {k: pb.AccountKind.Value(f"ACCOUNT_KIND_{k.name}") for k in AccountKind}
@@ -23,10 +22,6 @@ _DETAILS = {CardLine: "card", DepositLine: "deposit", Trade: "trade"}
 
 def to_response(result: ParseResult) -> pb.ParseDocumentResponse:
     return _fill(pb.ParseDocumentResponse(), result)
-
-
-def to_open_response(opened: OpenedDocument) -> pb.OpenDocumentResponse:
-    return _fill(pb.OpenDocumentResponse(), opened)
 
 
 def _fill[M: Message](message: M, value: Any) -> M:

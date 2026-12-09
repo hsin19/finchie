@@ -44,11 +44,9 @@ class Passwords:
     chosen: Mapping[str, str] = field(default_factory=dict)
 
     def candidates(self, institution: str, rule: Rule) -> Iterator[str]:
-        """No password, then the one the owner chose, then the bank's rule.
-
-        Lazy: the rule runs, and may raise MissingDetailError, only when the others did not open the PDF.
-        The rule still runs after a chosen password, since statements from before the change use it.
-        """
+        """No password, then the one the owner chose, then the bank's rule, which statements from before the
+        change still use. Lazy: the rule runs, and may raise MissingDetailError, only when the others did not open
+        the PDF."""
         yield ""
         if chosen := self.chosen.get(institution):
             yield chosen

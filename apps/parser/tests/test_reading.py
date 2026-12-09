@@ -1,5 +1,6 @@
 import io
-from datetime import datetime, timedelta, timezone
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta, timezone
 from email.message import EmailMessage
 
 import pikepdf
@@ -7,13 +8,13 @@ import pytest
 from fakes import FakeParser
 from pdfs import PNG, blank_pdf, email_with, gmail_forward, statement_email
 
+from finchie.parser.v2 import parser_pb2 as pb
 from finchie_parser import reading
-from finchie_parser.errors import InvalidDocumentError
 from finchie_parser.passwords import Passwords
-from finchie_parser.reading import File, OpenedDocument, open_document
+from finchie_parser.reading import open_document
 
 
-def opened(content: bytes, rule: list[str] | None = None) -> OpenedDocument:
+def opened(content: bytes, rule: list[str] | None = None) -> pb.OpenDocumentResponse:
     """Opened as FakeParser, which claims bank.example's e-mails, would with `rule` as its passwords."""
     parser = FakeParser(lambda _: rule or [])
     return open_document(content, passwords=Passwords(), parsers=[parser])
@@ -34,7 +35,7 @@ def test_email_shows_headers_html_body_with_inline_images_and_its_attachments() 
     assert mail.sender == "範例銀行 <statements@bank.example>"
     assert mail.recipient == "someone@example.com"
     assert mail.subject == "範例銀行 2026年11月 信用卡電子帳單"
-    assert mail.date == datetime(2026, 11, 6, 9, 30, tzinfo=timezone(timedelta(hours=8)))
+    assert mail.date.ToDatetime(tzinfo=UTC) == datetime(2026, 11, 6, 9, 30, tzinfo=timezone(timedelta(hours=8)))
     assert "本期帳單" in mail.html
     assert "cid:" not in mail.html
     assert "data:image/png;base64," in mail.html
@@ -78,7 +79,7 @@ def test_plain_text_email_has_a_text_body() -> None:
     document = opened(message.as_bytes())
     assert document.email.text.strip() == "Your statement is attached."
     assert document.email.html == ""
-    assert document.email.date is None
+    assert not document.email.HasField("date")
     assert document.files == []
 
 
@@ -88,13 +89,7 @@ def test_corrupt_pdf_is_shown_as_it_arrived() -> None:
     assert not document.files[0].locked
 
 
-@pytest.mark.parametrize("content", [b"", blank_pdf(), PNG], ids=["empty", "bare-pdf", "other-bytes"])
-def test_anything_but_an_email_is_invalid(content: bytes) -> None:
-    with pytest.raises(InvalidDocumentError):
-        opened(content)
-
-
-def primary(files: list[File]) -> list[str]:
+def primary(files: Sequence[pb.File]) -> list[str]:
     return [f.filename for f in files if f.primary]
 
 

@@ -22,7 +22,6 @@ class OcrLine:
 class Ocr(Protocol):
     def read_column(self, document: Document, page_index: int, left: float, right: float) -> list[OcrLine]:
         """Text in the vertical strip `left`..`right` of a page, in PDF points; past the page's edge reads to it."""
-        ...
 
 
 _tracer = trace.get_tracer(__name__)
