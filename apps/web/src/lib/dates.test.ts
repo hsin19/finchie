@@ -10,6 +10,8 @@ import {
     monthRange,
     monthsBetween,
     shiftMonth,
+    shortDateTime,
+    timeOfDay,
     today,
     weekday,
     yearlyDate,
@@ -17,14 +19,11 @@ import {
 
 describe("months", () => {
     it("validates", () => {
-        expect(isMonth("2026-10")).toBe(true);
-        expect(isMonth("2026-13")).toBe(false);
-        expect(isMonth(null)).toBe(false);
+        expect([isMonth("2026-10"), isMonth("2026-13"), isMonth(null)]).toEqual([true, false, false]);
     });
 
     it("shifts across years", () => {
-        expect(shiftMonth("2026-01", -1)).toBe("2025-12");
-        expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+        expect([shiftMonth("2026-01", -1), shiftMonth("2026-12", 1)]).toEqual(["2025-12", "2027-01"]);
     });
 
     it("knows the last day, leap years included", () => {
@@ -38,7 +37,7 @@ describe("months", () => {
     });
 });
 
-describe("addDays and yearlyDate", () => {
+describe("days", () => {
     it("counts days across a month and a year", () => {
         expect([addDays("2026-11-13", 50), addDays("2026-12-31", 1), addDays("2026-03-01", -1)]).toEqual(["2027-01-02", "2027-01-01", "2026-02-28"]);
     });
@@ -46,25 +45,18 @@ describe("addDays and yearlyDate", () => {
     it("leaves the year out only within this one", () => {
         expect([yearlyDate("2026-12-31", "2026-11-13"), yearlyDate("2030-01-02", "2026-11-13")]).toEqual(["12/31", "2030/01/02"]);
     });
-});
 
-describe("weekday", () => {
-    it("ignores the local time zone", () => {
+    it("ignores the local time zone for a weekday, and takes today as the calendar day in Taipei, wherever the browser is", () => {
         expect(weekday("2026-10-16")).toBe("五");
-    });
-});
-
-describe("today", () => {
-    it("is the calendar day in Taipei, wherever the browser is", () => {
         expect(today(new Date("2026-11-09T20:00:00Z"))).toBe("2026-11-10");
     });
+
+    it("tells a time in local time", () => {
+        const at = new Date(2026, 10, 5, 7, 8, 3);
+        expect([timeOfDay(at), shortDateTime(at.toISOString())]).toEqual(["07:08:03", "11/05 07:08"]);
+    });
 });
 
-describe("formatBytes", () => {
-    it("says a size the short way", () => {
-        expect(formatBytes(512)).toBe("512 B");
-        expect(formatBytes(12 * 1024)).toBe("12 KB");
-        expect(formatBytes(1.5 * 1024 * 1024)).toBe("1.5 MB");
-        expect(formatBytes(32 * 1024 * 1024)).toBe("32 MB");
-    });
+it("says a size the short way", () => {
+    expect([512, 12 * 1024, 1.5 * 1024 * 1024, 32 * 1024 * 1024].map(formatBytes)).toEqual(["512 B", "12 KB", "1.5 MB", "32 MB"]);
 });

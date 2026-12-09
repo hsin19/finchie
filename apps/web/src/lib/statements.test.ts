@@ -27,21 +27,12 @@ const bill = (...checks: Check[]): Pick<Statement, "balanced" | "checks" | "curr
 const even = bill(check("本期新增款項", "100", "100"));
 const off = bill(check("本期新增款項", "1200", "1080.5"), check("繳款小計", "-500", "-500"), check("e point", "64", "84", "e point"));
 
-describe("statementStatus", () => {
-    it("says what became of the document, over whether the bill adds up", () => {
-        // A re-parse that failed keeps the statement of the parse before.
-        expect(statementStatus(even, { status: "failed" })).toBe("failed");
-        expect(statementStatus(off, { status: "needs_review" })).toBe("needs_review");
-    });
-
-    it("falls back on its checks without the document", () => {
-        expect(statementStatus(even)).toBe("parsed");
-        expect(statementStatus(off)).toBe("needs_review");
-    });
-
-    it("is pending while a re-parse asked for has not finished", () => {
-        expect(statementStatus(even, { status: "parsed" }, { reparsing: true })).toBe("pending");
-    });
+it("tags a bill by what became of its document, else by whether it adds up, and as pending while a re-parse asked for has not finished", () => {
+    // A re-parse that failed keeps the statement of the parse before.
+    expect(statementStatus(even, { status: "failed" })).toBe("failed");
+    expect(statementStatus(off, { status: "needs_review" })).toBe("needs_review");
+    expect([statementStatus(even), statementStatus(off)]).toEqual(["parsed", "needs_review"]);
+    expect(statementStatus(even, { status: "parsed" }, { reparsing: true })).toBe("pending");
 });
 
 describe("checks", () => {
@@ -62,13 +53,10 @@ describe("checks", () => {
     });
 });
 
-describe("statementSummary", () => {
-    it("says how many lines, whether they add up, when it is due, and whether it was paid", () => {
-        const s = { transactionCount: 12, dueDate: "2026-11-25", totalDue: "23104", paidOn: undefined };
-        expect(statementSummary({ ...s, ...even })).toBe("12 筆 · balanced · 11/25 到期 23,104");
-        expect(statementSummary({ ...s, ...bill(check("本期新增款項", "23104", "22984")), paidOn: "2026-11-20" }))
-            .toBe("12 筆 · 本期新增款項 Δ +120 · 需確認 · 11/25 到期 23,104 · 已繳 11/20");
-    });
+it("sums a bill up: how many lines, whether they add up, when it is due, and whether it was paid", () => {
+    const s = { transactionCount: 12, dueDate: "2026-11-25", totalDue: "23104", paidOn: undefined };
+    expect(statementSummary({ ...s, ...even })).toBe("12 筆 · balanced · 11/25 到期 23,104");
+    expect(statementSummary({ ...s, ...bill(check("本期新增款項", "23104", "22984")), paidOn: "2026-11-20" })).toBe("12 筆 · 本期新增款項 Δ +120 · 需確認 · 11/25 到期 23,104 · 已繳 11/20");
 });
 
 describe("billPoints", () => {
@@ -86,13 +74,10 @@ describe("billPoints", () => {
     const earn = { id: 1, accountId: 9, accountKind: "points", unit: "e point", kind: "earn", amount: "20" } as Transaction;
 
     it("gives each program its lines and its balance after the bill, and what lapses on the newest bill", () => {
-        expect(billPoints(2, [account], [earn])).toEqual([
-            { account, unit: "e point", lines: [earn], balance: account.history[0], expiries: account.expiries },
-        ]);
+        expect(billPoints(2, [account], [earn])).toEqual([{ account, unit: "e point", lines: [earn], balance: account.history[0], expiries: account.expiries }]);
     });
 
     it("keeps a program without lines, and no expiries on an older bill", () => {
-        const older = billPoints(1, [account], []);
-        expect(older.map(p => [p.unit, p.balance?.amount, p.expiries])).toEqual([["e point", "100", []], ["miles", "5", []]]);
+        expect(billPoints(1, [account], []).map(p => [p.unit, p.balance?.amount, p.expiries])).toEqual([["e point", "100", []], ["miles", "5", []]]);
     });
 });

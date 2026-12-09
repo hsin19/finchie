@@ -31,9 +31,7 @@ export function monthRange(month: Month): { from: string; to: string; } {
 /** Newest first, from `newest` back to `oldest`, inclusive. */
 export function monthsBetween(oldest: Month, newest: Month): Month[] {
     const months: Month[] = [];
-    for (let month = newest; month >= oldest && months.length < 240; month = shiftMonth(month, -1)) {
-        months.push(month);
-    }
+    for (let month = newest; month >= oldest && months.length < 240; month = shiftMonth(month, -1)) months.push(month);
     return months;
 }
 

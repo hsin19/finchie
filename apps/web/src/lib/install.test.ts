@@ -16,16 +16,7 @@ import { icons } from "../../icons.js";
 const root = new URL("../../", import.meta.url);
 const text = (path: string) => readFileSync(new URL(path, root), "utf8");
 
-interface Manifest {
-    start_url: string;
-    scope: string;
-    display: string;
-    background_color: string;
-    theme_color: string;
-    icons: { src: string; sizes: string; type: string; purpose?: string; }[];
-    shortcuts: { name: string; url: string; }[];
-}
-const manifest = JSON.parse(text("static/manifest.json")) as Manifest;
+const manifest = JSON.parse(text("static/manifest.json")) as { background_color: string; theme_color: string; icons: { sizes: string; }[]; shortcuts: { url: string; }[]; };
 const html = text("src/app.html");
 
 describe("the web app manifest", () => {
@@ -62,27 +53,23 @@ describe("the page's head", () => {
     });
 });
 
-describe("the icons", () => {
-    it("are drawn at the size they are named for", async () => {
-        const made = await icons();
-        for (const icon of [...made.plain, ...made.maskable, ...made.apple]) {
-            const png = await icon.buffer();
-            // A PNG's width and height, from its header.
-            expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.name).toBe(`${icon.width}x${icon.height}`);
-        }
-    });
+it("draws the icons at the size they are named for", async () => {
+    const made = await icons();
+    for (const icon of [...made.plain, ...made.maskable, ...made.apple]) {
+        const png = await icon.buffer();
+        // A PNG's width and height, from its header.
+        expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.name).toBe(`${icon.width}x${icon.height}`);
+    }
 });
 
-describe("the background colour", () => {
-    it("is the same on the page, in the manifest, and behind the icons", () => {
-        const ground = /--color-ground: (#[0-9a-f]{6});/.exec(text("src/routes/layout.css"))?.[1];
-        expect(ground).toBeDefined();
-        expect({
-            manifestBackground: manifest.background_color,
-            manifestTheme: manifest.theme_color,
-            themeColor: /<meta name="theme-color" content="([^"]+)"/.exec(html)?.[1],
-            icon: /<rect [^>]*fill="([^"]+)"/.exec(text("src/icon.svg"))?.[1],
-            iconPadding: /background: "([^"]+)"/.exec(text("icons.ts"))?.[1],
-        }).toEqual({ manifestBackground: ground, manifestTheme: ground, themeColor: ground, icon: ground, iconPadding: ground });
-    });
+it("has the same background colour on the page, in the manifest, and behind the icons", () => {
+    const ground = /--color-ground: (#[0-9a-f]{6});/.exec(text("src/routes/layout.css"))?.[1];
+    expect(ground).toBeDefined();
+    expect({
+        manifestBackground: manifest.background_color,
+        manifestTheme: manifest.theme_color,
+        themeColor: /<meta name="theme-color" content="([^"]+)"/.exec(html)?.[1],
+        icon: /<rect [^>]*fill="([^"]+)"/.exec(text("src/icon.svg"))?.[1],
+        iconPadding: /background: "([^"]+)"/.exec(text("icons.ts"))?.[1],
+    }).toEqual({ manifestBackground: ground, manifestTheme: ground, themeColor: ground, icon: ground, iconPadding: ground });
 });

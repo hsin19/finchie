@@ -53,8 +53,7 @@ export interface GapRef {
  * Makes up for a gap whose reports are lost with what it lacks: its two balances join up, and it
  * counts from the last day no report covers. A report found later takes over by itself.
  */
-export function fillGap(accountId: number, gap: GapRef) {
-    const { unit, from, to } = gap;
+export function fillGap(accountId: number, { unit, from, to }: GapRef) {
     return change(api().POST("/api/accounts/{id}/fills", { params: { path: { id: accountId } }, body: { unit, from, to } }));
 }
 

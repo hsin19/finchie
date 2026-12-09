@@ -52,19 +52,12 @@ export function trendQuery(today: string, months = 12): Required<Pick<NetWorthHi
     return { from: `${first}-01`, to: today, step: "month" };
 }
 
-export interface TrendColumn {
-    point: NetWorthPoint;
-    /** Where the column starts and how tall it is, in percent of the chart, from the bottom. */
-    bottom: number;
-    height: number;
-    negative: boolean;
-}
-
 /**
  * Columns of net worth around a zero line: up for what is owned beyond what is owed, down for the
- * opposite. Proportions only (approx); the amounts shown come from the points themselves.
+ * opposite, each where it starts and how tall it is, in percent of the chart from the bottom.
+ * Proportions only (approx); the amounts shown come from the points themselves.
  */
-export function trendColumns(points: readonly NetWorthPoint[]): { columns: TrendColumn[]; zero: number; } {
+export function trendColumns(points: readonly NetWorthPoint[]) {
     const nets = points.map(p => approx(p.net));
     const top = Math.max(0, ...nets);
     const floor = Math.min(0, ...nets);

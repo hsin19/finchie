@@ -47,13 +47,8 @@ export class Uploads {
                 continue;
             }
             const sent = await this.#options.send(file, share => (entry.sent = share));
-            if (sent.error === undefined) {
-                entry.sent = 1;
-                entry.documentId = sent.documentId;
-                entry.same = sent.same;
-            } else {
-                entry.error = sent.error;
-            }
+            if (sent.error !== undefined) entry.error = sent.error;
+            else Object.assign(entry, { sent: 1, documentId: sent.documentId, same: sent.same });
             await this.#options.done();
         }
     }

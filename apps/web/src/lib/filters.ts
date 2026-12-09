@@ -49,7 +49,8 @@ export interface Filters {
 export function readFilters(params: ReadonlyURLSearchParams): Filters {
     const m = params.get("m");
     const closing = params.get("closing");
-    const { institution, card } = readCard(params.get("card"));
+    // ?card=: a bank ("hsbc") or one of its cards ("hsbc:4417").
+    const [institution = "", card = ""] = (params.get("card") ?? "").split(":");
     const sort = params.get("sort");
     return {
         period: m === "all" ? "all" : isMonth(m) ? m : undefined,
@@ -64,12 +65,6 @@ export function readFilters(params: ReadonlyURLSearchParams): Filters {
         sort: SORTS.find(s => s === sort) ?? "newest",
         page: Math.max(1, wholeNumber(params.get("page")) || 1),
     };
-}
-
-/** ?card=: a bank ("hsbc") or one of its cards ("hsbc:4417"). */
-function readCard(value: string | null): { institution: string; card: string; } {
-    const [institution = "", card = ""] = (value ?? "").split(":");
-    return { institution, card };
 }
 
 /** The ?card= value for a bank, or one of its cards. */

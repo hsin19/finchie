@@ -18,12 +18,12 @@ function rescale(value: Fixed, scale: number): bigint {
     return value.units * 10n ** BigInt(scale - value.scale);
 }
 
+const abs = (n: bigint) => (n < 0n ? -n : n);
+
 function render({ units, scale }: Fixed): string {
-    const negative = units < 0n;
-    const digits = (negative ? -units : units).toString().padStart(scale + 1, "0");
-    const whole = digits.slice(0, digits.length - scale);
+    const digits = abs(units).toString().padStart(scale + 1, "0");
     const fraction = scale > 0 ? `.${digits.slice(-scale)}` : "";
-    return `${negative ? "-" : ""}${whole}${fraction}`;
+    return `${units < 0n ? "-" : ""}${digits.slice(0, digits.length - scale)}${fraction}`;
 }
 
 export function sum(values: Iterable<string>): string {
@@ -37,8 +37,8 @@ export function sum(values: Iterable<string>): string {
 }
 
 export function negate(value: string): string {
-    const parsed = parse(value);
-    return render({ units: -parsed.units, scale: parsed.scale });
+    const { units, scale } = parse(value);
+    return render({ units: -units, scale });
 }
 
 export function subtract(a: string, b: string): string {
@@ -83,7 +83,7 @@ export function roundTo(value: string, places: number): string {
     const { units, scale } = parse(value);
     if (scale <= places) return render({ units, scale });
     const factor = 10n ** BigInt(scale - places);
-    const magnitude = ((units < 0n ? -units : units) * 2n + factor) / (2n * factor);
+    const magnitude = (abs(units) * 2n + factor) / (2n * factor);
     return render({ units: units < 0n ? -magnitude : magnitude, scale: places });
 }
 
@@ -93,12 +93,10 @@ export function roundTo(value: string, places: number): string {
  */
 export function formatPrice(value: string): string {
     const { units, scale } = parse(value);
-    const magnitude = units < 0n ? -units : units;
-    const whole = magnitude / 10n ** BigInt(scale);
-    if (whole > 0n || magnitude === 0n) return formatAmount(roundTo(value, 2));
-    // Leading zeros of the fraction, then four digits.
-    const leading = scale - magnitude.toString().length;
-    return formatAmount(roundTo(value, leading + 4));
+    const magnitude = abs(units);
+    // Below 1: the fraction's leading zeros, then four digits.
+    const places = magnitude === 0n || magnitude >= 10n ** BigInt(scale) ? 2 : scale - magnitude.toString().length + 4;
+    return formatAmount(roundTo(value, places));
 }
 
 /** For proportions only (bar widths, percentages); never for arithmetic on money. */
@@ -113,11 +111,8 @@ export function approx(value: string): number {
  */
 export function formatAmount(value: string, { signed = false } = {}): string {
     const { units, scale } = parse(value);
-    const negative = units < 0n;
-    const digits = (negative ? -units : units).toString().padStart(scale + 1, "0");
-    const whole = digits.slice(0, digits.length - scale).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    let fraction = scale > 0 ? digits.slice(-scale).replace(/0+$/, "") : "";
-    if (fraction) fraction = `.${fraction.padEnd(2, "0")}`;
-    const prefix = negative ? "-" : signed && units > 0n ? "+" : "";
-    return `${prefix}${whole}${fraction}`;
+    const [whole, fraction = ""] = render({ units: abs(units), scale }).split(".");
+    const cents = fraction.replace(/0+$/, "");
+    const prefix = units < 0n ? "-" : signed && units > 0n ? "+" : "";
+    return `${prefix}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${cents ? `.${cents.padEnd(2, "0")}` : ""}`;
 }

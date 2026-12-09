@@ -9,11 +9,8 @@ import {
 } from "./client.js";
 
 describe("unwrap", () => {
-    it("takes a response with no content as done", () => {
+    it("takes a response with no content as done, and gives the body of one with one", () => {
         expect(() => unwrap({ data: undefined, response: new Response(null, { status: 204, statusText: "No Content" }) })).not.toThrow();
-    });
-
-    it("gives the body of a response with one", () => {
         expect(unwrap({ data: { id: 7 }, response: new Response(null, { status: 201 }) })).toEqual({ id: 7 });
     });
 
@@ -48,9 +45,7 @@ async function responses() {
     return [wrong, right];
 }
 
-describe("api", () => {
-    it("types each request and answer by its path, so a key the API does not know fails the type check", () => {
-        expect(requests).toBeTypeOf("function");
-        expect(responses).toBeTypeOf("function");
-    });
+it("types each request and answer by its path, so a key the API does not know fails the type check", () => {
+    expect(requests).toBeTypeOf("function");
+    expect(responses).toBeTypeOf("function");
 });

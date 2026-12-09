@@ -38,17 +38,9 @@ describe("filters", () => {
         expect(filters("account=7x")).toMatchObject({ account: "" });
     });
 
-    it("searches every month for a closing month unless a period is asked for", () => {
-        expect(searchPeriod(filters(""), "2026-10")).toBe("2026-10");
-        expect(searchPeriod(filters("closing=2026-09"), "2026-10")).toBe("all");
-        expect(searchPeriod(filters("closing=2026-09&m=2026-08"), "2026-10")).toBe("2026-08");
-        expect(searchPeriod(filters("m=all"), "2026-10")).toBe("all");
-    });
-
-    it("counts at least one page", () => {
-        expect(pageCount(0)).toBe(1);
-        expect(pageCount(50)).toBe(1);
-        expect(pageCount(51)).toBe(2);
+    it("searches every month for a closing month unless a period is asked for, a page at a time", () => {
+        expect(["", "closing=2026-09", "closing=2026-09&m=2026-08", "m=all"].map(q => searchPeriod(filters(q), "2026-10"))).toEqual(["2026-10", "all", "2026-08", "all"]);
+        expect([pageCount(0), pageCount(50), pageCount(51)]).toEqual([1, 1, 2]);
     });
 
     it("applies changes, removing empty ones, and starts again at page 1 unless paging", () => {
@@ -75,8 +67,7 @@ describe("links to the transactions page", () => {
             page: 3,
         };
         expect(readFilters(filterParams(all))).toEqual(all);
-        const defaults = readFilters(new URLSearchParams());
-        expect(filterParams(defaults).toString()).toBe("");
+        expect(filterParams(filters("")).toString()).toBe("");
         expect(readFilters(filterParams({ institution: "esun" }))).toMatchObject({ institution: "esun", card: "" });
     });
 
@@ -88,12 +79,8 @@ describe("links to the transactions page", () => {
 
 describe("account picker", () => {
     it("picks a bank, a card, or a deposit account, and shows the pick", () => {
-        expect(pickerChanges("hsbc:4417")).toEqual({ account: null, card: "hsbc:4417" });
-        expect(pickerChanges("account:7")).toEqual({ account: "7", card: null });
-        expect(pickerChanges("")).toEqual({ account: null, card: null });
-        expect(pickerValue(filters("card=hsbc:4417"))).toBe("hsbc:4417");
-        expect(pickerValue(filters("account=7"))).toBe("account:7");
-        expect(pickerValue(filters(""))).toBe("");
+        expect(["hsbc:4417", "account:7", ""].map(pickerChanges)).toEqual([{ account: null, card: "hsbc:4417" }, { account: "7", card: null }, { account: null, card: null }]);
+        expect(["card=hsbc:4417", "account=7", ""].map(q => pickerValue(filters(q)))).toEqual(["hsbc:4417", "account:7", ""]);
     });
 
     it("lists each bank with its cards and accounts, every option reading back as its pick", () => {

@@ -33,22 +33,23 @@ const cardIssuers: Record<string, Institution> = {
 // Institutions Finchie reads no card bills from, so never in a spending chart: banks it reads deposit
 // statements from, brokers (ADR 0017), exchanges (ADR 0018), and the owner, for accounts kept by hand
 // (ADR 0019).
+const MUTE = "var(--color-mute)";
 const others: Record<string, Institution> = {
-    fubon: { name: "富邦", code: "TFB", color: "var(--color-mute)" },
-    ctbc: { name: "中信", code: "CTBC", color: "var(--color-mute)" },
-    nextbank: { name: "將來", code: "NEXT", color: "var(--color-mute)" },
-    skis: { name: "新光證券", code: "SKIS", color: "var(--color-mute)" },
-    max: { name: "MAX", code: "MAX", color: "var(--color-mute)" },
-    binance: { name: "Binance", code: "BINANCE", color: "var(--color-mute)" },
-    bitget: { name: "Bitget", code: "BITGET", color: "var(--color-mute)" },
-    [OWNER]: { name: "手動", code: "MANUAL", color: "var(--color-mute)" },
+    fubon: { name: "富邦", code: "TFB", color: MUTE },
+    ctbc: { name: "中信", code: "CTBC", color: MUTE },
+    nextbank: { name: "將來", code: "NEXT", color: MUTE },
+    skis: { name: "新光證券", code: "SKIS", color: MUTE },
+    max: { name: "MAX", code: "MAX", color: MUTE },
+    binance: { name: "Binance", code: "BINANCE", color: MUTE },
+    bitget: { name: "Bitget", code: "BITGET", color: MUTE },
+    [OWNER]: { name: "手動", code: "MANUAL", color: MUTE },
 };
 
 /** Banks in chart order; a bank without a color comes after them. */
 const institutionOrder = Object.keys(cardIssuers);
 
 export function institution(id: string): Institution {
-    return cardIssuers[id] ?? others[id] ?? { name: id, code: id.toUpperCase(), color: "var(--color-mute)" };
+    return cardIssuers[id] ?? others[id] ?? { name: id, code: id.toUpperCase(), color: MUTE };
 }
 
 /** "台新、國泰" */

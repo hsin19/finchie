@@ -34,18 +34,10 @@ export function startTelemetry(url: string | undefined, app: { version: string; 
 }
 
 async function start(url: string, app: { version: string; dev: boolean; }) {
-    const [{ getWebInstrumentations, initializeFaro }, { TracingInstrumentation }] = await Promise.all([
-        import("@grafana/faro-web-sdk"),
-        import("@grafana/faro-web-tracing"),
-    ]);
+    const [{ getWebInstrumentations, initializeFaro }, { TracingInstrumentation }] = await Promise.all([import("@grafana/faro-web-sdk"), import("@grafana/faro-web-tracing")]);
     faro = initializeFaro({
         url,
-        app: {
-            name: "finchie-web",
-            namespace: "finchie",
-            version: app.version,
-            environment: app.dev ? "development" : "production",
-        },
+        app: { name: "finchie-web", namespace: "finchie", version: app.version, environment: app.dev ? "development" : "production" },
         // Requests to the app's own origin carry a traceparent, so the backend's span joins the browser's.
         instrumentations: [...getWebInstrumentations(), new TracingInstrumentation()],
         beforeSend: scrub,
@@ -108,13 +100,7 @@ export function withoutQuery(text: string): string {
 // string adds nothing to that but a fingerprint. A span's own query and fragment attributes go with the URLs'
 // (withoutQuery finds a fragment only after a path).
 const DROPPED_META = ["userAgent", "brands"];
-const DROPPED_ATTRIBUTES = new Set([
-    "url.query",
-    "url.fragment",
-    "user_agent.original",
-    "http.user_agent",
-    "browser.brands",
-]);
+const DROPPED_ATTRIBUTES = new Set(["url.query", "url.fragment", "user_agent.original", "http.user_agent", "browser.brands"]);
 
 /** Faro's beforeSend: what an item may carry out of the browser. */
 export function scrub(item: TransportItem): TransportItem {

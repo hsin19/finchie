@@ -3,10 +3,8 @@
 
 import type {
     AccountDetail,
-    Balance,
     Check,
     Document,
-    Expiry,
     Statement,
     Transaction,
 } from "#lib/api/client.js";
@@ -23,14 +21,9 @@ import {
  * statement of the parse before it (and its document says so); else whether every check balances. A
  * re-parse the page asked for and has not seen start yet is `pending` as well.
  */
-export function statementStatus(
-    statement: Pick<Statement, "balanced">,
-    doc?: Pick<Document, "status">,
-    { reparsing = false } = {},
-): Document["status"] {
+export function statementStatus(statement: Pick<Statement, "balanced">, doc?: Pick<Document, "status">, { reparsing = false } = {}): Document["status"] {
     if (reparsing) return "pending";
-    if (doc) return doc.status;
-    return statement.balanced ? "parsed" : "needs_review";
+    return doc?.status ?? (statement.balanced ? "parsed" : "needs_review");
 }
 
 /** What the bill prints minus what its lines come to: positive when lines are missing. */
@@ -69,23 +62,13 @@ export function statementSummary(s: Pick<Statement, "transactionCount" | "balanc
     return `${s.transactionCount} 筆 · ${reconciled} · ${slashDate(s.dueDate)} 到期 ${formatAmount(s.totalDue)}${paid}`;
 }
 
-export interface BillPoints {
-    account: AccountDetail;
-    unit: string;
-    /** The bill's lines of this program: its period totals. */
-    lines: Transaction[];
-    /** The program's balance after this bill. */
-    balance?: Balance;
-    /** What will lapse by when: known as of the newest bill only, so empty on an older one. */
-    expiries: Expiry[];
-}
-
 /**
  * The points a card bill reports (ADR 0019), by program: the bank's points accounts and the bill's
- * lines. A program with no movement in the period still has its balance. Account history is newest
- * first (the API's order).
+ * lines (its period totals), and the program's balance after the bill. A program with no movement in
+ * the period still has its balance. What will lapse is known as of the newest bill only, so it is
+ * empty on an older one. Account history is newest first (the API's order).
  */
-export function billPoints(statementId: number, accounts: AccountDetail[], lines: Transaction[]): BillPoints[] {
+export function billPoints(statementId: number, accounts: AccountDetail[], lines: Transaction[]) {
     return accounts.flatMap(account => {
         const own = lines.filter(t => isPoints(t) && t.accountId === account.id);
         const balances = account.history.filter(b => b.statementId === statementId);
