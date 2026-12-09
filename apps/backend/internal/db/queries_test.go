@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/hsin19/finchie/apps/backend/internal/testdb"
 )
@@ -172,10 +173,7 @@ func sqlcQueries(t *testing.T) []sqlcQuery {
 
 // keptText returns the text pg_stat_statements keeps of a query, after running it once with every
 // parameter NULL and rolling it back.
-func keptText(t *testing.T, conn interface {
-	Conn() *pgx.Conn
-}, sql string,
-) string {
+func keptText(t *testing.T, conn *pgxpool.Conn, sql string) string {
 	t.Helper()
 	ctx := t.Context()
 	pg := conn.Conn().PgConn()
