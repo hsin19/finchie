@@ -33,37 +33,12 @@ from finchie_parser.model import (
 D = Decimal
 DAY = date(2026, 10, 21)
 
-CARD_LINE = Line(
-    date(2026, 10, 8),
-    "TWD",
-    D(28009),
-    LineKind.PURCHASE,
-    "SHOP",
-    CardLine(
-        posting_date=date(2026, 10, 9),
-        original_amount=D("780.00"),
-        original_currency="EUR",
-        country="IT",
-        card_last4="1234",
-    ),
-)
-DEPOSIT_LINE = Line(
-    date(2026, 9, 21),
-    "USD",
-    D("12.50"),
-    LineKind.INTEREST,
-    "存款息",
-    DepositLine(memo="note", counterparty="808 0012345", balance=D("100.50")),
-)
-TRADE = Trade(
-    price=D("1000.5"),
-    category="現賣",
-    amount=D(1000500),
-    fee=D(1425),
-    tax=D(3001),
-    net=D(996074),
-    prepaid=D(1),
-)
+# Every field of each detail set, by position.
+CARD = CardLine(date(2026, 10, 9), D("780.00"), "EUR", "IT", "1234")
+CARD_LINE = Line(date(2026, 10, 8), "TWD", D(28009), LineKind.PURCHASE, "SHOP", CARD)
+DEPOSIT = DepositLine("note", "808 0012345", D("100.50"))
+DEPOSIT_LINE = Line(date(2026, 9, 21), "USD", D("12.50"), LineKind.INTEREST, "存款息", DEPOSIT)
+TRADE = Trade(D("1000.5"), "現賣", D(1000500), D(1425), D(3001), D(996074), D(1))
 TRADE_LINE = Line(date(2026, 7, 3), "台積電", D(-1000), LineKind.SELL, "台積電", TRADE)
 POINTS_LINE = Line(DAY, "小樹點(信用卡)", D(-1), LineKind.REDEEM, "本期兌/轉換")
 

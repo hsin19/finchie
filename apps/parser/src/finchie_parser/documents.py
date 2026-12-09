@@ -97,21 +97,11 @@ def unwrap(message: EmailMessage) -> Mail:
                 return unwrap(inner)
     date = getattr(message["Date"], "datetime", None)
     if (fields := _inline_forward(message)) is not None:
-        return Mail(
-            sender=fields.get("from", ""),
-            recipient=fields.get("to", ""),
-            subject=fields.get("subject", ""),
-            # Gmail writes the date in the forwarder's time zone, the one its own Date header has.
-            date=_forwarded_date(fields.get("date", ""), date.tzinfo if date else None),
-            content=message,
-        )
-    return Mail(
-        sender=str(message["From"] or ""),
-        recipient=str(message["To"] or ""),
-        subject=str(message["Subject"] or ""),
-        date=date,
-        content=message,
-    )
+        # Gmail writes the date in the forwarder's time zone, the one its own Date header has.
+        date = _forwarded_date(fields.get("date", ""), date.tzinfo if date else None)
+    else:
+        fields = {name: str(message[name] or "") for name in ("from", "to", "subject")}
+    return Mail(fields.get("from", ""), fields.get("to", ""), fields.get("subject", ""), date, message)
 
 
 # Gmail on the web writes the marker in English whatever its language; the Gmail app in the forwarder's.
