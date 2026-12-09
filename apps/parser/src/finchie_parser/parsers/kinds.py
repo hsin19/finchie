@@ -19,7 +19,8 @@ _REBATE = ("回饋", "折抵")
 _PAYMENT = ("扣繳", "繳款", "自動扣款", "付款已收到")
 # Interest and the bank's other charges. No kind fits them: they count as purchases, as their sign says.
 _CHARGES = ("利息", "循環", "違約金", "其他費用")
-# A deposit account's interest, as the banks word the whole description.
+# A deposit account's interest, as the banks word the whole description: 存款息 (Taishin, Cathay), INTEREST
+# (Taishin), 利息存入 (Next Bank).
 _DEPOSIT_INTEREST = frozenset({"利息", "利息存入", "存款息", "INTEREST"})
 
 
