@@ -95,11 +95,7 @@ func TestSearchTransactionsFiltersAndTotals(t *testing.T) {
 		t.Fatalf("purchase (with its fee) + refund on 4417: total=%d sum=%s", purchases.Total, purchases.Sum)
 	}
 	// byKind ignores the kind filter but keeps the card filter, and counts lines as printed.
-	kinds := map[TransactionKind]string{}
-	for _, k := range purchases.ByKind {
-		kinds[k.Kind] = k.Amount
-	}
-	if len(kinds) != 3 || kinds[TransactionKindForeignTransactionFee] != "346.56" || kinds[TransactionKindRebate] != "" {
+	if kinds := byKind(purchases.ByKind); len(kinds) != 3 || kinds[TransactionKindForeignTransactionFee].Amount != "346.56" || kinds[TransactionKindRebate].Amount != "" {
 		t.Fatalf("byKind = %+v", purchases.ByKind)
 	}
 	// byCard ignores the card filter but keeps the kind filter.
@@ -267,14 +263,8 @@ func TestSearchListsEveryAccountsLinesAsTheOwnerSeesThem(t *testing.T) {
 		t.Fatalf("payments = %+v", payments.Items)
 	}
 	// The kind facet counts lines as printed.
-	if counts := countByKind(all.ByKind); counts[TransactionKindOther] != 4 || counts[TransactionKindPayment] != 1 {
-		t.Fatalf("byKind = %+v", all.ByKind)
-	}
-	kinds := map[TransactionKind]string{}
-	for _, k := range all.ByKind {
-		kinds[k.Kind] = k.Flow
-	}
-	if kinds[TransactionKindFee] != "-15" || kinds[TransactionKindPurchase] != "-6350" {
+	if kinds := byKind(all.ByKind); kinds[TransactionKindOther].Count != 4 || kinds[TransactionKindPayment].Count != 1 ||
+		kinds[TransactionKindFee].Flow != "-15" || kinds[TransactionKindPurchase].Flow != "-6350" {
 		t.Fatalf("byKind = %+v", all.ByKind)
 	}
 
@@ -295,8 +285,21 @@ func TestSearchListsEveryAccountsLinesAsTheOwnerSeesThem(t *testing.T) {
 		t.Fatalf("card lines: total %d, sum %s, byAccount %+v", cards.Total, cards.Sum, cards.ByAccount)
 	}
 
-	// The statement endpoints still list card bills alone.
-	if statements := fetch[[]Statement](t, e, "/api/statements"); len(statements) != 1 || statements[0].Institution != "esun" {
+	// An account's own lines show where their money went (ADR 0016); the bank's card account is a
+	// liability like any other account (ADR 0022).
+	lines := map[string]AccountLine{}
+	for _, l := range linesOf(t, e, esun.Id) {
+		lines[l.Description] = l
+	}
+	if c := lines["行銀跨行轉優"].Counterpart; c == nil || c.AccountId == nil || *c.AccountId != taishin.Id || *c.AccountNumber != "876543****9234" {
+		t.Fatalf("transfer counterpart = %+v", c)
+	}
+	if c := lines["玉山卡款扣繳"].Counterpart; c == nil || c.AccountKind != AccountKindCreditCard || c.AccountId == nil || c.Institution != "esun" {
+		t.Fatalf("card payment counterpart = %+v", c)
+	}
+	// The statement endpoints still list card bills alone, with when one was paid.
+	if statements := fetch[[]Statement](t, e, "/api/statements"); len(statements) != 1 || statements[0].Institution != "esun" ||
+		statements[0].PaidOn == nil || statements[0].PaidOn.String() != "2026-09-22" {
 		t.Fatalf("statements = %+v", statements)
 	}
 	// The document says what it produced, so the upload page needs no card bill to count its lines.
@@ -306,12 +309,12 @@ func TestSearchListsEveryAccountsLinesAsTheOwnerSeesThem(t *testing.T) {
 	}
 }
 
-func countByKind(totals []KindTotal) map[TransactionKind]int {
-	counts := map[TransactionKind]int{}
+func byKind(totals []KindTotal) map[TransactionKind]KindTotal {
+	kinds := map[TransactionKind]KindTotal{}
 	for _, k := range totals {
-		counts[k.Kind] = k.Count
+		kinds[k.Kind] = k
 	}
-	return counts
+	return kinds
 }
 
 // The bill page's reward reads the points a month's bills report earned this way.

@@ -17,6 +17,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
+	contract "github.com/hsin19/finchie/apps/backend/api"
 	"github.com/hsin19/finchie/apps/backend/internal/db/dbq"
 	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	"github.com/hsin19/finchie/apps/backend/internal/testdb"
@@ -320,6 +321,22 @@ func expectContent(t *testing.T, e *echo.Echo, id int64, contentType, dispositio
 	if recorder.Code != http.StatusOK || header.Get("Content-Type") != contentType || recorder.Body.String() != body ||
 		header.Get("Content-Disposition") != disposition || header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("content of %d: %d %v %q", id, recorder.Code, header, recorder.Body)
+	}
+}
+
+func TestTheContractIsServedAsJSON(t *testing.T) {
+	e := echo.New()
+	Register(e, NewServer(nil, nil, nil, 0, "", ""))
+	want, err := contract.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := get(t, e, "/api/openapi.json")
+	if recorder.Code != http.StatusOK || recorder.Header().Get(echo.HeaderContentType) != echo.MIMEApplicationJSON {
+		t.Fatalf("contract: %d %v", recorder.Code, recorder.Header())
+	}
+	if !bytes.Equal(recorder.Body.Bytes(), want) {
+		t.Fatal("body is not the contract as converted")
 	}
 }
 

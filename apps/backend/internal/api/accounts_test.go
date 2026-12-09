@@ -308,32 +308,6 @@ func TestTheOwnerSaysWhenToLookAgainWhetherAQuietAccountIsCurrent(t *testing.T) 
 	expect("")
 }
 
-func TestLinesShowWhereTheirMoneyWentAndBillsWhenTheyWerePaid(t *testing.T) {
-	e, pool := newAPI(t)
-	// The bill closing 9/7 is paid on 9/22 from E.SUN; 5,000 goes to Taishin, whose number the line prints.
-	store(t, pool, "esun.eml", septemberDeposit("esun", savings, "5000",
-		septemberLine(22, "-6350", "玉山卡款扣繳", ""),
-		septemberLine(25, "-5000", "行銀跨行轉優", "812 0087654321***234"),
-	))
-	store(t, pool, "taishin.eml", septemberDeposit("taishin", "876543****9234", "5000", septemberLine(25, "5000", "CD轉入", "")))
-	store(t, pool, "bill.eml", septemberBill("6350",
-		cardLine(22, parserv2.LineKind_LINE_KIND_PAYMENT, "-6350", "感謝您辦理本行自動轉帳繳款", "")))
-
-	lines := linesOf(t, e, accountNamed(t, e, savings).Id)
-	transfer, card := lines[0], lines[1]
-	if transfer.Counterpart == nil || transfer.Counterpart.AccountId == nil || *transfer.Counterpart.AccountId != accountNamed(t, e, "876543****9234").Id ||
-		*transfer.Counterpart.AccountNumber != "876543****9234" {
-		t.Fatalf("transfer counterpart = %+v", transfer.Counterpart)
-	}
-	// The bank's card account, a liability like any other account (ADR 0022).
-	if card.Counterpart == nil || card.Counterpart.AccountKind != AccountKindCreditCard || card.Counterpart.AccountId == nil || card.Counterpart.Institution != "esun" {
-		t.Fatalf("card payment counterpart = %+v", card.Counterpart)
-	}
-	if statements := fetch[[]Statement](t, e, "/api/statements"); len(statements) != 1 || statements[0].PaidOn == nil || statements[0].PaidOn.String() != "2026-09-22" {
-		t.Fatalf("bill = %+v", statements)
-	}
-}
-
 func TestADepositAccountListsTheBillsItsAutopayTakesAfterItsNewestBalance(t *testing.T) {
 	e, pool := newAPI(t)
 	// September's bill was paid from E.SUN's savings on 9/22; October's, due 10/22, is to come out after
