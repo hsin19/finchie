@@ -1,6 +1,3 @@
-// Package domain is Finchie's model: the kinds of accounts, units, lines, and documents, and the rules
-// that read them, such as whether an account's balances can be checked or what it is worth. It knows
-// nothing of the database, HTTP, the parser, or jobs; everything else depends on it, never the reverse.
 package domain
 
 import (
