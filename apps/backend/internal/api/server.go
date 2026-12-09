@@ -23,6 +23,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/riverqueue/river"
 
+	contract "github.com/hsin19/finchie/apps/backend/api"
 	"github.com/hsin19/finchie/apps/backend/internal/db/dbq"
 	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	parserv2 "github.com/hsin19/finchie/apps/backend/internal/gen/finchie/parser/v2"
@@ -56,6 +57,19 @@ func Register(router EchoRouter, server *Server) {
 		OperationMiddlewares: map[string][]echo.MiddlewareFunc{"uploadDocument": {notMultipartIsBadRequest}},
 	})
 	router.GET("/api/openapi.json", serveContract)
+}
+
+// serveContract answers getOpenAPI, which the generator leaves out (api/oapi-codegen.yaml): it writes
+// the JSON as converted, keys in openapi.yaml's order, where a generated handler would encode a map.
+func serveContract(c *echo.Context) error {
+	document, err := contract.JSON()
+	if err != nil {
+		return err
+	}
+	if err := c.Blob(http.StatusOK, echo.MIMEApplicationJSON, document); err != nil {
+		return fmt.Errorf("write the contract: %w", err)
+	}
+	return nil
 }
 
 // notMultipartIsBadRequest answers an upload that is not a multipart form with the spec's 400. The
