@@ -34,12 +34,7 @@ func sampleDeposit() *parserv2.Statement {
 
 func storeDeposit(t *testing.T, pool *pgxpool.Pool, name string, statement *parserv2.Statement) int64 {
 	t.Helper()
-	id := addDocument(t, pool, name)
-	parser := &fakeParser{response: pt.Response("esun.deposit", statement)}
-	if err := NewWorker(pool, parser, time.Minute).Work(t.Context(), job(id, 1, 6)); err != nil {
-		t.Fatal(err)
-	}
-	return id
+	return parse(t, pool, addDocument(t, pool, name), parsedAs("esun.deposit", statement))
 }
 
 func TestADepositStatementIsStoredInTheAccountsItCovers(t *testing.T) {
@@ -48,63 +43,20 @@ func TestADepositStatementIsStoredInTheAccountsItCovers(t *testing.T) {
 	if got := document(t, pool, id).Status; got != domain.Parsed {
 		t.Fatalf("status = %s", got)
 	}
-	ctx := t.Context()
-
-	var kind string
-	var periodStart, closing time.Time
-	if err := pool.QueryRow(ctx, "SELECT kind, period_start, closing_date FROM statements").Scan(&kind, &periodStart, &closing); err != nil {
-		t.Fatal(err)
-	}
-	if kind != string(domain.Deposit) || periodStart.Format(time.DateOnly) != "2026-09-01" || closing.Format(time.DateOnly) != "2026-09-30" {
-		t.Fatalf("statement = %s %s..%s", kind, periodStart, closing)
-	}
-
-	rows, err := pool.Query(ctx, "SELECT kind, number, label FROM accounts ORDER BY number")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var accounts []string
-	for rows.Next() {
-		var kind, number, label string
-		if err := rows.Scan(&kind, &number, &label); err != nil {
-			t.Fatal(err)
+	for _, c := range []struct{ query, want string }{
+		{"SELECT kind || ' ' || period_start || '..' || closing_date FROM statements", "deposit 2026-09-01..2026-09-30"},
+		{"SELECT kind || ' ' || number || ' ' || label FROM accounts ORDER BY number", "deposit 1234567***890 臺幣活存; deposit 7654321***098 外幣活存"},
+		{`SELECT concat_ws(' ', t.kind, u.symbol, t.amount, t.balance, t.memo, t.counterparty)
+			FROM transactions t JOIN accounts a ON a.id = t.account_id JOIN units u ON u.id = t.unit_id
+			WHERE a.number = '1234567***890' AND t.line_no = 0`, "other TWD 60000 61000 範例公司 812 0000000000***123"},
+		// The opening balance is the end of the day before the period; the US$ account has only its closing one.
+		{`SELECT concat_ws(' ', a.number, u.symbol, b.as_of, b.amount) FROM balances b
+			JOIN accounts a ON a.id = b.account_id JOIN units u ON u.id = b.unit_id ORDER BY a.number, b.as_of`,
+			"1234567***890 TWD 2026-08-31 1000; 1234567***890 TWD 2026-09-30 51000; 7654321***098 USD 2026-09-30 12.34"},
+	} {
+		if got := strings.Join(column[string](t, pool, c.query), "; "); got != c.want {
+			t.Errorf("%s\n= %q, want %q", c.query, got, c.want)
 		}
-		accounts = append(accounts, kind+" "+number+" "+label)
-	}
-	if strings.Join(accounts, "; ") != "deposit 1234567***890 臺幣活存; deposit 7654321***098 外幣活存" {
-		t.Fatalf("accounts = %v", accounts)
-	}
-
-	var salary struct{ kind, unit, amount, balance, memo, counterparty string }
-	if err := pool.QueryRow(ctx, `SELECT t.kind, u.symbol, t.amount::text, t.balance::text, t.memo, t.counterparty
-		FROM transactions t JOIN accounts a ON a.id = t.account_id JOIN units u ON u.id = t.unit_id
-		WHERE a.number = '1234567***890' AND t.line_no = 0`).Scan(
-		&salary.kind, &salary.unit, &salary.amount, &salary.balance, &salary.memo, &salary.counterparty); err != nil {
-		t.Fatal(err)
-	}
-	if salary.kind != "other" || salary.unit != "TWD" || salary.amount != "60000" || salary.balance != "61000" ||
-		salary.memo != "範例公司" || salary.counterparty != "812 0000000000***123" {
-		t.Fatalf("salary line = %+v", salary)
-	}
-
-	balances, err := pool.Query(ctx, `SELECT a.number, u.symbol, b.as_of, b.amount::text FROM balances b
-		JOIN accounts a ON a.id = b.account_id JOIN units u ON u.id = b.unit_id ORDER BY a.number, b.as_of`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for balances.Next() {
-		var number, unit, amount string
-		var asOf time.Time
-		if err := balances.Scan(&number, &unit, &asOf, &amount); err != nil {
-			t.Fatal(err)
-		}
-		got = append(got, number+" "+unit+" "+asOf.Format(time.DateOnly)+" "+amount)
-	}
-	// The opening balance is the end of the day before the period; the US$ account has only its closing one.
-	want := "1234567***890 TWD 2026-08-31 1000; 1234567***890 TWD 2026-09-30 51000; 7654321***098 USD 2026-09-30 12.34"
-	if strings.Join(got, "; ") != want {
-		t.Fatalf("balances = %v", got)
 	}
 }
 
@@ -113,9 +65,7 @@ func TestABanksCardBillAndDepositStatementClosingTheSameDayAreBothStored(t *test
 	bill := sampleStatement(true)
 	bill.Institution = "esun"
 	bill.ClosingDate = pt.Day(9, 30)
-	if err := NewWorker(pool, parsed(bill), time.Minute).Work(t.Context(), job(addDocument(t, pool, "bill.eml"), 1, 6)); err != nil {
-		t.Fatal(err)
-	}
+	parse(t, pool, addDocument(t, pool, "bill.eml"), parsed(bill))
 	id := storeDeposit(t, pool, "deposit.eml", sampleDeposit())
 	if got := document(t, pool, id).Status; got != domain.Parsed {
 		t.Fatalf("deposit statement = %s, want parsed beside the bill", got)
@@ -136,15 +86,13 @@ func passbook(from, to *date.Date, opening, closing string, lines ...*parserv2.L
 	return s
 }
 
-func on2026(month, day int32) *date.Date { return pt.Day(month, day) }
-
 func passbookLine(month, day int32, description, amount, balance string) *parserv2.Line {
-	return pt.DepositLine(on2026(month, day), description, "TWD", amount, balance)
+	return pt.DepositLine(pt.Day(month, day), description, "TWD", amount, balance)
 }
 
 // May to October: 10,000 before it; -500 → 9,500; +1,000 → 10,500; -200 → 10,300.
 func mayToOctober() *parserv2.Statement {
-	return passbook(on2026(5, 19), on2026(10, 29), "10000", "10300",
+	return passbook(pt.Day(5, 19), pt.Day(10, 29), "10000", "10300",
 		passbookLine(5, 19, "五月卡款", "-500", "9500"),
 		passbookLine(6, 19, "六月轉入(舊)", "1000", "10500"),
 		passbookLine(10, 29, "十月轉出(舊)", "-200", "10300"),
@@ -154,7 +102,7 @@ func mayToOctober() *parserv2.Statement {
 // June to November, sharing June to October with the export above: +1,000 → 10,500; -200 → 10,300;
 // +3,000 → 13,300.
 func juneToNovember() *parserv2.Statement {
-	return passbook(on2026(6, 19), on2026(11, 19), "9500", "13300",
+	return passbook(pt.Day(6, 19), pt.Day(11, 19), "9500", "13300",
 		passbookLine(6, 19, "六月轉入(新)", "1000", "10500"),
 		passbookLine(10, 29, "十月轉出(新)", "-200", "10300"),
 		passbookLine(11, 19, "十一月薪資", "3000", "13300"),
@@ -164,35 +112,13 @@ func juneToNovember() *parserv2.Statement {
 // checkLedger compares every line and balance stored, oldest first, and requires no continuity gap.
 func checkLedger(t *testing.T, pool *pgxpool.Pool, wantLines, wantBalances string) {
 	t.Helper()
-	ctx := t.Context()
-	scan := func(query string) string {
-		t.Helper()
-		rows, err := pool.Query(ctx, query)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
-		var got []string
-		for rows.Next() {
-			var day time.Time
-			var rest string
-			if err := rows.Scan(&day, &rest); err != nil {
-				t.Fatal(err)
-			}
-			got = append(got, day.Format(time.DateOnly)+" "+rest)
-		}
-		if err := rows.Err(); err != nil {
-			t.Fatal(err)
-		}
-		return strings.Join(got, "; ")
-	}
-	if got := scan("SELECT transaction_date, description || ' ' || amount::text FROM transactions ORDER BY transaction_date, id"); got != wantLines {
+	if got := strings.Join(column[string](t, pool, "SELECT concat_ws(' ', transaction_date, description, amount) FROM transactions ORDER BY transaction_date, id"), "; "); got != wantLines {
 		t.Fatalf("lines = %q, want %q", got, wantLines)
 	}
-	if got := scan("SELECT as_of, amount::text FROM balances ORDER BY as_of, id"); got != wantBalances {
+	if got := strings.Join(column[string](t, pool, "SELECT concat_ws(' ', as_of, amount) FROM balances ORDER BY as_of, id"), "; "); got != wantBalances {
 		t.Fatalf("balances = %q, want %q", got, wantBalances)
 	}
-	gaps, err := ledger.Gaps(ctx, dbq.New(pool), nil)
+	gaps, err := ledger.Gaps(t.Context(), dbq.New(pool), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,31 +128,33 @@ func checkLedger(t *testing.T, pool *pgxpool.Pool, wantLines, wantBalances strin
 }
 
 // Over the days two exports share, the one closing later stands: May stays from the first, June to
-// November comes from the second.
-const (
-	sharedLines    = "2026-05-19 五月卡款 -500; 2026-06-19 六月轉入(新) 1000; 2026-10-29 十月轉出(新) -200; 2026-11-19 十一月薪資 3000"
-	sharedBalances = "2026-05-18 10000; 2026-06-18 9500; 2026-11-19 13300"
-)
-
+// November comes from the second, whichever is stored first.
 func TestOverlappingExportsKeepTheSharedDaysOfTheOneClosingLater(t *testing.T) {
+	const (
+		lines    = "2026-05-19 五月卡款 -500; 2026-06-19 六月轉入(新) 1000; 2026-10-29 十月轉出(新) -200; 2026-11-19 十一月薪資 3000"
+		balances = "2026-05-18 10000; 2026-06-18 9500; 2026-11-19 13300"
+	)
+	t.Run("the other way round", func(t *testing.T) {
+		pool := testdb.Pool(t)
+		storeDeposit(t, pool, "jun-nov.eml", juneToNovember())
+		storeDeposit(t, pool, "may-oct.eml", mayToOctober())
+		checkLedger(t, pool, lines, balances)
+	})
 	pool := testdb.Pool(t)
 	older := storeDeposit(t, pool, "may-oct.eml", mayToOctober())
 	newer := storeDeposit(t, pool, "jun-nov.eml", juneToNovember())
 	if document(t, pool, older).Status != domain.Parsed || document(t, pool, newer).Status != domain.Parsed {
 		t.Fatal("both overlapping exports must be parsed")
 	}
-	checkLedger(t, pool, sharedLines, sharedBalances)
+	checkLedger(t, pool, lines, balances)
 
 	// Re-parsing the export closing earlier changes nothing.
-	parser := &fakeParser{response: pt.Response("cathay.deposit", mayToOctober())}
-	if err := NewWorker(pool, parser, time.Minute).Work(t.Context(), job(older, 1, 6)); err != nil {
-		t.Fatal(err)
-	}
-	checkLedger(t, pool, sharedLines, sharedBalances)
+	parse(t, pool, older, parsedAs("cathay.deposit", mayToOctober()))
+	checkLedger(t, pool, lines, balances)
 
 	// One closing the same day but starting earlier is no duplicate, and as the later document it keeps
 	// every day it covers, its opening balance with them.
-	whole := storeDeposit(t, pool, "may-nov.eml", passbook(on2026(5, 19), on2026(11, 19), "10000", "13300",
+	whole := storeDeposit(t, pool, "may-nov.eml", passbook(pt.Day(5, 19), pt.Day(11, 19), "10000", "13300",
 		passbookLine(5, 19, "五月卡款", "-500", "9500"),
 		passbookLine(6, 19, "六月轉入(全)", "1000", "10500"),
 		passbookLine(10, 29, "十月轉出(全)", "-200", "10300"),
@@ -241,16 +169,8 @@ func TestOverlappingExportsKeepTheSharedDaysOfTheOneClosingLater(t *testing.T) {
 	)
 }
 
-func TestOverlappingExportsStoredTheOtherWayRoundEndTheSame(t *testing.T) {
-	pool := testdb.Pool(t)
-	storeDeposit(t, pool, "jun-nov.eml", juneToNovember())
-	storeDeposit(t, pool, "may-oct.eml", mayToOctober())
-	checkLedger(t, pool, sharedLines, sharedBalances)
-}
-
 func TestAdjoiningStatementsKeepEachOthersBalancesWhicheverArrivesFirst(t *testing.T) {
 	pool := testdb.Pool(t)
-	september := sampleDeposit()
 	october := sampleDeposit()
 	october.PeriodStart, october.ClosingDate = pt.Day(10, 1), pt.Day(10, 31)
 	october.Accounts = october.Accounts[:1]
@@ -260,12 +180,8 @@ func TestAdjoiningStatementsKeepEachOthersBalancesWhicheverArrivesFirst(t *testi
 	// The older one arrives last, as a backfill does: October's opening balance, on September's last
 	// day, is October's and stays.
 	storeDeposit(t, pool, "october.eml", october)
-	storeDeposit(t, pool, "september.eml", september)
-	var n int
-	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM balances b JOIN units u ON u.id = b.unit_id WHERE b.as_of = '2026-09-30' AND u.symbol = 'TWD'").Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 2 {
+	storeDeposit(t, pool, "september.eml", sampleDeposit())
+	if n := one[int](t, pool, "SELECT count(*) FROM balances b JOIN units u ON u.id = b.unit_id WHERE b.as_of = '2026-09-30' AND u.symbol = 'TWD'"); n != 2 {
 		t.Fatalf("balances on 2026-09-30 = %d, want September's closing and October's opening", n)
 	}
 	if countRows(t, pool, "transactions") != 2 {
@@ -281,18 +197,13 @@ func TestAnAccountWhoseLinesDoNotAddUpPutsTheStatementUpForReviewWithTheCheckTha
 	if doc.Status != domain.NeedsReview || len(doc.Warnings) != 0 {
 		t.Fatalf("document = %s %q", doc.Status, doc.Warnings)
 	}
-	var name, computed, stated string
-	var balanced bool
-	if err := pool.QueryRow(t.Context(), "SELECT name, computed::text, stated::text, balanced FROM statement_checks").Scan(&name, &computed, &stated, &balanced); err != nil {
-		t.Fatal(err)
-	}
-	if name != "臺幣活存 1234567***890 存款餘額" || computed != "51000" || stated != "50000" || balanced {
-		t.Fatalf("check = %s %s %s %v", name, computed, stated, balanced)
+	if check := one[string](t, pool, "SELECT concat_ws(' ', name, computed, stated, balanced::text) FROM statement_checks"); check != "臺幣活存 1234567***890 存款餘額 51000 50000 false" {
+		t.Fatalf("check = %s", check)
 	}
 }
 
 func TestConvertRejectsDepositStatementsThatBreakTheContract(t *testing.T) {
-	cases := map[string]func(*parserv2.Statement){
+	rejects(t, "esun.deposit", sampleDeposit, map[string]func(*parserv2.Statement){
 		"missing closing date":         func(d *parserv2.Statement) { d.ClosingDate = nil },
 		"no accounts":                  func(d *parserv2.Statement) { d.Accounts = nil },
 		"account without a number":     func(d *parserv2.Statement) { d.Accounts[0].Number = "" },
@@ -308,16 +219,7 @@ func TestConvertRejectsDepositStatementsThatBreakTheContract(t *testing.T) {
 		"unparsable running balance": func(d *parserv2.Statement) {
 			d.Accounts[0].Lines[0].GetDeposit().Balance = pt.Dec("61,000")
 		},
-	}
-	for name, breakIt := range cases {
-		t.Run(name, func(t *testing.T) {
-			d := sampleDeposit()
-			breakIt(d)
-			if _, err := convertResponse(1, pt.Response("esun.deposit", d)); !errors.Is(err, ErrInvalidResponse) {
-				t.Fatalf("err = %v, want ErrInvalidResponse", err)
-			}
-		})
-	}
+	})
 }
 
 func TestAResponseMustCarryAStatement(t *testing.T) {
