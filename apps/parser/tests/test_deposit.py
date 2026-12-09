@@ -65,7 +65,7 @@ def two_currencies() -> Accounts:
     twd.lines = [entry("50", "150", day=3)]
     usd = accounts.add("1234567***890", "USD", "活期存款", D("10.25"))
     usd.opening = D("10.00")
-    usd.lines = [Entry(date(2026, 9, 2), "INTEREST", D("0.25"), LineKind.INTEREST, memo="m", counterparty="c")]
+    usd.lines = [Entry(date(2026, 9, 2), "INTEREST", D("0.25"), memo="m", counterparty="c")]
     accounts.add("9999999***001", "TWD", "數位帳戶", D(0))
     return accounts
 
@@ -102,7 +102,7 @@ def test_each_currency_of_each_account_is_a_check_of_its_own() -> None:
 
 def test_a_statement_with_one_currency_that_does_not_add_up_is_not_balanced() -> None:
     accounts = two_currencies()
-    usd = accounts.get("1234567***890", "USD")
+    usd = accounts.get(("1234567***890", "USD"))
     assert usd is not None
     usd.closing = D(99)
     statement = accounts.statement("esun", START, END, "存款餘額")

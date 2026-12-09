@@ -13,20 +13,8 @@ from finchie_parser.parsers.points import Program, points_account
 CURRENCY = "TWD"
 
 
-def card_line(
-    day: date,
-    description: str,
-    kind: LineKind,
-    amount: Decimal,
-    *,
-    posting_date: date | None = None,
-    original_amount: Decimal | None = None,
-    original_currency: str = "",
-    country: str = "",
-    card_last4: str = "",
-) -> Line:
+def card_line(day: date, description: str, kind: LineKind, amount: Decimal, detail: CardLine) -> Line:
     """A line of the bill, in its currency, as printed: charges positive, credits negative."""
-    detail = CardLine(posting_date, original_amount, original_currency, country, card_last4)
     return Line(day, CURRENCY, amount, kind, description, detail)
 
 
@@ -46,7 +34,6 @@ def check(name: str, computed: Decimal, stated: Decimal) -> Check:
 
 def card_bill(
     institution: str,
-    *,
     closing: date,
     due: date,
     total_due: Decimal,

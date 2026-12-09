@@ -30,14 +30,7 @@ class SkisDailyParser(SkisParser):
         first = [clean(text) for text in document.page_texts(1)]
         heading = find(_DAY, first, "report day")
         day = iso_date(f"{heading.group(1)}/{heading.group(2)}/{heading.group(3)}")
-        tables = read_tables(document, first, day, day)
-        if tables.holdings_date != day:
-            raise LayoutError(f"holdings as of {tables.holdings_date}, not the report's day {day}")
-        statement = Statement(
-            institution=self.institution,
-            period_start=day,
-            closing_date=day,
-            accounts=[tables.account],
-            checks=tables.checks,
-        )
-        return Parsed(statement)
+        account, checks, holdings_date = read_tables(document, first, day, day)
+        if holdings_date != day:
+            raise LayoutError(f"holdings as of {holdings_date}, not the report's day {day}")
+        return Parsed(Statement(self.institution, day, day, [account], checks))

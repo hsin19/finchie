@@ -14,12 +14,10 @@ from decimal import Decimal
 from finchie_parser.errors import LayoutError
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.deposit import Accounts, Entry, amounts_by_column, moved_in
-from finchie_parser.parsers.kinds import deposit_kind
-from finchie_parser.parsers.layout import nearest_column, rows_of
-from finchie_parser.passwords import Identity
+from finchie_parser.parsers.deposit import Accounts, Entry, moved_in, period
+from finchie_parser.parsers.layout import amounts_by_column, nearest_column, rows_of
 from finchie_parser.pdf import Document, Word
-from finchie_parser.text import AMOUNT, CURRENCY, ISO_DATE, MASKED_ACCOUNT, amount, clean, find, iso_date, token
+from finchie_parser.text import AMOUNT, CURRENCY, ISO_DATE, MASKED_ACCOUNT, amount, clean, iso_date, token
 
 _PERIOD = re.compile(rf"資料期間：({ISO_DATE})~({ISO_DATE})", re.ASCII)
 _ACCOUNT = token(MASKED_ACCOUNT)
@@ -44,17 +42,14 @@ class TaishinDepositParser(StatementParser):
     subject_terms = ("綜合對帳單",)
     filename_pattern = re.compile(r"^電子對帳單\.pdf$")
     text_marker = "資料期間"
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: 加密型帳單輸入密碼為『身分證號』( 第一碼英文字母須大寫 ).
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mail:
+    # 加密型帳單輸入密碼為『身分證號』( 第一碼英文字母須大寫 ).
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
-        period = find(_PERIOD, document.page_texts(1), "statement period")
+        start, end = period(document, _PERIOD)
         reader = _Reader()
         for page in range(1, document.page_count()):
             reader.read_page(document.page_words(page))
-        start, end = iso_date(period.group(1)), iso_date(period.group(2))
         # No opening balance: each account is checked from before its first line.
         return Parsed(reader.accounts.statement(self.institution, start, end, "帳戶餘額"))
 
@@ -91,11 +86,7 @@ class _Reader:
     def _summary(self, row: list[Word], page: Sequence[Word]) -> None:
         kind, number = row[0].text, row[1].text
         balances = [word for word in row if _MONEY.fullmatch(word.text)]
-        notes = (
-            [word.text for word in row[2:] if not _MONEY.fullmatch(word.text) and word.x0 > balances[-1].x1]
-            if balances
-            else []
-        )
+        notes = [w.text for w in row[2:] if balances and not _MONEY.fullmatch(w.text) and w.x0 > balances[-1].x1]
         name = " ".join([kind, *notes])
         if self.section == "新臺幣帳戶概要區":
             balance = self._column(balances, "帳戶餘額", number)
@@ -137,7 +128,7 @@ class _Reader:
             if len(found) != 1:
                 raise LayoutError(f"{number} {when.text}: no currency")
             currency = found[0]
-        account = self.accounts.get(number, currency)
+        account = self.accounts.get((number, currency))
         if account is None:
             raise LayoutError(f"lines for {number} {currency}, which the summaries do not list")
 
@@ -151,15 +142,12 @@ class _Reader:
             raise LayoutError(f"{number} {when.text}: no balance")
         # The description sits between the date and the next column (支票號碼, or 幣別 for foreign currency).
         next_column = self.headings.get("幣別") or self.headings.get("支票號碼") or columns["支出金額"]
-        description = clean(" ".join(w.text for w in text if w.x1 <= next_column.x0))
-        memo = clean(" ".join(w.text for w in text if w.x0 > columns["帳戶餘額"].x1))
         account.lines.append(
             Entry(
-                date=iso_date(when.text),
-                description=description,
-                amount=moved_in(by_column, "存入金額", "支出金額"),
-                kind=deposit_kind(description),
-                memo=memo,
+                iso_date(when.text),
+                clean(" ".join(w.text for w in text if w.x1 <= next_column.x0)),
+                moved_in(by_column, "存入金額", "支出金額"),
+                memo=clean(" ".join(w.text for w in text if w.x0 > columns["帳戶餘額"].x1)),
                 balance=by_column["帳戶餘額"],
             )
         )

@@ -11,24 +11,10 @@ from collections.abc import Sequence
 from finchie_parser.errors import LayoutError
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.deposit import Accounts, Entry, amount_and_balance
-from finchie_parser.parsers.kinds import deposit_kind
+from finchie_parser.parsers.deposit import Accounts, Entry, amount_and_balance, period
 from finchie_parser.parsers.layout import rows_of
-from finchie_parser.passwords import Identity
 from finchie_parser.pdf import Document, Word
-from finchie_parser.text import (
-    CENTS,
-    CURRENCY,
-    ISO_DATE,
-    MASKED_ACCOUNT,
-    ROC_DATE,
-    amount,
-    clean,
-    find,
-    iso_date,
-    roc_date,
-    token,
-)
+from finchie_parser.text import CENTS, CURRENCY, ISO_DATE, MASKED_ACCOUNT, ROC_DATE, amount, clean, roc_date, token
 
 _PERIOD = re.compile(rf"對帳單期間：({ISO_DATE})－({ISO_DATE})", re.ASCII)
 _BALANCES_HEADER = "項目 銀行帳號 幣別 存款餘額(元)"
@@ -48,19 +34,16 @@ class EsunDepositParser(StatementParser):
     subject_terms = ("綜合對帳單",)
     filename_pattern = re.compile(r"^玉山銀行綜合對帳單\.pdf$")
     text_marker = "對帳單期間"
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: 開啟檔案的密碼為您的身分證字號或統一編號，英文請輸入大寫.
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mail:
+    # 開啟檔案的密碼為您的身分證字號或統一編號，英文請輸入大寫.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
         texts = document.page_texts()
-        period = find(_PERIOD, texts[:1], "statement period")
-        start, end = iso_date(period.group(1)), iso_date(period.group(2))
+        start, end = period(document, _PERIOD)
 
         accounts = _balances(texts)
         for number, lines in _lines(document, len(texts)).items():
-            match accounts.numbered(number):
+            match [account for account in accounts.values() if account.number == number]:
                 case []:
                     raise LayoutError(f"lines for {number}, which the balances do not list")
                 case [account]:
@@ -115,18 +98,14 @@ def _line(row: list[Word], columns: dict[str, Word]) -> Entry:
     # Amounts are right-aligned under their column's heading.
     withdrawal = columns["提款"]
     value, balance = amount_and_balance(amounts, withdrawal, columns["存款"], when.text)
-
     text = [word for word in rest if word not in amounts]
-    description = [word.text for word in text if word.x1 <= withdrawal.x0]
     notes = [word for word in text if word.x1 > withdrawal.x0]
     # 對方帳號 (bank code and account) starts left of its heading; 轉入帳戶/備註 well right of its own.
     split = (columns["轉入帳戶/備註"].x0 + columns["對方帳號"].x0) / 2
-    text_description = clean(" ".join(description))
     return Entry(
-        date=roc_date(when.text),
-        description=text_description,
-        amount=value,
-        kind=deposit_kind(text_description),
+        roc_date(when.text),
+        clean(" ".join(word.text for word in text if word.x1 <= withdrawal.x0)),
+        value,
         memo=clean(" ".join(word.text for word in notes if word.x0 < split)),
         counterparty=" ".join(word.text for word in notes if word.x0 >= split),
         balance=balance,

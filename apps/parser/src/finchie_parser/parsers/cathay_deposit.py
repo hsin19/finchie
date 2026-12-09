@@ -11,15 +11,13 @@ details (交易資訊) half a row below.
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from finchie_parser.errors import LayoutError
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
 from finchie_parser.parsers.deposit import Accounts, Entry, amount_and_balance
-from finchie_parser.parsers.kinds import deposit_kind
 from finchie_parser.parsers.layout import rows_of
-from finchie_parser.passwords import Identity
 from finchie_parser.pdf import Document, Word
 from finchie_parser.text import AMOUNT, ISO_DATE, clean, find, iso_date, token
 
@@ -33,12 +31,6 @@ _COLUMNS = ("行次", "日期", "提出", "存入", "餘額")
 _SUBROW_REACH = 10.0
 
 
-@dataclass
-class _Entry:
-    top: float
-    line: Entry
-
-
 class CathayDepositParser(StatementParser):
     name = "cathay.deposit"
     version = "4"
@@ -48,16 +40,12 @@ class CathayDepositParser(StatementParser):
     subject_terms = ("電子存摺",)
     filename_pattern = re.compile(r"^國泰世華電子存摺\.pdf$")
     text_marker = "開戶日期："
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: 開啟電子存摺後，輸入您的 身分證字號(英文字母為大寫).
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mail: 開啟電子存摺後，輸入您的 身分證字號(英文字母為大寫).
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
         texts = document.page_texts()
         if not texts or "臺幣存款" not in texts[0]:
             raise LayoutError("currency not found on passbook cover")
-        currency = "TWD"
         header = find(_ACCOUNT, texts[:1], "account number and type")
         number, account_name = header.group(1), clean(header.group(2))
 
@@ -75,7 +63,7 @@ class CathayDepositParser(StatementParser):
             raise LayoutError("a passbook line without its balance")
         accounts = Accounts()
         # The passbook prints no balance brought forward: the one before its first line is it.
-        account = accounts.add(number, currency, account_name, last.balance)
+        account = accounts.add(number, "TWD", account_name, last.balance)
         account.opening = first.balance - first.amount
         account.lines = lines
         return Parsed(accounts.statement(self.institution, first.date, last.date, "餘額"))
@@ -84,79 +72,51 @@ class CathayDepositParser(StatementParser):
 def _read_page(words: Sequence[Word]) -> list[Entry]:
     columns: dict[str, Word] = {}
     info_x0: float | None = None
-    entries: list[_Entry] = []
-    subrows: list[tuple[float, list[Word]]] = []
-
+    # Each line's main row, by its top; and the rows half a row above or below one.
+    entries: list[tuple[float, Entry]] = []
+    subrows: list[list[Word]] = []
     for row in rows_of(words):
         texts = [w.text for w in row]
         if all(col in texts for col in _COLUMNS):
             columns = {w.text: w for w in row if w.text in _COLUMNS}
+        elif "說明" in texts and "交易資訊" in texts:
+            info_x0 = next(w for w in row if w.text == "交易資訊").x0 - 45
+        elif not columns:
             continue
-        if "說明" in texts and "交易資訊" in texts:
-            info = next(w for w in row if w.text == "交易資訊")
-            info_x0 = info.x0 - 45
-            continue
-        if not columns:
-            continue
-
-        if len(row) >= 3 and _LINE_NO.fullmatch(row[0].text) and _DATE.fullmatch(row[1].text):
-            entries.append(_main_row(row, columns))
+        elif len(row) >= 3 and _LINE_NO.fullmatch(row[0].text) and _DATE.fullmatch(row[1].text):
+            amounts = [w for w in row[2:] if _AMOUNT.fullmatch(w.text)]
+            value, balance = amount_and_balance(amounts, columns["提出"], columns["存入"], row[1].text)
+            entries.append((row[0].top, Entry(iso_date(row[1].text), "", value, balance=balance)))
         elif len(row) == 1 and row[0].text.isdigit() and row[0].x0 > 500:
             # The page number at the bottom-right corner.
             continue
         elif row[0].x0 > columns["餘額"].x1:
-            subrows.append((row[0].top, row))
-
+            subrows.append(row)
     if not entries:
         return []
     split_x = info_x0 if info_x0 is not None else columns["餘額"].x1 + 80
-    _attach_subrows(entries, subrows, split_x)
-    return [entry.line for entry in entries]
+    grouped: dict[int, list[list[Word]]] = {}
+    for row in subrows:
+        index = min(range(len(entries)), key=lambda i: abs(row[0].top - entries[i][0]))
+        if abs(row[0].top - entries[index][0]) > _SUBROW_REACH:
+            raise LayoutError(f"row at {row[0].top} is not near any passbook line: {[w.text for w in row]}")
+        grouped.setdefault(index, []).append(row)
+    return [_described(top, entry, grouped.get(i, []), split_x) for i, (top, entry) in enumerate(entries)]
 
 
-def _main_row(row: list[Word], columns: dict[str, Word]) -> _Entry:
-    when = row[1]
-    amounts = [w for w in row[2:] if _AMOUNT.fullmatch(w.text)]
-    value, balance = amount_and_balance(amounts, columns["提出"], columns["存入"], when.text)
-    return _Entry(top=row[0].top, line=Entry(date=iso_date(when.text), description="", amount=value, balance=balance))
-
-
-def _attach_subrows(entries: list[_Entry], subrows: list[tuple[float, list[Word]]], split_x: float) -> None:
-    grouped: dict[int, list[tuple[float, list[Word]]]] = {}
-    for top, words in subrows:
-        index, nearest = min(enumerate(entries), key=lambda pair: abs(top - pair[1].top))
-        if abs(top - nearest.top) > _SUBROW_REACH:
-            raise LayoutError(f"row at {top} is not near any passbook line: {[w.text for w in words]}")
-        grouped.setdefault(index, []).append((top, words))
-
-    for index, entry in enumerate(entries):
-        descriptions: list[str] = []
-        memos: list[str] = []
-        counterparty = ""
-        for top, words in sorted(grouped.get(index, []), key=lambda pair: pair[0]):
-            left = clean(" ".join(w.text for w in words if w.x0 < split_x))
-            right = clean(" ".join(w.text for w in words if w.x0 >= split_x))
-            if top > entry.top:
-                if left:
-                    descriptions.append(left)
-                if right:
-                    matched = _COUNTERPARTY.match(right)
-                    if matched:
-                        code, acct, tail = matched.groups()
-                        counterparty = f"{code} {acct}"
-                        if tail.strip():
-                            memos.append(clean(tail))
-                    else:
-                        memos.append(right)
-            else:
-                if right:
-                    memos.append(right)
-
-        description = " ".join(descriptions)
-        entry.line = replace(
-            entry.line,
-            description=description,
-            kind=deposit_kind(description),
-            memo=" ".join(memos),
-            counterparty=counterparty,
-        )
+def _described(top: float, entry: Entry, rows: list[list[Word]], split_x: float) -> Entry:
+    """A line with its remarks from above its main row, and its description and counterparty from below."""
+    descriptions: list[str] = []
+    memos: list[str] = []
+    counterparty = ""
+    for row in sorted(rows, key=lambda row: row[0].top):
+        left = clean(" ".join(w.text for w in row if w.x0 < split_x))
+        right = clean(" ".join(w.text for w in row if w.x0 >= split_x))
+        if row[0].top > top and left:
+            descriptions.append(left)
+        if row[0].top > top and (matched := _COUNTERPARTY.match(right)):
+            counterparty = f"{matched[1]} {matched[2]}"
+            right = clean(matched[3])
+        if right:
+            memos.append(right)
+    return replace(entry, description=" ".join(descriptions), memo=" ".join(memos), counterparty=counterparty)

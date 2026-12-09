@@ -5,26 +5,28 @@ sit under.
 A bank's parser only says where its accounts, balances, and lines are printed.
 """
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 
 from finchie_parser.errors import LayoutError
-from finchie_parser.model import AccountKind, AccountReport, Balance, Check, DepositLine, Line, LineKind, Statement
-from finchie_parser.pdf import Word
-from finchie_parser.text import amount
+from finchie_parser.model import AccountKind, AccountReport, Balance, Check, DepositLine, Line, Statement
+from finchie_parser.parsers.kinds import deposit_kind
+from finchie_parser.pdf import Document, Word
+from finchie_parser.text import amount, find, iso_date
 
 
 @dataclass(frozen=True)
 class Entry:
-    """A line of a deposit account as it is read, before the statement places it in its account and currency."""
+    """A line of a deposit account as it is read, before the statement places it in its account and currency.
+    Its kind is what its description says (`deposit_kind`)."""
 
     date: date
     description: str
     # Seen from the account: money in is positive.
     amount: Decimal
-    kind: LineKind = LineKind.OTHER
     memo: str = ""
     counterparty: str = ""
     # The running balance after the line, when printed.
@@ -44,46 +46,27 @@ class Account:
     lines: list[Entry] = field(default_factory=list)
 
 
-class Accounts:
+class Accounts(dict[tuple[str, str], Account]):
     """The accounts a statement lists, by number and currency, in the order listed."""
 
-    def __init__(self) -> None:
-        self._accounts: dict[tuple[str, str], Account] = {}
-
     def add(self, number: str, currency: str, name: str, closing: Decimal) -> Account:
-        if (number, currency) in self._accounts:
+        if (number, currency) in self:
             raise LayoutError(f"{number} {currency} listed twice")
-        account = self._accounts[(number, currency)] = Account(number, currency, name, closing)
+        account = self[number, currency] = Account(number, currency, name, closing)
         return account
-
-    def get(self, number: str, currency: str) -> Account | None:
-        return self._accounts.get((number, currency))
-
-    def numbered(self, number: str) -> list[Account]:
-        return [account for account in self._accounts.values() if account.number == number]
-
-    def __iter__(self) -> Iterator[Account]:
-        return iter(self._accounts.values())
-
-    def __len__(self) -> int:
-        return len(self._accounts)
 
     def statement(self, institution: str, start: date, end: date, closing_label: str) -> Statement:
         """The statement: one report per account number, all its currencies together in the order listed,
         each with its closing balance on `end`, its opening balance (where printed) on the day before `start`,
         and its lines. Each currency is checked from its opening balance, or from its first line's running
         balance, to its closing balance, which the statement prints as `closing_label`."""
-        if not self._accounts:
+        if not self:
             raise LayoutError("no deposit account listed")
         by_number: dict[str, list[Account]] = {}
-        for account in self._accounts.values():
+        for account in self.values():
             by_number.setdefault(account.number, []).append(account)
         reports = [_report(currencies, start, end) for currencies in by_number.values()]
-        checks = [
-            check
-            for account in self._accounts.values()
-            if (check := reconcile_account(account, closing_label)) is not None
-        ]
+        checks = [check for account in self.values() if (check := reconcile_account(account, closing_label))]
         return Statement(institution, start, end, reports, checks)
 
 
@@ -98,28 +81,24 @@ def _report(currencies: Sequence[Account], start: date, end: date) -> AccountRep
         balances.append(Balance(account.currency, end, account.closing))
     lines = [
         Line(
-            entry.date,
-            account.currency,
-            entry.amount,
-            entry.kind,
-            entry.description,
-            DepositLine(entry.memo, entry.counterparty, entry.balance),
+            e.date,
+            a.currency,
+            e.amount,
+            deposit_kind(e.description),
+            e.description,
+            DepositLine(e.memo, e.counterparty, e.balance),
         )
-        for account in currencies
-        for entry in account.lines
+        for a in currencies
+        for e in a.lines
     ]
     return AccountReport(AccountKind.DEPOSIT, first.number, first.name, balances, lines)
 
 
 def reconcile_account(account: Account, closing_label: str) -> Check | None:
-    """Whether an account's lines in one currency account for its closing balance (ADR 0013).
-
-    From the opening balance when printed, else from before the first line by its running balance, each
-    line is added in turn. A printed running balance that differs from the sum so far is reported, as the
-    first place the lines stop adding up; past the last line, the sum must be the closing balance. None
-    when there is nothing to start from. The check is named after the account, so that a statement's
-    checks tell its accounts and currencies apart.
-    """
+    """Whether an account's lines in one currency add up, from its opening balance (else from before its first
+    line, by its running balance), to its closing balance (ADR 0013); the first printed running balance they
+    miss is reported instead. None with nothing to start from. Named after the account, so that a statement's
+    checks tell its accounts and currencies apart."""
     lines = account.lines
     if account.opening is not None:
         running = account.opening
@@ -136,28 +115,10 @@ def reconcile_account(account: Account, closing_label: str) -> Check | None:
     return Check(f"{named} {closing_label}", account.currency, running, account.closing)
 
 
-def amounts_by_column(
-    words: Iterable[Word],
-    column_of: Callable[[Word], str | None],
-    where: str,
-    value: Callable[[str], Decimal] = amount,
-) -> tuple[dict[str, Decimal], list[Word]]:
-    """A row's amounts by the column each sits under, and the words that are not one of them.
-
-    `column_of` says which column a word is an amount in, or None for any other word. Two amounts under one
-    column mean the columns were read wrong.
-    """
-    found: dict[str, Decimal] = {}
-    rest: list[Word] = []
-    for word in words:
-        column = column_of(word)
-        if column is None:
-            rest.append(word)
-            continue
-        if column in found:
-            raise LayoutError(f"{where}: two amounts under {column}")
-        found[column] = value(word.text)
-    return found, rest
+def period(document: Document, pattern: re.Pattern[str]) -> tuple[date, date]:
+    """The statement's first and last day, as `pattern` finds them on page 1."""
+    found = find(pattern, document.page_texts(1), "statement period")
+    return iso_date(found.group(1)), iso_date(found.group(2))
 
 
 def moved_in(by_column: Mapping[str, Decimal], deposits: str, withdrawals: str) -> Decimal:

@@ -10,17 +10,14 @@ currency holdings (資產持有明細), then each NT$ account's lines (交易明
 the lines, a count of them, and the closing balance with the period's totals.
 """
 
-import itertools
 import re
 from collections.abc import Sequence
 
 from finchie_parser.errors import ConfigurationError, LayoutError
 from finchie_parser.ocr import Ocr, OcrLine
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.deposit import Account, Accounts, Entry, amounts_by_column, moved_in
-from finchie_parser.parsers.kinds import deposit_kind
-from finchie_parser.parsers.layout import rows_of
-from finchie_parser.passwords import Identity
+from finchie_parser.parsers.deposit import Account, Accounts, Entry, moved_in
+from finchie_parser.parsers.layout import amounts_by_column, rows_of
 from finchie_parser.pdf import Document, Word
 from finchie_parser.text import AMOUNT, ISO_DATE, MASKED_ACCOUNT, amount, iso_date, token
 
@@ -48,11 +45,8 @@ class CtbcDepositParser(StatementParser):
     # The only words of page 1 the text layer can spell: the bank's address.
     text_marker = "ctbcbank.com"
     needs_ocr = True
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: 本國籍自然人客戶，請輸入【身分證字號(英文字母大寫)】. It can be changed or turned off in
-        # online banking; one chosen there goes in PARSER_PDF_PASSWORDS__CTBC.
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mail: 本國籍自然人客戶，請輸入【身分證字號(英文字母大寫)】.
+    # It can be changed or turned off in online banking; one chosen there goes in PARSER_PDF_PASSWORDS__CTBC.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
         if ocr is None:
@@ -94,11 +88,11 @@ class _Reader:
                 continue
             row, beside = event, _beside(event, labels)
             if self.section.endswith("存款帳戶") and any(_ACCOUNT.fullmatch(w.text) for w in row):
-                self._holding(row, beside, headings)
+                self._holding(row, beside)
             elif self.section.endswith("交易明細") and row:
                 self._lines_row(row, beside, headings)
 
-    def _holding(self, row: list[Word], beside: list[OcrLine], headings: dict[str, OcrLine]) -> None:
+    def _holding(self, row: list[Word], beside: list[OcrLine]) -> None:
         at = next(w for w in row if _ACCOUNT.fullmatch(w.text))
         number = at.text
         # Right of the number: an account kind's name left of it may carry digits of its own (MyWay數2,
@@ -122,7 +116,7 @@ class _Reader:
         said = " ".join(line.text for line in beside)
         if _ACCOUNT.fullmatch(row[0].text):
             # The balance brought forward opens an account's lines, its number on that row only.
-            found = self.accounts.get(row[0].text, "TWD")
+            found = self.accounts.get((row[0].text, "TWD"))
             if found is None or "上期結餘" not in said:
                 raise LayoutError(f"{row[0].text}: lines for an account the holdings do not list")
             self.current = found
@@ -154,15 +148,10 @@ class _Reader:
         # Between the date and the amounts: a long description starts well left of its heading
         # (網購退支付寶 and an order number), a short one under it.
         description = " ".join(line.text for line in beside if row[0].x1 < line.left < columns["支出"].left)
-        self.current.lines.append(
-            Entry(
-                date=iso_date(row[0].text),
-                description=description,
-                amount=moved_in(by_column, "存入", "支出"),
-                kind=deposit_kind(description),
-                balance=by_column["帳戶餘額"],
-            )
+        entry = Entry(
+            iso_date(row[0].text), description, moved_in(by_column, "存入", "支出"), balance=by_column["帳戶餘額"]
         )
+        self.current.lines.append(entry)
 
 
 def _beside(row: list[Word], labels: Sequence[OcrLine]) -> list[OcrLine]:
@@ -175,10 +164,5 @@ def _beside(row: list[Word], labels: Sequence[OcrLine]) -> list[OcrLine]:
 def _column(word: Word, columns: dict[str, OcrLine]) -> str | None:
     """Columns run from one heading's left edge to the next's: an amount ends inside the one it is under.
     Digits that end left of them all are the description's (an order number), not an amount."""
-    order = sorted(columns, key=lambda name: columns[name].left)
-    if word.x1 < columns[order[0]].left:
-        return None
-    for name, following in itertools.pairwise(order):
-        if word.x1 < columns[following].left:
-            return name
-    return order[-1]
+    under = [name for name in sorted(columns, key=lambda name: columns[name].left) if columns[name].left <= word.x1]
+    return under[-1] if under else None

@@ -11,12 +11,10 @@ from collections.abc import Sequence
 from finchie_parser.errors import LayoutError
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.deposit import Account, Accounts, Entry, amounts_by_column, moved_in
-from finchie_parser.parsers.kinds import deposit_kind
-from finchie_parser.parsers.layout import nearest_centre, rows_of
-from finchie_parser.passwords import Identity
+from finchie_parser.parsers.deposit import Account, Accounts, Entry, moved_in, period
+from finchie_parser.parsers.layout import amounts_by_column, nearest_centre, rows_of
 from finchie_parser.pdf import Document, Word
-from finchie_parser.text import CENTS, CURRENCY, ISO_DATE, MASKED_ACCOUNT, amount, clean, find, iso_date, token
+from finchie_parser.text import CENTS, CURRENCY, ISO_DATE, MASKED_ACCOUNT, amount, clean, iso_date, token
 
 _PERIOD = re.compile(rf"對帳單期間：({ISO_DATE})~({ISO_DATE})", re.ASCII)
 _ACCOUNT = token(MASKED_ACCOUNT)
@@ -37,18 +35,14 @@ class FubonDepositParser(StatementParser):
     subject_terms = ("銀行對帳單",)
     filename_pattern = re.compile(r"^銀行對帳單\.pdf$", re.IGNORECASE)
     text_marker = "對帳單期間"
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: (身分證字號)或與本行約定之密碼 … 英文字母皆需輸入大寫. One the owner agreed with the bank
-        # goes in PARSER_PDF_PASSWORDS__FUBON.
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mail: (身分證字號)或與本行約定之密碼 … 英文字母皆需輸入大寫.
+    # One the owner agreed with the bank goes in PARSER_PDF_PASSWORDS__FUBON.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
-        period = find(_PERIOD, document.page_texts(1), "statement period")
+        start, end = period(document, _PERIOD)
         reader = _Reader()
         for page in range(1, document.page_count()):
             reader.read_page(document.page_words(page))
-        start, end = iso_date(period.group(1)), iso_date(period.group(2))
         return Parsed(reader.accounts.statement(self.institution, start, end, "餘額"))
 
 
@@ -89,7 +83,7 @@ class _Reader:
     def _line(self, row: list[Word]) -> None:
         if _ACCOUNT.fullmatch(row[0].text):
             # The balance brought forward opens an account's lines, its number on that row only.
-            found = self.accounts.get(row[0].text, "TWD")
+            found = self.accounts.get((row[0].text, "TWD"))
             if found is None:
                 raise LayoutError(f"lines for {row[0].text}, which the holdings do not list")
             self.current, row = found, row[1:]
@@ -105,13 +99,11 @@ class _Reader:
             return
         # An account number printed past the amounts: the other side of a transfer.
         counterparty = [w.text for w in notes if self._column(w) not in ("日期", "摘要")]
-        text = clean(" ".join(description))
         self.current.lines.append(
             Entry(
-                date=iso_date(when.text),
-                description=text,
-                amount=moved_in(by_column, "收入", "支出"),
-                kind=deposit_kind(text),
+                iso_date(when.text),
+                clean(" ".join(description)),
+                moved_in(by_column, "收入", "支出"),
                 counterparty=" ".join(counterparty),
                 balance=by_column["餘額"],
             )
