@@ -7,22 +7,13 @@ The fakes are checked against the protocols the parsers read (`Document`, `Ocr`)
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field
 from datetime import date
 from decimal import Decimal
 
 from PIL.Image import Image
 
-from finchie_parser.model import (
-    AccountKind,
-    AccountReport,
-    CardLine,
-    Check,
-    DepositLine,
-    Line,
-    Statement,
-    Trade,
-)
+from finchie_parser.model import AccountKind, AccountReport, CardLine, Check, DepositLine, Line, Statement, Trade
 from finchie_parser.ocr import Ocr, OcrLine
 from finchie_parser.parsers import Parsed, StatementParser
 from finchie_parser.passwords import Identity
@@ -31,9 +22,20 @@ from finchie_parser.pdf import Document, TextLine, Word
 ROW_HEIGHT = 12.0
 
 
-def row(top: float, *words: tuple[str, float, float]) -> list[Word]:
-    """One printed row of positioned words: (text, x0, x1) each, all at `top`."""
-    return [Word(text, x0, x1, top) for text, x0, x1 in words]
+def words(table: str) -> list[Word]:
+    """Positioned words, a printed row to a line: its top, then each word as `text x0 x1`, ` | ` between."""
+    found = []
+    for line in table.strip().splitlines():
+        top, _, row = line.strip().partition(" ")
+        for word in row.split(" | "):
+            text, x0, x1 = word.rsplit(" ", 2)
+            found.append(Word(text, float(x0), float(x1), float(top)))
+    return found
+
+
+def replaced(fixture: list[Word], old: str, new: str, top: float | None = None) -> list[Word]:
+    """The words with `old` read as `new`, only on the row at `top` if given."""
+    return [Word(new, w.x0, w.x1, w.top) if w.text == old and top in (None, w.top) else w for w in fixture]
 
 
 def baseline(line_number: int) -> float:
@@ -123,6 +125,20 @@ def card_detail(line: Line) -> CardLine:
 def deposit_detail(line: Line) -> DepositLine:
     assert isinstance(line.detail, DepositLine), line
     return line.detail
+
+
+def card_rows(statement: Statement) -> list[tuple[object, ...]]:
+    """A card bill's lines as (description, kind, amount, card, country, original currency, original amount)."""
+    rows = [(line, card_detail(line)) for line in card_lines(statement)]
+    return [
+        (x.description, x.kind, x.amount, d.card_last4, d.country, d.original_currency, d.original_amount)
+        for x, d in rows
+    ]
+
+
+def deposit_rows(lines: list[Line]) -> list[tuple[object, ...]]:
+    """Deposit lines as (date, description, amount, kind, memo, counterparty, running balance)."""
+    return [(line.date, line.description, line.amount, line.kind, *astuple(deposit_detail(line))) for line in lines]
 
 
 def trade_detail(line: Line) -> Trade:
