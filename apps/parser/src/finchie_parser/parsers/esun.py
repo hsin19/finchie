@@ -7,9 +7,8 @@ import re
 from finchie_parser.model import CardLine, Expiry, LapseRule, Line, LineKind
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.card import card_bill, card_line, check, new_charges
+from finchie_parser.parsers.card import Program, adjusted, card_bill, card_line, check, earned, new_charges, used
 from finchie_parser.parsers.kinds import card_kind
-from finchie_parser.parsers.points import Program, adjusted, earned, used
 from finchie_parser.passwords import Identity
 from finchie_parser.pdf import Document
 from finchie_parser.text import AMOUNT, CURRENCY, INTEGER, amount, clean, either_date, find, month_day, month_end

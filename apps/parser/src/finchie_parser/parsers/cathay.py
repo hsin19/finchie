@@ -10,9 +10,8 @@ from finchie_parser.errors import LayoutError
 from finchie_parser.model import CardLine, Expiry, LapseRule, Line, LineKind
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.card import card_bill, card_line, check, new_charges, payments
+from finchie_parser.parsers.card import Program, card_bill, card_line, check, earned, new_charges, payments, used
 from finchie_parser.parsers.kinds import card_kind
-from finchie_parser.parsers.points import Program, earned, used
 from finchie_parser.pdf import Document
 from finchie_parser.text import AMOUNT, INTEGER, ROC_DATE, amount, clean, find, month_day, month_end, roc_date
 
