@@ -8,7 +8,9 @@ synthetic=A123456789
 
 statements=$(git ls-files --cached --others --exclude-standard |
   grep -iE '\.(eml|pdf|png|jpe?g|gif|webp|heic|tiff?|zip|xlsx?|csv)$' || true)
-ids=$(git grep --untracked -nIwE '[A-Z][12][0-9]{8}' -- . ':!*.lock' ':!*lock.yaml' | grep -v "$synthetic" || true)
+# The synthetic ID taken out of each line, not the line: one beside it is still found.
+ids=$(git grep --untracked -nIwE '[A-Z][12][0-9]{8}' -- . ':!*.lock' ':!*lock.yaml' |
+  sed "s/$synthetic//g" | grep -wE '[A-Z][12][0-9]{8}' || true)
 
 if [[ -n $statements || -n $ids ]]; then
   [[ -z $statements ]] || echo "$statements"
