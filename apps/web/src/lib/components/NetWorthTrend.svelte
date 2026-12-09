@@ -3,7 +3,8 @@ import type {
     Account,
     NetWorthPoint,
 } from "#lib/api/client.js";
-import ViewSwitch from "#lib/components/ViewSwitch.svelte";
+import ChartPanel from "#lib/components/ChartPanel.svelte";
+import Columns from "#lib/components/Columns.svelte";
 import { formatAmount } from "#lib/money.js";
 import {
     behindNote,
@@ -16,91 +17,50 @@ import {
  */
 let { points, accounts = [] }: { points: NetWorthPoint[]; accounts?: readonly Account[]; } = $props();
 
-let view = $state<"chart" | "table">("chart");
-let active = $state<number>();
-const chart = $derived(trendColumns(points));
-
-/** "10" for a month end, "11/11" for a day within a month (today). */
-function label(on: string, i: number): string {
-    const last = i === points.length - 1;
-    return last ? on.slice(5).replace("-", "/") : on.slice(5, 7);
-}
+const trend = $derived(trendColumns(points));
 </script>
 
-<section class="panel flex flex-col gap-3 p-3 md:p-3.5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="label">TREND · 淨額</h2>
-        <ViewSwitch bind:view />
-    </div>
-
-    {#if points.length === 0}
-        <p class="m-0 text-mute">還沒有可以算的日子。</p>
-    {:else if view === "chart"}
-        <div class="relative">
-            <div class="relative h-[160px]">
-                <div class="absolute inset-x-0 border-t border-line-strong" style:bottom="{chart.zero}%"></div>
-                <div class="absolute inset-0 flex">
-                    {#each chart.columns as column, i (column.point.on)}
-                        <div
-                            role="img"
-                            aria-label="{column.point.on} 淨額 {formatAmount(column.point.net)}{column.point.complete ? '' : '（估計）'}"
-                            class="relative h-full flex-1 rounded-t-[4px] hover:bg-raised"
-                            onmouseenter={() => (active = i)}
-                            onmouseleave={() => (active = undefined)}
-                        >
-                            <span
-                                class="absolute left-1/2 w-[60%] max-w-6 -translate-x-1/2 rounded-[2px] {column.negative ? 'bg-neg' : 'bg-accent'} {column.point.complete ? '' : 'opacity-40'}"
-                                style:bottom="{column.bottom}%"
-                                style:height="{Math.max(column.height, 0.5)}%"
-                            ></span>
-                        </div>
-                    {/each}
-                </div>
-            </div>
-            <div class="mt-1 flex text-[10px] text-mute tabular-nums">
-                {#each points as point, i (point.on)}
-                    <span class="flex-1 text-center {point.complete ? '' : 'text-accent'}">{label(point.on, i)}</span>
-                {/each}
-            </div>
-            {#if active !== undefined}
-                {@const point = points[active]}
-                {@const right = active < points.length / 2}
+<ChartPanel title="TREND · 淨額" items={points} key={p => p.on} columns={["DAY", "ASSETS", "LIABILITIES", "NET"]} empty="還沒有可以算的日子。">
+    {#snippet chart()}
+        <!-- "10" for a month end, "11/11" for a day within a month (today). -->
+        <Columns
+            items={trend.columns}
+            key={c => c.point.on}
+            label={({ point }, i) => (i === points.length - 1 ? point.on.slice(5).replace("-", "/") : point.on.slice(5, 7))}
+            accent={c => !c.point.complete}
+            height="h-[160px]"
+            zero={trend.zero}
+            tipClass="min-w-44 max-w-64"
+        >
+            {#snippet column(column, hover)}
+                {@const point = column.point}
                 <div
-                    role="tooltip"
-                    class="pointer-events-none absolute top-0 z-10 min-w-44 max-w-64 rounded-[6px] border border-line-strong bg-ground px-3 py-2 text-[12px] shadow-lg {right ? '' : '-translate-x-full'}"
-                    style:left="calc(100% * {(active + (right ? 1 : 0)) / points.length} {right ? '+' : '-'} 4px)"
+                    role="img"
+                    aria-label="{point.on} 淨額 {formatAmount(point.net)}{point.complete ? '' : '（估計）'}"
+                    class="relative h-full flex-1 rounded-t-[4px] hover:bg-raised"
+                    {...hover}
                 >
-                    <div class="mb-1 flex justify-between gap-4"><span class="text-ink-bright">{point.on}</span><span class="text-ink-bright">{formatAmount(point.net)}</span></div>
-                    <div class="flex justify-between gap-4 text-dim"><span>資產</span><span class="tabular-nums">{formatAmount(point.assets)}</span></div>
-                    <div class="flex justify-between gap-4 text-dim"><span>負債</span><span class="tabular-nums">{formatAmount(point.liabilities)}</span></div>
-                    {#if point.unvalued > 0}<div class="text-mute">{point.unvalued} 個帳戶沒有價格，不計</div>{/if}
-                    {#if !point.complete}<div class="mt-1 text-accent">{behindNote(point.behind, accounts)}</div>{/if}
+                    <span
+                        class="absolute left-1/2 w-[60%] max-w-6 -translate-x-1/2 rounded-[2px] {column.negative ? 'bg-neg' : 'bg-accent'} {point.complete ? '' : 'opacity-40'}"
+                        style:bottom="{column.bottom}%"
+                        style:height="{Math.max(column.height, 0.5)}%"
+                    ></span>
                 </div>
-            {/if}
-        </div>
+            {/snippet}
+            {#snippet tip({ point })}
+                <div class="mb-1 flex justify-between gap-4"><span class="text-ink-bright">{point.on}</span><span class="text-ink-bright">{formatAmount(point.net)}</span></div>
+                <div class="flex justify-between gap-4 text-dim"><span>資產</span><span class="tabular-nums">{formatAmount(point.assets)}</span></div>
+                <div class="flex justify-between gap-4 text-dim"><span>負債</span><span class="tabular-nums">{formatAmount(point.liabilities)}</span></div>
+                {#if point.unvalued > 0}<div class="text-mute">{point.unvalued} 個帳戶沒有價格，不計</div>{/if}
+                {#if !point.complete}<div class="mt-1 text-accent">{behindNote(point.behind, accounts)}</div>{/if}
+            {/snippet}
+        </Columns>
         <div class="text-[12px] text-mute">淡色的是估計：那天之後還有帳戶沒回報（ADR 0023）</div>
-    {:else}
-        <div class="overflow-x-auto">
-            <table class="w-full border-collapse text-[12px] tabular-nums">
-                <thead>
-                    <tr class="text-left text-mute">
-                        <th class="py-1.5 pr-2 font-medium">DAY</th>
-                        <th class="px-2 py-1.5 text-right font-medium">ASSETS</th>
-                        <th class="px-2 py-1.5 text-right font-medium">LIABILITIES</th>
-                        <th class="py-1.5 pl-2 text-right font-medium">NET</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {#each points.toReversed() as point (point.on)}
-                        <tr class="border-t border-rule">
-                            <td class="py-1.5 pr-2">{point.on}{point.complete ? "" : " · 估計"}</td>
-                            <td class="px-2 py-1.5 text-right text-dim">{formatAmount(point.assets)}</td>
-                            <td class="px-2 py-1.5 text-right text-dim">{formatAmount(point.liabilities)}</td>
-                            <td class="py-1.5 pl-2 text-right {point.complete ? '' : 'text-mute'}">{formatAmount(point.net)}</td>
-                        </tr>
-                    {/each}
-                </tbody>
-            </table>
-        </div>
-    {/if}
-</section>
+    {/snippet}
+    {#snippet row(point)}
+        <td class="py-1.5 pr-2">{point.on}{point.complete ? "" : " · 估計"}</td>
+        <td class="px-2 py-1.5 text-right text-dim">{formatAmount(point.assets)}</td>
+        <td class="px-2 py-1.5 text-right text-dim">{formatAmount(point.liabilities)}</td>
+        <td class="py-1.5 pl-2 text-right {point.complete ? '' : 'text-mute'}">{formatAmount(point.net)}</td>
+    {/snippet}
+</ChartPanel>
