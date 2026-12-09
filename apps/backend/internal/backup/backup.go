@@ -70,8 +70,8 @@ type BackupResult struct {
 	Rows          int64
 	BlobsTotal    int
 	BlobsWritten  int
-	// BlobsRepaired counts blobs already in blobsDir whose size did not match the database (a write cut
-	// short before this version synced files), extracted again.
+	// Blobs already in blobsDir whose size did not match the database (a write cut short before this
+	// version synced files), extracted again.
 	BlobsRepaired int
 }
 
@@ -91,17 +91,11 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 	if err := os.MkdirAll(blobsDir, 0o700); err != nil {
 		return BackupResult{}, fmt.Errorf("create blobs dir: %w", err)
 	}
-	snapRoot, err := os.OpenRoot(snapshotDir)
+	snapRoot, blobRoot, err := openRoots(snapshotDir, blobsDir)
 	if err != nil {
-		return BackupResult{}, fmt.Errorf("open snapshot dir: %w", err)
+		return BackupResult{}, err
 	}
-	defer func() { _ = snapRoot.Close() }()
-
-	blobRoot, err := os.OpenRoot(blobsDir)
-	if err != nil {
-		return BackupResult{}, fmt.Errorf("open blobs dir: %w", err)
-	}
-	defer func() { _ = blobRoot.Close() }()
+	defer func() { _, _ = snapRoot.Close(), blobRoot.Close() }()
 
 	if _, err := snapRoot.Stat(manifestFile); err == nil {
 		return BackupResult{}, ErrSnapshotExists
@@ -133,12 +127,8 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 		return BackupResult{}, err
 	}
 
-	// One REPEATABLE READ transaction keeps every exported table and extracted blob on the exact
-	// same point-in-time snapshot.
-	tx, err := pool.BeginTx(ctx, pgx.TxOptions{
-		IsoLevel:   pgx.RepeatableRead,
-		AccessMode: pgx.ReadOnly,
-	})
+	// One REPEATABLE READ transaction keeps every table and blob on the same point in time.
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return BackupResult{}, fmt.Errorf("begin backup transaction: %w", err)
 	}
@@ -149,18 +139,8 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 	if err != nil {
 		return BackupResult{}, fmt.Errorf("list tables: %w", err)
 	}
-
-	manifest := Manifest{
-		Format:        FormatVersion,
-		SchemaVersion: schemaVersion,
-		CreatedAt:     time.Now().UTC(),
-		Tables:        make([]TableManifest, 0, len(tables)),
-	}
-	result := BackupResult{
-		SchemaVersion: schemaVersion,
-		Tables:        len(tables),
-	}
-
+	manifest := Manifest{Format: FormatVersion, SchemaVersion: schemaVersion, CreatedAt: time.Now().UTC(), Tables: []TableManifest{}}
+	result := BackupResult{SchemaVersion: schemaVersion, Tables: len(tables)}
 	for _, table := range tables {
 		cols, err := q.ListTableColumns(ctx, table)
 		if err != nil {
@@ -170,11 +150,7 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 		if err != nil {
 			return BackupResult{}, err
 		}
-		manifest.Tables = append(manifest.Tables, TableManifest{
-			Name:    table,
-			Columns: cols,
-			Rows:    rows,
-		})
+		manifest.Tables = append(manifest.Tables, TableManifest{Name: table, Columns: cols, Rows: rows})
 		result.Rows += rows
 	}
 	if err := syncDir(snapRoot, tablesDir); err != nil {
@@ -185,19 +161,19 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 	if err != nil {
 		return BackupResult{}, fmt.Errorf("list document hashes: %w", err)
 	}
-	blobHexes := make([]string, 0, len(docs))
-	seen := make(map[string]struct{}, len(docs))
+	manifest.Blobs = []string{}
+	seen := map[string]bool{}
 	for _, doc := range docs {
 		rawHash := doc.Sha256
 		if len(rawHash) != sha256.Size {
 			return BackupResult{}, fmt.Errorf("invalid document sha256 length %d", len(rawHash))
 		}
 		shaHex := hex.EncodeToString(rawHash)
-		if _, dup := seen[shaHex]; dup {
+		if seen[shaHex] {
 			continue
 		}
-		seen[shaHex] = struct{}{}
-		blobHexes = append(blobHexes, shaHex)
+		seen[shaHex] = true
+		manifest.Blobs = append(manifest.Blobs, shaHex)
 
 		// A blob already present is trusted when its size matches: it was written by rename after a
 		// sync, so only a file cut short (a crash before syncing existed) differs, and that is written
@@ -216,8 +192,7 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 		if err != nil {
 			return BackupResult{}, fmt.Errorf("read document %s: %w", shaHex, err)
 		}
-		sum := sha256.Sum256(content)
-		if !bytes.Equal(sum[:], rawHash) {
+		if sum := sha256.Sum256(content); !bytes.Equal(sum[:], rawHash) {
 			return BackupResult{}, fmt.Errorf("%w: database document %s hashes to %x", ErrBlobCorrupt, shaHex, sum)
 		}
 		if err := writeFileAtomic(blobRoot, shaHex, content); err != nil {
@@ -229,30 +204,26 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 			result.BlobsWritten++
 		}
 	}
-	slices.Sort(blobHexes)
-	manifest.Blobs = blobHexes
-	result.BlobsTotal = len(blobHexes)
+	slices.Sort(manifest.Blobs)
+	result.BlobsTotal = len(manifest.Blobs)
 
 	if err := tx.Commit(ctx); err != nil {
 		return BackupResult{}, fmt.Errorf("commit read-only transaction: %w", err)
 	}
 
-	var listBuf strings.Builder
-	for _, h := range blobHexes {
-		listBuf.WriteString(h)
-		listBuf.WriteByte('\n')
+	var list strings.Builder
+	for _, h := range manifest.Blobs {
+		list.WriteString(h + "\n")
 	}
-	if err := writeFileAtomic(snapRoot, blobsListFile, []byte(listBuf.String())); err != nil {
+	if err := writeFileAtomic(snapRoot, blobsListFile, []byte(list.String())); err != nil {
 		return BackupResult{}, fmt.Errorf("write %s: %w", blobsListFile, err)
 	}
-
 	manifestJSON, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return BackupResult{}, fmt.Errorf("encode %s: %w", manifestFile, err)
 	}
-	manifestJSON = append(manifestJSON, '\n')
 	// manifest.json is written last so its presence marks a complete snapshot.
-	if err := writeFileAtomic(snapRoot, manifestFile, manifestJSON); err != nil {
+	if err := writeFileAtomic(snapRoot, manifestFile, append(manifestJSON, '\n')); err != nil {
 		return BackupResult{}, fmt.Errorf("write %s: %w", manifestFile, err)
 	}
 	return result, nil
@@ -261,17 +232,11 @@ func Backup(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir strin
 // Restore migrates an empty database to the snapshot's schema version, loads every table and
 // document original in one transaction, verifies every document hash, and re-validates all foreign keys.
 func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir string) (RestoreResult, error) {
-	snapRoot, err := os.OpenRoot(snapshotDir)
+	snapRoot, blobRoot, err := openRoots(snapshotDir, blobsDir)
 	if err != nil {
-		return RestoreResult{}, fmt.Errorf("open snapshot dir: %w", err)
+		return RestoreResult{}, err
 	}
-	defer func() { _ = snapRoot.Close() }()
-
-	blobRoot, err := os.OpenRoot(blobsDir)
-	if err != nil {
-		return RestoreResult{}, fmt.Errorf("open blobs dir: %w", err)
-	}
-	defer func() { _ = blobRoot.Close() }()
+	defer func() { _, _ = snapRoot.Close(), blobRoot.Close() }()
 
 	manifestBytes, err := snapRoot.ReadFile(manifestFile)
 	if err != nil {
@@ -297,16 +262,11 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir stri
 			return RestoreResult{}, fmt.Errorf("missing table dump %s: %w", tm.Name, err)
 		}
 	}
-	blobHashes := make([][]byte, 0, len(manifest.Blobs))
-	for _, shaHex := range manifest.Blobs {
-		rawHash, err := parseSHA256Hex(shaHex)
-		if err != nil {
+	blobHashes := make([][]byte, len(manifest.Blobs))
+	for i, shaHex := range manifest.Blobs {
+		if blobHashes[i], err = verifyBlob(blobRoot, shaHex); err != nil {
 			return RestoreResult{}, err
 		}
-		if err := verifyBlob(blobRoot, shaHex, rawHash); err != nil {
-			return RestoreResult{}, err
-		}
-		blobHashes = append(blobHashes, rawHash)
 	}
 
 	// Migrations run outside the restore transaction (goose commits each one), so a restore that fails
@@ -333,8 +293,7 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir stri
 		if len(existingTables) > 0 {
 			return RestoreResult{}, ErrDatabaseNotEmpty
 		}
-		if _, err := pool.Exec(ctx, fmt.Sprintf("CREATE TABLE %s (started_at TIMESTAMPTZ NOT NULL DEFAULT now())",
-			pgx.Identifier{"public", restorePendingTable}.Sanitize())); err != nil {
+		if _, err := pool.Exec(ctx, "CREATE TABLE "+table(restorePendingTable)+" (started_at TIMESTAMPTZ NOT NULL DEFAULT now())"); err != nil {
 			return RestoreResult{}, fmt.Errorf("create restore marker: %w", err)
 		}
 	}
@@ -364,28 +323,21 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir stri
 	if err != nil {
 		return RestoreResult{}, fmt.Errorf("list migrated tables: %w", err)
 	}
-	appTableSet := make(map[string]struct{}, len(appTables))
-	for _, t := range appTables {
-		appTableSet[t] = struct{}{}
-	}
 	for _, tm := range manifest.Tables {
-		if _, ok := appTableSet[tm.Name]; !ok {
+		if !slices.Contains(appTables, tm.Name) {
 			return RestoreResult{}, fmt.Errorf("snapshot table %q does not exist at schema version %d", tm.Name, manifest.SchemaVersion)
 		}
 	}
 
 	// Drop foreign keys before COPY (transactions.counterpart_id is mutually self-referencing) and add
-	// them back before commit so Postgres validates every reference. Using ALTER TABLE keeps restore
-	// working under the regular table-owner role without superuser privileges.
+	// them back before commit so Postgres validates every reference. ALTER TABLE needs only the table
+	// owner's role, not a superuser.
 	fks, err := q.ListForeignKeys(ctx, appTables)
 	if err != nil {
 		return RestoreResult{}, fmt.Errorf("list foreign keys: %w", err)
 	}
 	for _, fk := range fks {
-		dropSQL := fmt.Sprintf("ALTER TABLE %s DROP CONSTRAINT %s",
-			pgx.Identifier{"public", fk.TableName}.Sanitize(),
-			pgx.Identifier{fk.ConstraintName}.Sanitize())
-		if _, err := tx.Exec(ctx, dropSQL); err != nil {
+		if _, err := tx.Exec(ctx, "ALTER TABLE "+table(fk.TableName)+" DROP CONSTRAINT "+ident(fk.ConstraintName)); err != nil {
 			return RestoreResult{}, fmt.Errorf("drop foreign key %s.%s: %w", fk.TableName, fk.ConstraintName, err)
 		}
 	}
@@ -393,21 +345,12 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir stri
 	// Clear rows seeded by migrations (NT$ unit, card point prices) so snapshot rows restore with their
 	// original ids.
 	if len(appTables) > 0 {
-		quoted := make([]string, len(appTables))
-		for i, t := range appTables {
-			quoted[i] = pgx.Identifier{"public", t}.Sanitize()
-		}
-		truncateSQL := "TRUNCATE " + strings.Join(quoted, ", ") + " RESTART IDENTITY CASCADE"
-		if _, err := tx.Exec(ctx, truncateSQL); err != nil {
+		if _, err := tx.Exec(ctx, "TRUNCATE "+quote(appTables, table)+" RESTART IDENTITY CASCADE"); err != nil {
 			return RestoreResult{}, fmt.Errorf("truncate tables: %w", err)
 		}
 	}
 
-	result := RestoreResult{
-		SchemaVersion: manifest.SchemaVersion,
-		Tables:        len(manifest.Tables),
-		BlobsRestored: len(manifest.Blobs),
-	}
+	result := RestoreResult{SchemaVersion: manifest.SchemaVersion, Tables: len(manifest.Tables), BlobsRestored: len(manifest.Blobs)}
 	for _, tm := range manifest.Tables {
 		rows, err := copyTableIn(ctx, tx, snapRoot, tm)
 		if err != nil {
@@ -424,10 +367,7 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir stri
 		if err != nil {
 			return RestoreResult{}, fmt.Errorf("read blob %s: %w", shaHex, err)
 		}
-		updated, err := q.RestoreDocumentContent(ctx, dbq.RestoreDocumentContentParams{
-			Sha256:  blobHashes[i],
-			Content: content,
-		})
+		updated, err := q.RestoreDocumentContent(ctx, dbq.RestoreDocumentContentParams{Sha256: blobHashes[i], Content: content})
 		if err != nil {
 			return RestoreResult{}, fmt.Errorf("restore document %s: %w", shaHex, err)
 		}
@@ -448,28 +388,20 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir stri
 		return RestoreResult{}, fmt.Errorf("list owned sequences: %w", err)
 	}
 	for _, seq := range seqs {
-		tableIdent := pgx.Identifier{"public", seq.TableName}.Sanitize()
-		colIdent := pgx.Identifier{seq.ColumnName}.Sanitize()
-		seqIdent := pgx.Identifier{"public", seq.SequenceName}.Sanitize()
-		setvalSQL := fmt.Sprintf(
-			"SELECT setval($1::regclass, COALESCE((SELECT max(%s) FROM %s), 1), EXISTS (SELECT 1 FROM %s))",
-			colIdent, tableIdent, tableIdent)
-		if _, err := tx.Exec(ctx, setvalSQL, seqIdent); err != nil {
+		setval := fmt.Sprintf("SELECT setval($1::regclass, COALESCE((SELECT max(%s) FROM %[2]s), 1), EXISTS (SELECT 1 FROM %[2]s))",
+			ident(seq.ColumnName), table(seq.TableName))
+		if _, err := tx.Exec(ctx, setval, table(seq.SequenceName)); err != nil {
 			return RestoreResult{}, fmt.Errorf("sync sequence %s: %w", seq.SequenceName, err)
 		}
 	}
 
 	for _, fk := range fks {
-		addSQL := fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT %s %s",
-			pgx.Identifier{"public", fk.TableName}.Sanitize(),
-			pgx.Identifier{fk.ConstraintName}.Sanitize(),
-			fk.Definition)
-		if _, err := tx.Exec(ctx, addSQL); err != nil {
+		if _, err := tx.Exec(ctx, "ALTER TABLE "+table(fk.TableName)+" ADD CONSTRAINT "+ident(fk.ConstraintName)+" "+fk.Definition); err != nil {
 			return RestoreResult{}, fmt.Errorf("restore foreign key %s.%s: %w", fk.TableName, fk.ConstraintName, err)
 		}
 	}
 
-	if _, err := tx.Exec(ctx, "DROP TABLE "+pgx.Identifier{"public", restorePendingTable}.Sanitize()); err != nil {
+	if _, err := tx.Exec(ctx, "DROP TABLE "+table(restorePendingTable)); err != nil {
 		return RestoreResult{}, fmt.Errorf("drop restore marker: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -478,11 +410,33 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, snapshotDir, blobsDir stri
 	return result, nil
 }
 
-func copyTableOut(ctx context.Context, tx pgx.Tx, snapRoot *os.Root, table string, cols []string) (int64, error) {
-	copySQL := buildCopyOutSQL(table, cols)
-	f, err := snapRoot.OpenFile(tableCopyPath(table), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+func openRoots(snapshotDir, blobsDir string) (snapRoot, blobRoot *os.Root, err error) {
+	if snapRoot, err = os.OpenRoot(snapshotDir); err != nil {
+		return nil, nil, fmt.Errorf("open snapshot dir: %w", err)
+	}
+	if blobRoot, err = os.OpenRoot(blobsDir); err != nil {
+		_ = snapRoot.Close()
+		return nil, nil, fmt.Errorf("open blobs dir: %w", err)
+	}
+	return snapRoot, blobRoot, nil
+}
+
+func copyTableOut(ctx context.Context, tx pgx.Tx, snapRoot *os.Root, name string, cols []string) (int64, error) {
+	f, err := snapRoot.OpenFile(tableCopyPath(name), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
-		return 0, fmt.Errorf("create dump for %s: %w", table, err)
+		return 0, fmt.Errorf("create dump for %s: %w", name, err)
+	}
+	exprs := make([]string, len(cols))
+	for i, col := range cols {
+		exprs[i] = ident(col)
+		if name == "documents" && col == "content" {
+			// Empty bytea satisfies NOT NULL during restore before blobs are reattached.
+			exprs[i] = `''::bytea AS "content"`
+		}
+	}
+	copySQL := "COPY " + table(name) + " (" + strings.Join(exprs, ", ") + ") TO STDOUT"
+	if name == "documents" {
+		copySQL = "COPY (SELECT " + strings.Join(exprs, ", ") + " FROM " + table(name) + ` ORDER BY "id") TO STDOUT`
 	}
 	gz := gzip.NewWriter(f)
 	tag, copyErr := tx.Conn().PgConn().CopyTo(ctx, gz, copySQL)
@@ -493,16 +447,16 @@ func copyTableOut(ctx context.Context, tx pgx.Tx, snapRoot *os.Root, table strin
 	}
 	closeErr := f.Close()
 	if copyErr != nil {
-		return 0, fmt.Errorf("copy out %s: %w", table, copyErr)
+		return 0, fmt.Errorf("copy out %s: %w", name, copyErr)
 	}
 	if gzErr != nil {
-		return 0, fmt.Errorf("compress %s: %w", table, gzErr)
+		return 0, fmt.Errorf("compress %s: %w", name, gzErr)
 	}
 	if syncErr != nil {
-		return 0, fmt.Errorf("sync dump for %s: %w", table, syncErr)
+		return 0, fmt.Errorf("sync dump for %s: %w", name, syncErr)
 	}
 	if closeErr != nil {
-		return 0, fmt.Errorf("close dump for %s: %w", table, closeErr)
+		return 0, fmt.Errorf("close dump for %s: %w", name, closeErr)
 	}
 	return tag.RowsAffected(), nil
 }
@@ -513,45 +467,27 @@ func copyTableIn(ctx context.Context, tx pgx.Tx, snapRoot *os.Root, tm TableMani
 		return 0, fmt.Errorf("open dump for %s: %w", tm.Name, err)
 	}
 	defer func() { _ = f.Close() }()
-
 	gz, err := gzip.NewReader(f)
 	if err != nil {
 		return 0, fmt.Errorf("decompress %s: %w", tm.Name, err)
 	}
 	defer func() { _ = gz.Close() }()
-
-	copySQL := fmt.Sprintf("COPY %s (%s) FROM STDIN",
-		pgx.Identifier{"public", tm.Name}.Sanitize(),
-		quoteColumns(tm.Columns))
-	tag, err := tx.Conn().PgConn().CopyFrom(ctx, gz, copySQL)
+	tag, err := tx.Conn().PgConn().CopyFrom(ctx, gz, "COPY "+table(tm.Name)+" ("+quote(tm.Columns, ident)+") FROM STDIN")
 	if err != nil {
 		return 0, fmt.Errorf("copy in %s: %w", tm.Name, err)
 	}
 	return tag.RowsAffected(), nil
 }
 
-func buildCopyOutSQL(table string, cols []string) string {
-	tableIdent := pgx.Identifier{"public", table}.Sanitize()
-	if table == "documents" {
-		exprs := make([]string, len(cols))
-		for i, col := range cols {
-			if col == "content" {
-				// Empty bytea satisfies NOT NULL during restore before blobs are reattached.
-				exprs[i] = "''::bytea AS \"content\""
-			} else {
-				exprs[i] = pgx.Identifier{col}.Sanitize()
-			}
-		}
-		return fmt.Sprintf("COPY (SELECT %s FROM %s ORDER BY %s) TO STDOUT",
-			strings.Join(exprs, ", "), tableIdent, pgx.Identifier{"id"}.Sanitize())
-	}
-	return fmt.Sprintf("COPY %s (%s) TO STDOUT", tableIdent, quoteColumns(cols))
-}
+func ident(name string) string { return pgx.Identifier{name}.Sanitize() }
 
-func quoteColumns(cols []string) string {
-	quoted := make([]string, len(cols))
-	for i, c := range cols {
-		quoted[i] = pgx.Identifier{c}.Sanitize()
+// table names a table, or a sequence, of the public schema.
+func table(name string) string { return pgx.Identifier{"public", name}.Sanitize() }
+
+func quote(names []string, quote func(string) string) string {
+	quoted := make([]string, len(names))
+	for i, name := range names {
+		quoted[i] = quote(name)
 	}
 	return strings.Join(quoted, ", ")
 }
@@ -560,35 +496,27 @@ func tableCopyPath(table string) string {
 	return path.Join(tablesDir, table+".copy.gz")
 }
 
-func parseSHA256Hex(shaHex string) ([]byte, error) {
-	if len(shaHex) != sha256.Size*2 {
+// verifyBlob checks that the blob a lowercase SHA-256 hex digest names hashes to it, and returns the digest.
+func verifyBlob(blobRoot *os.Root, shaHex string) ([]byte, error) {
+	want, err := hex.DecodeString(shaHex)
+	if err != nil || len(want) != sha256.Size || hex.EncodeToString(want) != shaHex {
 		return nil, fmt.Errorf("%w: invalid hash %q", ErrBlobCorrupt, shaHex)
 	}
-	raw, err := hex.DecodeString(shaHex)
-	if err != nil || hex.EncodeToString(raw) != shaHex {
-		return nil, fmt.Errorf("%w: invalid hash %q", ErrBlobCorrupt, shaHex)
-	}
-	return raw, nil
-}
-
-func verifyBlob(blobRoot *os.Root, shaHex string, want []byte) error {
 	f, err := blobRoot.Open(shaHex)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("%w: %s", ErrBlobMissing, shaHex)
-		}
-		return fmt.Errorf("open blob %s: %w", shaHex, err)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%w: %s", ErrBlobMissing, shaHex)
+	} else if err != nil {
+		return nil, fmt.Errorf("open blob %s: %w", shaHex, err)
 	}
 	defer func() { _ = f.Close() }()
-
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
-		return fmt.Errorf("hash blob %s: %w", shaHex, err)
+		return nil, fmt.Errorf("hash blob %s: %w", shaHex, err)
 	}
 	if !bytes.Equal(h.Sum(nil), want) {
-		return fmt.Errorf("%w: %s", ErrBlobCorrupt, shaHex)
+		return nil, fmt.Errorf("%w: %s", ErrBlobCorrupt, shaHex)
 	}
-	return nil
+	return want, nil
 }
 
 // writeFileAtomic writes name through a synced temp file and a rename, then syncs the directory, so after

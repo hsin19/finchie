@@ -7,11 +7,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/hsin19/finchie/apps/backend/internal/backup"
 	"github.com/hsin19/finchie/apps/backend/internal/db"
@@ -19,17 +22,52 @@ import (
 	"github.com/hsin19/finchie/apps/backend/internal/testdb"
 )
 
-func TestBackupAndRestoreRoundTrip(t *testing.T) {
-	src := testdb.Empty(t)
-	ctx := t.Context()
-	if err := db.Migrate(ctx, src); err != nil {
+// migrated is a database of the test's own at the newest schema, or at version when one is given, holding
+// a pending document of each body, named doc-0.eml, doc-1.eml, ….
+func migrated(t *testing.T, version int64, bodies ...string) *pgxpool.Pool {
+	t.Helper()
+	pool := testdb.Empty(t)
+	var err error
+	if version > 0 {
+		err = db.MigrateTo(t.Context(), pool, version)
+	} else {
+		err = db.Migrate(t.Context(), pool)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
+	for i, body := range bodies {
+		sum := sha256.Sum256([]byte(body))
+		if _, err := pool.Exec(t.Context(), `INSERT INTO documents (sha256, filename, content_type, content, status)
+			VALUES ($1, $2, 'message/rfc822', $3, 'pending')`, sum[:], fmt.Sprintf("doc-%d.eml", i), []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return pool
+}
 
+// backUp takes a snapshot of pool into a new directory, its blobs into blobs.
+func backUp(t *testing.T, pool *pgxpool.Pool, blobs string) (string, backup.BackupResult) {
+	t.Helper()
+	snap := filepath.Join(t.TempDir(), "snap")
+	res, err := backup.Backup(t.Context(), pool, snap, blobs)
+	if err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	return snap, res
+}
+
+func blobName(body string) string {
+	sum := sha256.Sum256([]byte(body))
+	return hex.EncodeToString(sum[:])
+}
+
+func TestBackupAndRestoreRoundTrip(t *testing.T) {
+	src := migrated(t, 0)
+	ctx := t.Context()
 	pdf1 := []byte("%PDF-1.7 synthetic bill bytes one\x00\xff\xfe")
 	pdf2 := []byte("%PDF-1.7 synthetic bill bytes two (duplicate)")
-	sum1 := sha256.Sum256(pdf1)
-	sum2 := sha256.Sum256(pdf2)
+	sum1, sum2 := sha256.Sum256(pdf1), sha256.Sum256(pdf2)
 
 	// Populate linked tables including self-referencing documents.duplicate_of and mutually
 	// self-referencing transactions.counterpart_id. Synthetic figures (ADR 0006).
@@ -83,90 +121,53 @@ func TestBackupAndRestoreRoundTrip(t *testing.T) {
 		t.Fatalf("seed source db: %v", err)
 	}
 
-	tmp := t.TempDir()
-	snap1 := filepath.Join(tmp, "snap-1")
-	snap2 := filepath.Join(tmp, "snap-2")
-	blobsDir := filepath.Join(tmp, "blobs")
-
-	res1, err := backup.Backup(ctx, src, snap1, blobsDir)
-	if err != nil {
-		t.Fatalf("first backup: %v", err)
-	}
+	blobs := filepath.Join(t.TempDir(), "blobs")
+	snap, res1 := backUp(t, src, blobs)
 	if res1.BlobsTotal != 2 || res1.BlobsWritten != 2 {
 		t.Fatalf("first backup blobs = total %d written %d, want 2/2", res1.BlobsTotal, res1.BlobsWritten)
 	}
-
-	// Verify documents.copy.gz does not carry raw document bytes.
-	docDump := readGzipFile(t, snap1, "tables/documents.copy.gz")
-	if bytes.Contains(docDump, []byte("synthetic bill bytes")) {
+	if bytes.Contains(readGzipFile(t, snap, "tables/documents.copy.gz"), []byte("synthetic bill bytes")) {
 		t.Fatal("documents.copy.gz unexpectedly contains document content")
 	}
-
-	// Verify blobs.sha256 lists both hashes sorted.
-	listBytes := readTestFile(t, snap1, "blobs.sha256")
-	lines := strings.Split(strings.TrimSpace(string(listBytes)), "\n")
-	if len(lines) != 2 {
+	if lines := strings.Fields(string(readTestFile(t, snap, "blobs.sha256"))); len(lines) != 2 {
 		t.Fatalf("blobs.sha256 lines = %q, want 2", lines)
 	}
-	for _, want := range []struct {
-		sum  [32]byte
-		data []byte
-	}{{sum1, pdf1}, {sum2, pdf2}} {
-		got := readTestFile(t, blobsDir, hex.EncodeToString(want.sum[:]))
-		if !bytes.Equal(got, want.data) {
+	for _, pdf := range [][]byte{pdf1, pdf2} {
+		if got := readTestFile(t, blobs, blobName(string(pdf))); !bytes.Equal(got, pdf) {
 			t.Fatalf("blob bytes mismatch")
 		}
 	}
-
-	// A second snapshot sharing blobsDir reuses existing blobs without re-extracting.
-	res2, err := backup.Backup(ctx, src, snap2, blobsDir)
-	if err != nil {
-		t.Fatalf("second backup: %v", err)
-	}
-	if res2.BlobsTotal != 2 || res2.BlobsWritten != 0 {
+	// A second snapshot sharing blobs reuses existing blobs without extracting them again.
+	if _, res2 := backUp(t, src, blobs); res2.BlobsTotal != 2 || res2.BlobsWritten != 0 {
 		t.Fatalf("second backup blobs = total %d written %d, want 2/0", res2.BlobsTotal, res2.BlobsWritten)
 	}
 
-	// Restore into a brand new empty database.
 	dst := testdb.Empty(t)
-	restoreRes, err := backup.Restore(ctx, dst, snap1, blobsDir)
+	restored, err := backup.Restore(ctx, dst, snap, blobs)
 	if err != nil {
 		t.Fatalf("restore: %v", err)
 	}
-	if restoreRes.SchemaVersion != res1.SchemaVersion || restoreRes.Rows != res1.Rows || restoreRes.BlobsRestored != 2 {
-		t.Fatalf("restore result = %+v, want schema %d rows %d blobs 2", restoreRes, res1.SchemaVersion, res1.Rows)
+	if restored.SchemaVersion != res1.SchemaVersion || restored.Rows != res1.Rows || restored.BlobsRestored != 2 {
+		t.Fatalf("restore result = %+v, want schema %d rows %d blobs 2", restored, res1.SchemaVersion, res1.Rows)
 	}
-
-	// Compare documents content and links.
+	// Contents, duplicate_of, and the circular counterpart_id links survived.
 	var gotPDF1, gotPDF2 []byte
-	var dupOf int64
+	var dupOf, linked int64
 	if err := dst.QueryRow(ctx, `
 		SELECT (SELECT content FROM documents WHERE filename = 'bill-1.eml'),
 		       (SELECT content FROM documents WHERE filename = 'bill-2.eml'),
-		       (SELECT duplicate_of FROM documents WHERE filename = 'bill-2.eml')`).Scan(&gotPDF1, &gotPDF2, &dupOf); err != nil {
-		t.Fatalf("query restored documents: %v", err)
+		       (SELECT duplicate_of FROM documents WHERE filename = 'bill-2.eml'),
+		       (SELECT count(*) FROM transactions WHERE counterpart_id IS NOT NULL)`).Scan(&gotPDF1, &gotPDF2, &dupOf, &linked); err != nil {
+		t.Fatalf("query restored rows: %v", err)
 	}
-	if !bytes.Equal(gotPDF1, pdf1) || !bytes.Equal(gotPDF2, pdf2) {
-		t.Fatal("restored document content does not match original")
+	if !bytes.Equal(gotPDF1, pdf1) || !bytes.Equal(gotPDF2, pdf2) || dupOf == 0 || linked != 2 {
+		t.Fatalf("restored: content matches %v, duplicate_of %d, linked transactions %d",
+			bytes.Equal(gotPDF1, pdf1) && bytes.Equal(gotPDF2, pdf2), dupOf, linked)
 	}
-	if dupOf == 0 {
-		t.Fatal("duplicate_of was not preserved")
-	}
-
-	// Verify circular counterpart_id and parent_id links survived.
-	var linked int
-	if err := dst.QueryRow(ctx, `
-		SELECT count(*) FROM transactions WHERE counterpart_id IS NOT NULL`).Scan(&linked); err != nil {
-		t.Fatalf("query linked transactions: %v", err)
-	}
-	if linked != 2 {
-		t.Fatalf("linked transactions = %d, want 2", linked)
-	}
-
-	// Verify identity sequences were synced so new inserts do not collide with restored ids.
-	var newDocID int64
+	// Identity sequences were synced so new inserts do not collide with restored ids.
 	pdf3 := []byte("brand new statement after restore")
 	sum3 := sha256.Sum256(pdf3)
+	var newDocID int64
 	if err := dst.QueryRow(ctx, `
 		INSERT INTO documents (sha256, filename, content_type, content, status)
 		VALUES ($1, 'bill-3.eml', 'message/rfc822', $2, 'pending')
@@ -176,7 +177,6 @@ func TestBackupAndRestoreRoundTrip(t *testing.T) {
 	if newDocID <= 2 {
 		t.Fatalf("new document id = %d, want > 2", newDocID)
 	}
-
 	// Normal startup Migrate (goose + River) succeeds on the restored database.
 	if err := db.Migrate(ctx, dst); err != nil {
 		t.Fatalf("post-restore Migrate: %v", err)
@@ -184,242 +184,103 @@ func TestBackupAndRestoreRoundTrip(t *testing.T) {
 }
 
 func TestRestoreOlderSchemaMigratesForward(t *testing.T) {
-	src := testdb.Empty(t)
-	ctx := t.Context()
-	if err := db.MigrateTo(ctx, src, 28); err != nil {
-		t.Fatal(err)
-	}
-	body := []byte("older schema document")
-	sum := sha256.Sum256(body)
-	if _, err := src.Exec(ctx, `
-		INSERT INTO documents (sha256, filename, content_type, content, status)
-		VALUES ($1, 'old.eml', 'message/rfc822', $2, 'pending')`, sum[:], body); err != nil {
-		t.Fatal(err)
-	}
-
-	tmp := t.TempDir()
-	snap := filepath.Join(tmp, "snap")
-	blobs := filepath.Join(tmp, "blobs")
-	if _, err := backup.Backup(ctx, src, snap, blobs); err != nil {
-		t.Fatalf("backup at v28: %v", err)
-	}
-
+	snap, blobs := backUpOne(t, migrated(t, 28, "older schema document"))
 	dst := testdb.Empty(t)
-	res, err := backup.Restore(ctx, dst, snap, blobs)
+	res, err := backup.Restore(t.Context(), dst, snap, blobs)
 	if err != nil {
 		t.Fatalf("restore at v28: %v", err)
 	}
-	if res.SchemaVersion != 28 {
-		t.Fatalf("restored schema version = %d, want 28", res.SchemaVersion)
+	current, err := db.SchemaVersion(t.Context(), dst)
+	if err != nil || res.SchemaVersion != 28 || current != 28 {
+		t.Fatalf("restored schema version = %d, database at %d (%v), want 28", res.SchemaVersion, current, err)
 	}
-	current, err := db.SchemaVersion(ctx, dst)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if current != 28 {
-		t.Fatalf("database version after restore = %d, want 28", current)
-	}
-	if err := db.Migrate(ctx, dst); err != nil {
+	if err := db.Migrate(t.Context(), dst); err != nil {
 		t.Fatalf("migrate restored v28 forward: %v", err)
 	}
 }
 
 func TestRestoreRefusesNewerSchema(t *testing.T) {
-	src := testdb.Empty(t)
-	ctx := t.Context()
-	if err := db.Migrate(ctx, src); err != nil {
-		t.Fatal(err)
-	}
-	tmp := t.TempDir()
-	snap := filepath.Join(tmp, "snap")
-	blobs := filepath.Join(tmp, "blobs")
-	if _, err := backup.Backup(ctx, src, snap, blobs); err != nil {
-		t.Fatal(err)
-	}
-
-	raw := readTestFile(t, snap, "manifest.json")
-	var m backup.Manifest
-	if err := json.Unmarshal(raw, &m); err != nil {
-		t.Fatal(err)
-	}
-	m.SchemaVersion = 99999
-	updated, err := json.Marshal(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(snap, "manifest.json"), updated, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	dst := testdb.Empty(t)
-	_, err = backup.Restore(ctx, dst, snap, blobs)
-	if !errors.Is(err, db.ErrSchemaNewer) {
+	snap, blobs := backUpOne(t, migrated(t, 0))
+	editManifest(t, snap, func(m *backup.Manifest) { m.SchemaVersion = 99999 })
+	if _, err := backup.Restore(t.Context(), testdb.Empty(t), snap, blobs); !errors.Is(err, db.ErrSchemaNewer) {
 		t.Fatalf("err = %v, want ErrSchemaNewer", err)
 	}
 }
 
 func TestRestoreRefusesMissingOrCorruptBlobBeforeTouchingDatabase(t *testing.T) {
-	src := testdb.Empty(t)
-	ctx := t.Context()
-	if err := db.Migrate(ctx, src); err != nil {
-		t.Fatal(err)
-	}
-	body := []byte("real document content")
-	sum := sha256.Sum256(body)
-	if _, err := src.Exec(ctx, `
-		INSERT INTO documents (sha256, filename, content_type, content, status)
-		VALUES ($1, 'doc.eml', 'message/rfc822', $2, 'pending')`, sum[:], body); err != nil {
-		t.Fatal(err)
-	}
-
-	tmp := t.TempDir()
-	snap := filepath.Join(tmp, "snap")
-	blobs := filepath.Join(tmp, "blobs")
-	if _, err := backup.Backup(ctx, src, snap, blobs); err != nil {
-		t.Fatal(err)
-	}
-
-	blobPath := filepath.Join(blobs, hex.EncodeToString(sum[:]))
-	if err := os.WriteFile(blobPath, []byte("tampered"), 0o600); err != nil {
+	body := "real document content"
+	snap, blobs := backUpOne(t, migrated(t, 0, body))
+	if err := os.WriteFile(filepath.Join(blobs, blobName(body)), []byte("tampered"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	dst := testdb.Empty(t)
-	if _, err := backup.Restore(ctx, dst, snap, blobs); !errors.Is(err, backup.ErrBlobCorrupt) {
+	if _, err := backup.Restore(t.Context(), dst, snap, blobs); !errors.Is(err, backup.ErrBlobCorrupt) {
 		t.Fatalf("corrupt blob err = %v, want ErrBlobCorrupt", err)
 	}
-
-	if err := os.Remove(blobPath); err != nil {
+	if err := os.Remove(filepath.Join(blobs, blobName(body))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backup.Restore(ctx, dst, snap, blobs); !errors.Is(err, backup.ErrBlobMissing) {
+	if _, err := backup.Restore(t.Context(), dst, snap, blobs); !errors.Is(err, backup.ErrBlobMissing) {
 		t.Fatalf("missing blob err = %v, want ErrBlobMissing", err)
 	}
-
 	// Target DB was never migrated or modified.
 	var hasGoose bool
-	if err := dst.QueryRow(ctx, "SELECT to_regclass('public.goose_db_version') IS NOT NULL").Scan(&hasGoose); err != nil {
-		t.Fatal(err)
-	}
-	if hasGoose {
-		t.Fatal("target database was touched despite invalid blobs")
+	if err := dst.QueryRow(t.Context(), "SELECT to_regclass('public.goose_db_version') IS NOT NULL").Scan(&hasGoose); err != nil || hasGoose {
+		t.Fatalf("target database touched despite invalid blobs: %v (%v)", hasGoose, err)
 	}
 }
 
 func TestRestoreRefusesNonEmptyDatabaseAndBackupRefusesExistingSnapshot(t *testing.T) {
-	pool := testdb.Empty(t)
-	ctx := t.Context()
-	if err := db.Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
-	tmp := t.TempDir()
-	snap := filepath.Join(tmp, "snap")
-	blobs := filepath.Join(tmp, "blobs")
-	if _, err := backup.Backup(ctx, pool, snap, blobs); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Backup(ctx, pool, snap, blobs); !errors.Is(err, backup.ErrSnapshotExists) {
+	pool := migrated(t, 0)
+	snap, blobs := backUpOne(t, pool)
+	if _, err := backup.Backup(t.Context(), pool, snap, blobs); !errors.Is(err, backup.ErrSnapshotExists) {
 		t.Fatalf("duplicate backup err = %v, want ErrSnapshotExists", err)
 	}
-	if _, err := backup.Restore(ctx, pool, snap, blobs); !errors.Is(err, backup.ErrDatabaseNotEmpty) {
+	if _, err := backup.Restore(t.Context(), pool, snap, blobs); !errors.Is(err, backup.ErrDatabaseNotEmpty) {
 		t.Fatalf("non-empty restore err = %v, want ErrDatabaseNotEmpty", err)
 	}
 }
 
 func TestBackupRewritesBlobCutShort(t *testing.T) {
-	src := testdb.Empty(t)
-	ctx := t.Context()
-	if err := db.Migrate(ctx, src); err != nil {
-		t.Fatal(err)
-	}
-	body := []byte("statement whose blob a crash cut short")
-	sum := sha256.Sum256(body)
-	if _, err := src.Exec(ctx, `
-		INSERT INTO documents (sha256, filename, content_type, content, status)
-		VALUES ($1, 'cut.eml', 'message/rfc822', $2, 'pending')`, sum[:], body); err != nil {
-		t.Fatal(err)
-	}
-
-	tmp := t.TempDir()
-	blobs := filepath.Join(tmp, "blobs")
-	if _, err := backup.Backup(ctx, src, filepath.Join(tmp, "snap-1"), blobs); err != nil {
-		t.Fatal(err)
-	}
+	body := "statement whose blob a crash cut short"
+	src := migrated(t, 0, body)
+	_, blobs := backUpOne(t, src)
 	// What a crash between rename and the data reaching disk could leave without the syncs.
-	blobPath := filepath.Join(blobs, hex.EncodeToString(sum[:]))
-	if err := os.WriteFile(blobPath, nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(blobs, blobName(body)), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-
-	res, err := backup.Backup(ctx, src, filepath.Join(tmp, "snap-2"), blobs)
-	if err != nil {
-		t.Fatalf("second backup: %v", err)
-	}
-	if res.BlobsWritten != 0 || res.BlobsRepaired != 1 {
+	if _, res := backUp(t, src, blobs); res.BlobsWritten != 0 || res.BlobsRepaired != 1 {
 		t.Fatalf("second backup blobs = written %d repaired %d, want 0/1", res.BlobsWritten, res.BlobsRepaired)
 	}
-	if got := readTestFile(t, blobs, hex.EncodeToString(sum[:])); !bytes.Equal(got, body) {
+	if got := readTestFile(t, blobs, blobName(body)); string(got) != body {
 		t.Fatalf("blob after repair = %q, want the original", got)
 	}
 }
 
 func TestRestoreFailedMidwayCanBeRetriedOnTheSameDatabase(t *testing.T) {
-	src := testdb.Empty(t)
-	ctx := t.Context()
-	if err := db.Migrate(ctx, src); err != nil {
-		t.Fatal(err)
-	}
-	body := []byte("document restored on the second try")
-	sum := sha256.Sum256(body)
-	if _, err := src.Exec(ctx, `
-		INSERT INTO documents (sha256, filename, content_type, content, status)
-		VALUES ($1, 'retry.eml', 'message/rfc822', $2, 'pending')`, sum[:], body); err != nil {
-		t.Fatal(err)
-	}
-	tmp := t.TempDir()
-	snap := filepath.Join(tmp, "snap")
-	blobs := filepath.Join(tmp, "blobs")
-	if _, err := backup.Backup(ctx, src, snap, blobs); err != nil {
-		t.Fatal(err)
-	}
-
+	body := "document restored on the second try"
+	snap, blobs := backUpOne(t, migrated(t, 0, body))
 	// A row count that disagrees with the dump fails the restore after it has migrated the database.
-	good := readTestFile(t, snap, "manifest.json")
-	var m backup.Manifest
-	if err := json.Unmarshal(good, &m); err != nil {
-		t.Fatal(err)
-	}
-	for i := range m.Tables {
-		if m.Tables[i].Name == "documents" {
-			m.Tables[i].Rows++
+	good := editManifest(t, snap, func(m *backup.Manifest) {
+		for i := range m.Tables {
+			if m.Tables[i].Name == "documents" {
+				m.Tables[i].Rows++
+			}
 		}
-	}
-	bad, err := json.Marshal(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	manifestPath := filepath.Join(snap, "manifest.json")
-	if err := os.WriteFile(manifestPath, bad, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
+	})
 	dst := testdb.Empty(t)
+	ctx := t.Context()
 	if _, err := backup.Restore(ctx, dst, snap, blobs); err == nil || errors.Is(err, backup.ErrDatabaseNotEmpty) {
 		t.Fatalf("restore with a wrong row count err = %v, want a load failure", err)
 	}
-	pending, err := dbq.New(dst).HasRestorePending(ctx)
-	if err != nil {
-		t.Fatal(err)
+	if pending, err := dbq.New(dst).HasRestorePending(ctx); err != nil || !pending {
+		t.Fatalf("marker after a failed restore = %v (err %v), want one", pending, err)
 	}
-	if !pending {
-		t.Fatal("failed restore left no marker")
-	}
-	if _, err := backup.Backup(ctx, dst, filepath.Join(tmp, "snap-of-half"), blobs); !errors.Is(err, backup.ErrRestorePending) {
+	if _, err := backup.Backup(ctx, dst, filepath.Join(t.TempDir(), "snap-of-half"), blobs); !errors.Is(err, backup.ErrRestorePending) {
 		t.Fatalf("backup of a half-restored database err = %v, want ErrRestorePending", err)
 	}
 
-	if err := os.WriteFile(manifestPath, good, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeManifest(t, snap, good)
 	if _, err := backup.Restore(ctx, dst, snap, blobs); err != nil {
 		t.Fatalf("retry restore: %v", err)
 	}
@@ -427,15 +288,44 @@ func TestRestoreFailedMidwayCanBeRetriedOnTheSameDatabase(t *testing.T) {
 		t.Fatalf("marker after a finished restore = %v (err %v), want gone", pending, err)
 	}
 	var got []byte
-	if err := dst.QueryRow(ctx, "SELECT content FROM documents WHERE filename = 'retry.eml'").Scan(&got); err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, body) {
-		t.Fatal("restored content does not match")
+	if err := dst.QueryRow(ctx, "SELECT content FROM documents WHERE filename = 'doc-0.eml'").Scan(&got); err != nil || string(got) != body {
+		t.Fatalf("restored content = %q (%v), want the original", got, err)
 	}
 	// Finished, the database is in use again: a further restore is refused.
 	if _, err := backup.Restore(ctx, dst, snap, blobs); !errors.Is(err, backup.ErrDatabaseNotEmpty) {
 		t.Fatalf("restore over a restored database err = %v, want ErrDatabaseNotEmpty", err)
+	}
+}
+
+// backUpOne takes a snapshot of pool with a blob directory of its own.
+func backUpOne(t *testing.T, pool *pgxpool.Pool) (snap, blobs string) {
+	t.Helper()
+	blobs = filepath.Join(t.TempDir(), "blobs")
+	snap, _ = backUp(t, pool, blobs)
+	return snap, blobs
+}
+
+// editManifest changes the snapshot's manifest, and returns it as it was.
+func editManifest(t *testing.T, snap string, edit func(*backup.Manifest)) []byte {
+	t.Helper()
+	good := readTestFile(t, snap, "manifest.json")
+	var m backup.Manifest
+	if err := json.Unmarshal(good, &m); err != nil {
+		t.Fatal(err)
+	}
+	edit(&m)
+	edited, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeManifest(t, snap, edited)
+	return good
+}
+
+func writeManifest(t *testing.T, snap string, manifest []byte) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(snap, "manifest.json"), manifest, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -459,7 +349,6 @@ func readGzipFile(t *testing.T, dir, name string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = gz.Close() }()
 	data, err := io.ReadAll(gz)
 	if err != nil {
 		t.Fatal(err)
