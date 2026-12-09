@@ -274,7 +274,7 @@ func TestATransferOrPaymentIsInOneUnit(t *testing.T) {
 		t.Fatalf("pairs = %v, want none across units", pairs)
 	}
 	usd := "USD"
-	bills := []dbq.CardBillsRow{{ID: 50, Institution: "esun", ClosingDate: day(t, "2026-09-07"), DueDate: day(t, "2026-09-22"), Currency: &usd, TotalDue: money(t, "6350")}}
+	bills := []dbq.CardBillPaymentsRow{{ID: 50, Institution: "esun", ClosingDate: day(t, "2026-09-07"), DueDate: day(t, "2026-09-22"), Currency: &usd, TotalDue: money(t, "6350")}}
 	if paid := matchPaid(bills, []transferLine{depositLine(t, 3, esunSavings, "2026-09-22", "-6350", "")}); len(paid) != 0 {
 		t.Fatalf("a US$ bill paid in NT$: %v", paid)
 	}
@@ -291,13 +291,13 @@ func TestEachLineIsInOneLinkAndNearerDaysPairFirst(t *testing.T) {
 	}
 }
 
-func bill(t *testing.T, id int64, institution, closing, due, total string) dbq.CardBillsRow {
+func bill(t *testing.T, id int64, institution, closing, due, total string) dbq.CardBillPaymentsRow {
 	t.Helper()
-	return dbq.CardBillsRow{ID: id, Institution: institution, ClosingDate: day(t, closing), DueDate: day(t, due), TotalDue: money(t, total)}
+	return dbq.CardBillPaymentsRow{ID: id, Institution: institution, ClosingDate: day(t, closing), DueDate: day(t, due), TotalDue: money(t, total)}
 }
 
 func TestABillIsPaidByADepositOutflowElseALaterBillsPaymentLineOfItsTotalDue(t *testing.T) {
-	bills := []dbq.CardBillsRow{
+	bills := []dbq.CardBillPaymentsRow{
 		bill(t, 50, "esun", "2026-09-07", "2026-09-22", "6350"),
 		bill(t, 51, "esun", "2026-10-07", "2026-10-22", "780"),
 		bill(t, 60, "cathay", "2026-10-01", "2026-10-17", "1046"),

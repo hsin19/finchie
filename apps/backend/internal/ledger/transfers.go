@@ -53,7 +53,7 @@ func retransfer(ctx context.Context, queries *dbq.Queries) error {
 	if err != nil {
 		return fmt.Errorf("list lines to transfer: %w", err)
 	}
-	bills, err := queries.CardBills(ctx)
+	bills, err := queries.CardBillPayments(ctx)
 	if err != nil {
 		return fmt.Errorf("list card bills: %w", err)
 	}
@@ -193,7 +193,7 @@ type payment struct {
 // matchPaid returns statement ID → when and by which line each card bill was paid: an outflow of its
 // total due from a deposit account, else a later bill of its bank showing a payment of it, between its
 // closing and a few days past its due date. A line pays one bill at most.
-func matchPaid(bills []dbq.CardBillsRow, lines []transferLine) map[int64]payment {
+func matchPaid(bills []dbq.CardBillPaymentsRow, lines []transferLine) map[int64]payment {
 	paid := map[int64]payment{}
 	used := map[int64]bool{}
 	for _, bill := range bills {

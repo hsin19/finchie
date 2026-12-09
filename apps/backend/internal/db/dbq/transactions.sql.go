@@ -12,49 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const cardBills = `-- name: CardBills :many
-SELECT id, institution, closing_date, due_date, currency, total_due
-FROM statements
-WHERE kind = 'credit_card'
-ORDER BY institution, closing_date
-`
-
-type CardBillsRow struct {
-	ID          int64
-	Institution string
-	ClosingDate pgtype.Date
-	DueDate     pgtype.Date
-	Currency    *string
-	TotalDue    pgtype.Numeric
-}
-
-func (q *Queries) CardBills(ctx context.Context) ([]CardBillsRow, error) {
-	rows, err := q.db.Query(ctx, cardBills)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []CardBillsRow
-	for rows.Next() {
-		var i CardBillsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Institution,
-			&i.ClosingDate,
-			&i.DueDate,
-			&i.Currency,
-			&i.TotalDue,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const kindTotals = `-- name: KindTotals :many
 SELECT t.kind,
        count(*)::integer AS row_count,

@@ -84,13 +84,15 @@ LIMIT @row_limit;
 
 -- name: CardBillPayments :many
 -- Every card bill, with when it was paid and, where a deposit account's line showed it, that account
--- (ADR 0016): the account a bank's bills leave.
+-- (ADR 0016): the account a bank's bills leave. By bank, oldest first: the order in which working the
+-- payments out again lets bills take the lines that pay them.
 SELECT s.id, s.institution, s.closing_date, s.due_date, s.currency, s.total_due, s.paid_on,
        a.id AS paid_from
 FROM statements s
 LEFT JOIN transactions t ON t.id = s.paid_by
 LEFT JOIN accounts a ON a.id = t.account_id AND a.kind = 'deposit'
-WHERE s.kind = 'credit_card';
+WHERE s.kind = 'credit_card'
+ORDER BY s.institution, s.closing_date;
 
 -- name: GetStatement :one
 SELECT s.id, s.document_id, s.institution, s.closing_date, s.due_date, s.currency, s.total_due,
