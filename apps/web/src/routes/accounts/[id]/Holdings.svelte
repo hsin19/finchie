@@ -4,6 +4,8 @@ import {
     holdingsByWorth,
 } from "#lib/accounts.js";
 import type { AccountDetail } from "#lib/api/client.js";
+import Head from "#lib/components/Head.svelte";
+import Panel from "#lib/components/Panel.svelte";
 import { formatAmount } from "#lib/money.js";
 
 /**
@@ -15,19 +17,9 @@ let { account, base, intervalHours }: { account: AccountDetail; base: string; in
 const holdings = $derived(holdingsByWorth(account.balances));
 </script>
 
-<section class="panel px-3.5 pt-1 pb-2.5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-        <h2 class="label">HOLDINGS · 持有（{holdings.length}）</h2>
-        <span class="text-[12px] text-mute">每 {intervalHours} 小時從交易所 API 同步 · 參考價為每日匯率</span>
-    </div>
+<Panel title="HOLDINGS · 持有（{holdings.length}）" note="每 {intervalHours} 小時從交易所 API 同步 · 參考價為每日匯率">
     <table class="border-collapse">
-        <thead>
-            <tr class="text-left text-mute">
-                <th class="py-2 pr-4 font-medium">COIN</th>
-                <th class="px-2 py-2 text-right font-medium">AMOUNT</th>
-                <th class="py-2 pl-4 text-right font-medium">≈ NT$</th>
-            </tr>
-        </thead>
+        <Head columns={["COIN", "AMOUNT", "≈ NT$"]} right={[1, 2]} first="pr-4" last="pl-4" />
         <tbody>
             {#each holdings as balance (balance.unit)}
                 <tr class="border-t border-rule">
@@ -42,4 +34,4 @@ const holdings = $derived(holdingsByWorth(account.balances));
             {/each}
         </tbody>
     </table>
-</section>
+</Panel>

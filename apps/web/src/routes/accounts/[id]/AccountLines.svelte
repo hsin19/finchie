@@ -8,6 +8,8 @@ import {
     unfillGap,
 } from "#lib/api/mutations.js";
 import Counterpart from "#lib/components/Counterpart.svelte";
+import Head from "#lib/components/Head.svelte";
+import Panel from "#lib/components/Panel.svelte";
 import {
     formatAmount,
     negate,
@@ -72,23 +74,10 @@ function tradeMoney(t: Trade): string {
 }
 </script>
 
-<section class="panel px-3.5 pt-1 pb-2.5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-        <h2 class="label">LINES · 明細（{lines.length}）</h2>
-        <span class="text-[12px] text-mute">新的在上 · {note}</span>
-    </div>
+<Panel title="LINES · 明細（{lines.length}）" note="新的在上 · {note}">
     <div class="overflow-x-auto">
         <table class="w-full min-w-[820px] border-collapse">
-            <thead>
-                <tr class="text-left text-mute">
-                    <th class="py-2 pr-2 font-medium">DATE</th>
-                    <th class="px-2 py-2 font-medium">DESCRIPTION</th>
-                    <th class="px-2 py-2 font-medium">{trade ? "TRADE" : "MEMO"}</th>
-                    <th class="px-2 py-2 font-medium">{trade ? "MONEY" : "COUNTERPARTY"}</th>
-                    <th class="px-2 py-2 text-right font-medium">AMOUNT</th>
-                    <th class="py-2 pl-2 text-right font-medium">BALANCE</th>
-                </tr>
-            </thead>
+            <Head columns={["DATE", "DESCRIPTION", trade ? "TRADE" : "MEMO", trade ? "MONEY" : "COUNTERPARTY", "AMOUNT", "BALANCE"]} right={[4, 5]} />
             <tbody>
                 {#each lines as line (lineKey(line))}
                     {#if line.fill}
@@ -165,4 +154,4 @@ function tradeMoney(t: Trade): string {
             </tbody>
         </table>
     </div>
-</section>
+</Panel>

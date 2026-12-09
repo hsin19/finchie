@@ -65,24 +65,13 @@ function open(index: number) {
 }
 
 // [1]–[9] open that file; [f] the statement and [r] re-parses, as on a statement's page.
-const attachment = (n: number) => () => {
-    if (n <= files.length) open(n - 1);
-};
 onKeys("document", {
     r: () => void reparse.run(),
     f: () => {
         const statementFile = files.find(f => f.primary);
         if (statementFile) open(statementFile.index);
     },
-    1: attachment(1),
-    2: attachment(2),
-    3: attachment(3),
-    4: attachment(4),
-    5: attachment(5),
-    6: attachment(6),
-    7: attachment(7),
-    8: attachment(8),
-    9: attachment(9),
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [n, () => n <= files.length && open(n - 1)])),
 });
 </script>
 

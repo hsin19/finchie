@@ -15,6 +15,7 @@ import {
 } from "#lib/cashflow.js";
 import CashflowChart from "#lib/components/CashflowChart.svelte";
 import Needs from "#lib/components/Needs.svelte";
+import Tile from "#lib/components/Tile.svelte";
 import {
     type Month,
     shiftMonth,
@@ -69,37 +70,36 @@ const others = $derived(otherUnits(data.cashflow.flows, base));
 {#if found.length > 0}<Needs needs={found} />{/if}
 
 <div class="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
-    <a href={statementsHref(now)} class="panel flex flex-col gap-1 p-3 text-ink hover:border-line-strong hover:text-ink md:p-3.5">
-        <span class="text-[10px] tracking-[0.12em] text-mute">THIS_BILL · {monthNumber(now)} 月帳單</span>
-        <span class="text-[20px] font-bold md:text-[24px] {current.length > 0 ? 'text-ink-bright' : 'text-mute'}">{current.length > 0 ? formatAmount(totalDue(current)) : "—"}</span>
-        <span class="text-[11px] text-dim">
-            {#if pending.length === 0}
-                {current.length > 0 ? `${current.length} 家都出帳了` : "還沒有帳單"}
-            {:else}
-                {current.length}/{current.length + pending.length} 家已出 · 等 {institutionNames(pending)}
-            {/if}
-        </span>
-    </a>
-    <a href={statementsHref(lastMonth)} class="panel flex flex-col gap-1 p-3 text-ink hover:border-line-strong hover:text-ink md:p-3.5">
-        <span class="text-[10px] tracking-[0.12em] text-mute">LAST_BILL · {monthNumber(lastMonth)} 月帳單</span>
-        <span class="text-[20px] font-bold md:text-[24px] {last.length > 0 ? 'text-ink-bright' : 'text-mute'}">{last.length > 0 ? formatAmount(totalDue(last)) : "—"}</span>
-        <span class="text-[11px] {lastChange === undefined ? 'text-mute' : lastChange > 0 ? 'text-neg' : 'text-pos'}">
-            {lastChange === undefined ? "沒有前一個月可比" : `${lastChange > 0 ? "+" : ""}${lastChange.toFixed(1)}% vs ${monthNumber(shiftMonth(now, -2))} 月`}
-        </span>
-    </a>
-    <div class="panel flex flex-col gap-1 p-3 md:p-3.5">
-        <span class="text-[10px] tracking-[0.12em] text-mute">DUE · 待繳</span>
-        <span class="text-[20px] font-bold md:text-[24px] {sign(due.amount) > 0 ? 'text-ink-bright' : 'text-mute'}">{formatAmount(due.amount)}</span>
-        <span class="text-[11px] text-dim">{due.next ? `${slashDate(due.next)} 到期 · ${due.count} 張` : "沒有待繳帳單"}</span>
-    </div>
+    <Tile
+        href={statementsHref(now)}
+        label="THIS_BILL · {monthNumber(now)} 月帳單"
+        value={current.length > 0 ? formatAmount(totalDue(current)) : "—"}
+        tone={current.length > 0 ? "text-ink-bright" : "text-mute"}
+        note={pending.length > 0 ? `${current.length}/${current.length + pending.length} 家已出 · 等 ${institutionNames(pending)}` : current.length > 0 ? `${current.length} 家都出帳了` : "還沒有帳單"}
+    />
+    <Tile
+        href={statementsHref(lastMonth)}
+        label="LAST_BILL · {monthNumber(lastMonth)} 月帳單"
+        value={last.length > 0 ? formatAmount(totalDue(last)) : "—"}
+        tone={last.length > 0 ? "text-ink-bright" : "text-mute"}
+        note={lastChange === undefined ? "沒有前一個月可比" : `${lastChange > 0 ? "+" : ""}${lastChange.toFixed(1)}% vs ${monthNumber(shiftMonth(now, -2))} 月`}
+        noteTone={lastChange === undefined ? "text-mute" : lastChange > 0 ? "text-neg" : "text-pos"}
+    />
+    <Tile
+        label="DUE · 待繳"
+        value={formatAmount(due.amount)}
+        tone={sign(due.amount) > 0 ? "text-ink-bright" : "text-mute"}
+        note={due.next ? `${slashDate(due.next)} 到期 · ${due.count} 張` : "沒有待繳帳單"}
+    />
     <!-- An estimate (ADR 0023): sources report on days of their own. -->
-    <a href={resolve("/accounts")} class="panel flex flex-col gap-1 p-3 text-ink hover:border-line-strong hover:text-ink md:p-3.5">
-        <span class="text-[10px] tracking-[0.12em] text-mute">NET · 淨值</span>
-        <span class="text-[20px] font-bold md:text-[24px] {sign(net) < 0 ? 'text-neg' : 'text-ink-bright'}">≈ {formatAmount(roundWhole(net))}</span>
-        <span class="text-[11px] {moved === undefined ? 'text-mute' : sign(moved) < 0 ? 'text-neg' : 'text-pos'}">
-            {moved === undefined ? "資產減負債" : `${formatAmount(roundWhole(moved), { signed: true })} vs ${monthNumber(lastMonth)} 月底`}
-        </span>
-    </a>
+    <Tile
+        href={resolve("/accounts")}
+        label="NET · 淨值"
+        value="≈ {formatAmount(roundWhole(net))}"
+        tone={sign(net) < 0 ? "text-neg" : "text-ink-bright"}
+        note={moved === undefined ? "資產減負債" : `${formatAmount(roundWhole(moved), { signed: true })} vs ${monthNumber(lastMonth)} 月底`}
+        noteTone={moved === undefined ? "text-mute" : sign(moved) < 0 ? "text-neg" : "text-pos"}
+    />
 </div>
 
 <CashflowChart {flows} {year} {others} />
