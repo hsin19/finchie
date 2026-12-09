@@ -64,26 +64,15 @@ func Device(t *testing.T, pool *pgxpool.Pool, service *PushService, path string)
 	}
 }
 
-func TestTheKeyPairIsMadeOnceAndKept(t *testing.T) {
-	queries := dbq.New(testdb.Pool(t))
-	first, err := push.Keys(t.Context(), queries)
-	if err != nil {
-		t.Fatal(err)
-	}
-	again, err := push.Keys(t.Context(), queries)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first.PublicKey == "" || first != again {
-		t.Fatalf("keys = %+v then %+v, want one pair kept", first, again)
-	}
-}
-
-func TestEachMessageGoesToEveryDeviceEncryptedAndSigned(t *testing.T) {
+func TestEachMessageGoesToEveryDeviceEncryptedAndSignedWithAKeyPairMadeOnce(t *testing.T) {
 	pool := testdb.Pool(t)
 	service := NewPushService(t)
 	Device(t, pool, service, "/phone")
 	Device(t, pool, service, "/desktop")
+	keys, err := push.Keys(t.Context(), dbq.New(pool))
+	if err != nil || keys.PublicKey == "" {
+		t.Fatalf("keys = %+v, %v", keys, err)
+	}
 
 	sent, err := push.Send(t.Context(), pool, []byte(`{"base":"TWD"}`), []byte(`{"base":"TWD","notification":{"id":1}}`))
 	if err != nil || sent != 4 || len(service.Received) != 4 {
@@ -93,6 +82,9 @@ func TestEachMessageGoesToEveryDeviceEncryptedAndSigned(t *testing.T) {
 	if !strings.HasPrefix(r.Header.Get("Authorization"), "vapid t=") || r.Header.Get("Content-Encoding") != "aes128gcm" ||
 		r.Header.Get("TTL") != "86400" || r.Header.Get("Urgency") != "high" {
 		t.Fatalf("headers = %v", r.Header)
+	}
+	if again, err := push.Keys(t.Context(), dbq.New(pool)); err != nil || again != keys {
+		t.Fatalf("keys = %+v then %+v (%v), want one pair kept", keys, again, err)
 	}
 }
 

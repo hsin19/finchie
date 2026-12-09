@@ -199,54 +199,40 @@ func TestRestoreOlderSchemaMigratesForward(t *testing.T) {
 	}
 }
 
-func TestRestoreRefusesNewerSchema(t *testing.T) {
-	snap, blobs := backUpOne(t, migrated(t, 0))
-	editManifest(t, snap, func(m *backup.Manifest) { m.SchemaVersion = 99999 })
-	if _, err := backup.Restore(t.Context(), testdb.Empty(t), snap, blobs); !errors.Is(err, db.ErrSchemaNewer) {
-		t.Fatalf("err = %v, want ErrSchemaNewer", err)
-	}
-}
-
-func TestRestoreRefusesMissingOrCorruptBlobBeforeTouchingDatabase(t *testing.T) {
+func TestBackupAndRestoreRefuseWhatTheyCannotTrust(t *testing.T) {
 	body := "real document content"
-	snap, blobs := backUpOne(t, migrated(t, 0, body))
-	if err := os.WriteFile(filepath.Join(blobs, blobName(body)), []byte("tampered"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	dst := testdb.Empty(t)
-	if _, err := backup.Restore(t.Context(), dst, snap, blobs); !errors.Is(err, backup.ErrBlobCorrupt) {
-		t.Fatalf("corrupt blob err = %v, want ErrBlobCorrupt", err)
-	}
-	if err := os.Remove(filepath.Join(blobs, blobName(body))); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Restore(t.Context(), dst, snap, blobs); !errors.Is(err, backup.ErrBlobMissing) {
-		t.Fatalf("missing blob err = %v, want ErrBlobMissing", err)
-	}
-	// Target DB was never migrated or modified.
-	var hasGoose bool
-	if err := dst.QueryRow(t.Context(), "SELECT to_regclass('public.goose_db_version') IS NOT NULL").Scan(&hasGoose); err != nil || hasGoose {
-		t.Fatalf("target database touched despite invalid blobs: %v (%v)", hasGoose, err)
-	}
-}
-
-func TestRestoreRefusesNonEmptyDatabaseAndBackupRefusesExistingSnapshot(t *testing.T) {
-	pool := migrated(t, 0)
-	snap, blobs := backUpOne(t, pool)
-	if _, err := backup.Backup(t.Context(), pool, snap, blobs); !errors.Is(err, backup.ErrSnapshotExists) {
+	src := migrated(t, 0, body)
+	snap, blobs := backUpOne(t, src)
+	blob, ctx := filepath.Join(blobs, blobName(body)), t.Context()
+	if _, err := backup.Backup(ctx, src, snap, blobs); !errors.Is(err, backup.ErrSnapshotExists) {
 		t.Fatalf("duplicate backup err = %v, want ErrSnapshotExists", err)
 	}
-	if _, err := backup.Restore(t.Context(), pool, snap, blobs); !errors.Is(err, backup.ErrDatabaseNotEmpty) {
+	if _, err := backup.Restore(ctx, src, snap, blobs); !errors.Is(err, backup.ErrDatabaseNotEmpty) {
 		t.Fatalf("non-empty restore err = %v, want ErrDatabaseNotEmpty", err)
 	}
-}
 
-func TestBackupRewritesBlobCutShort(t *testing.T) {
-	body := "statement whose blob a crash cut short"
-	src := migrated(t, 0, body)
-	_, blobs := backUpOne(t, src)
-	// What a crash between rename and the data reaching disk could leave without the syncs.
-	if err := os.WriteFile(filepath.Join(blobs, blobName(body)), nil, 0o600); err != nil {
+	// A blob corrupt or missing is refused before the target database is touched.
+	dst := testdb.Empty(t)
+	if err := os.WriteFile(blob, []byte("tampered"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := backup.Restore(ctx, dst, snap, blobs); !errors.Is(err, backup.ErrBlobCorrupt) {
+		t.Fatalf("corrupt blob err = %v, want ErrBlobCorrupt", err)
+	}
+	if err := os.Remove(blob); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := backup.Restore(ctx, dst, snap, blobs); !errors.Is(err, backup.ErrBlobMissing) {
+		t.Fatalf("missing blob err = %v, want ErrBlobMissing", err)
+	}
+	var hasGoose bool
+	if err := dst.QueryRow(ctx, "SELECT to_regclass('public.goose_db_version') IS NOT NULL").Scan(&hasGoose); err != nil || hasGoose {
+		t.Fatalf("target database touched despite invalid blobs: %v (%v)", hasGoose, err)
+	}
+
+	// A blob cut short, as a crash between rename and the data reaching disk could leave it without the
+	// syncs, is written again by the next backup.
+	if err := os.WriteFile(blob, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, res := backUp(t, src, blobs); res.BlobsWritten != 0 || res.BlobsRepaired != 1 {
@@ -254,6 +240,12 @@ func TestBackupRewritesBlobCutShort(t *testing.T) {
 	}
 	if got := readTestFile(t, blobs, blobName(body)); string(got) != body {
 		t.Fatalf("blob after repair = %q, want the original", got)
+	}
+
+	// A snapshot of a schema newer than the backend's.
+	editManifest(t, snap, func(m *backup.Manifest) { m.SchemaVersion = 99999 })
+	if _, err := backup.Restore(ctx, testdb.Empty(t), snap, blobs); !errors.Is(err, db.ErrSchemaNewer) {
+		t.Fatalf("newer schema err = %v, want ErrSchemaNewer", err)
 	}
 }
 

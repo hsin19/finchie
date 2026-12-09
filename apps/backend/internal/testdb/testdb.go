@@ -9,13 +9,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
 
 	"github.com/hsin19/finchie/apps/backend/internal/db"
 )
@@ -64,7 +62,7 @@ func start() (*pgxpool.Pool, error) {
 		// As the homelab's: the deployment's Database Observability reads the queries it explains from
 		// pg_stat_statements, and a test of the dbq queries reproduces that.
 		testcontainers.WithCmdArgs("-c", "shared_preload_libraries=pg_stat_statements"),
-		testcontainers.WithWaitStrategy(wait.ForListeningPort("5432/tcp").WithStartupTimeout(60*time.Second)),
+		postgres.BasicWaitStrategies(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("run container: %w", err)
@@ -75,9 +73,6 @@ func start() (*pgxpool.Pool, error) {
 	}
 	p, err := db.Connect(ctx, dsn)
 	if err != nil {
-		return nil, err
-	}
-	if err := waitForPing(ctx, p); err != nil {
 		return nil, err
 	}
 	if err := db.Migrate(ctx, p); err != nil {
@@ -124,15 +119,4 @@ func Lines(t *testing.T, pool *pgxpool.Pool, query string, args ...any) []string
 		t.Fatal(err)
 	}
 	return lines
-}
-
-func waitForPing(ctx context.Context, p *pgxpool.Pool) error {
-	var err error
-	for range 50 {
-		if err = p.Ping(ctx); err == nil {
-			return nil
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	return fmt.Errorf("ping: %w", err)
 }
