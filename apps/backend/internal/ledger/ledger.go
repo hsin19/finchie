@@ -1,7 +1,8 @@
 // Package ledger keeps the domain's invariants as rows are written: every source, whether a statement, an
 // exchange, a price feed, or the owner, writes units, snapshots, and prices through it, in the caller's
-// transaction, so that each rule has one implementation. It reads and writes the database; what the rules
-// are lives in domain.
+// transaction, so that each rule has one implementation. It also reads the accounts as they stand
+// (ReadAccounts), which the API and notices both show, with the same gaps and lapses the writes keep. It
+// reads and writes the database; what the rules are lives in domain.
 package ledger
 
 import (
