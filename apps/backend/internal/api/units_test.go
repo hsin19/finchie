@@ -122,15 +122,3 @@ func TestTheNewestPriceCountsWhateverItsSource(t *testing.T) {
 	set(usd.Id, `{"value": "1", "quote": "USD"}`, http.StatusBadRequest)                             // not in itself
 	set(unitNamed(t, e, "money", "TWD").Id, `{"value": "1", "quote": "USD"}`, http.StatusBadRequest) // worth itself
 }
-
-func TestCardPointsStartAtTheOwnersWordOfNTOneEach(t *testing.T) {
-	e, pool := newAPI(t)
-	store(t, pool, "points", cathayBill(11, program("小樹點(信用卡)", "3253")))
-	if p := pointsOf(t, e); p.Worth == nil || *p.Worth != "3253.00" || p.Balances[0].Price.Source != Owner || p.Balances[0].Price.Quoted != "1" {
-		t.Fatalf("points: worth %v, %+v", p.Worth, p.Balances[0].Price)
-	}
-	// The programs the migration priced, among the units.
-	for _, symbol := range []string{"小樹點(信用卡)", "e point", "台新Point(信用卡)"} {
-		unitNamed(t, e, "points", symbol)
-	}
-}

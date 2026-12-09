@@ -142,7 +142,7 @@ func TestInvestmentsCountWhatTheyWereWorthWhenFirstValuedAndTheMoneyThatCrossedI
 	}
 }
 
-func TestAnExchangeIsAnInvestmentFromTheDayARateStoredAtMidnightFirstPricesIt(t *testing.T) {
+func TestAnExchangeCountsFromTheDayAMidnightRateFirstPricesItAndIsBehindPastItsNewestReport(t *testing.T) {
 	e, pool := newAPI(t)
 	// USDT's first rate is stored at midnight starting 11/7, so it prices the end of 11/6, Bitget's first day.
 	rate(t, pool, "2026-11-07", "USDT", "0.03125")
@@ -152,26 +152,12 @@ func TestAnExchangeIsAnInvestmentFromTheDayARateStoredAtMidnightFirstPricesIt(t 
 		t.Fatal(err)
 	}
 	points := fetch[[]InvestmentPoint](t, e, "/api/investments/history?from=2026-11-01&to=2026-11-07&step=day")
-	if len(points) == 0 || points[0].On.String() != "2026-11-06" || points[0].Worth != "320.00" {
-		t.Fatalf("points = %+v, want from 11/06 worth 320", points)
+	if len(points) != 2 || points[0].On.String() != "2026-11-06" || points[0].Worth != "320.00" {
+		t.Fatalf("points = %+v, want 11/06 worth 320 and 11/07", points)
 	}
-}
-
-func TestAnInvestmentsPointPastAnAccountsNewestReportNamesItAsBehind(t *testing.T) {
-	e, pool := newAPI(t)
-	rate(t, pool, "2026-11-01", "USDT", "0.03125")
-	at := taipei.At(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC), 10, 0)
-	snapshot := exchanges.Snapshot{Holdings: map[string]*big.Rat{"USDT": big.NewRat(10, 1)}}
-	if err := exchanges.Store(t.Context(), pool, "bitget", at, snapshot, exchanges.History{}); err != nil {
-		t.Fatal(err)
-	}
+	// Past an account's newest report, a point names it as behind. Behind is [] when none is, never null:
+	// the web reads its length.
 	bitget := fetch[[]Account](t, e, "/api/accounts")[0]
-
-	points := fetch[[]InvestmentPoint](t, e, "/api/investments/history?from=2026-11-06&to=2026-11-07&step=day")
-	if len(points) != 2 {
-		t.Fatalf("points = %+v, want 11/06 and 11/07", points)
-	}
-	// Behind is [] when none is, never null: the web reads its length.
 	if !points[0].Complete || points[0].Behind == nil || len(points[0].Behind) != 0 {
 		t.Fatalf("11/06 = %+v, want exact with behind []", points[0])
 	}

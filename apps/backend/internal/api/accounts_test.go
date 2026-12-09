@@ -51,10 +51,7 @@ type depositLine struct {
 // storeDeposit stores one month's statement of the savings account.
 func storeDeposit(t *testing.T, pool *pgxpool.Pool, month int32, closing string, lines ...depositLine) {
 	t.Helper()
-	last := map[int32]int32{4: 30, 6: 30, 9: 30, 11: 30}[month]
-	if last == 0 {
-		last = 31
-	}
+	last := int32(time.Date(2026, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Day()) //nolint:gosec // a day of the month
 	account := pt.DepositAccount(savings, "臺幣活存", []*parserv2.Balance{pt.Balance("TWD", pt.Day(month, last), closing)})
 	for _, l := range lines {
 		account.Lines = append(account.Lines, pt.DepositLine(pt.Day(month, l.day), l.description, "TWD", l.amount, l.after,
@@ -515,9 +512,12 @@ func TestACardBillsPointsAreAPointsAccountWithWhatTheNewestBillSaysWillLapse(t *
 	if len(points.Expiries) != 1 || points.Expiries[0].Amount != "669" || points.Expiries[0].By.String() != "2099-10-31" {
 		t.Fatalf("expiries = %+v", points.Expiries)
 	}
-	// At the owner's NT$1 a point the migration gives 小樹點 (ADR 0020).
-	if points.Worth == nil || *points.Worth != "3253.00" {
-		t.Fatalf("worth = %v", points.Worth)
+	// At the owner's NT$1 a point the migration gives 小樹點 and other programs (ADR 0020).
+	if points.Worth == nil || *points.Worth != "3253.00" || points.Balances[0].Price.Source != Owner || points.Balances[0].Price.Quoted != "1" {
+		t.Fatalf("worth = %v, price %+v", points.Worth, points.Balances[0].Price)
+	}
+	for _, symbol := range []string{"小樹點(信用卡)", "e point", "台新Point(信用卡)"} {
+		unitNamed(t, e, "points", symbol)
 	}
 	if detail := accountOf(t, e, points.Id); len(detail.Expiries) != 1 || len(detail.History) != 4 {
 		t.Fatalf("detail expiries %+v, history %+v", detail.Expiries, detail.History)

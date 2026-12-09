@@ -13,10 +13,29 @@ import (
 
 // Synthetic figures (ADR 0006).
 
+// What the owner records as held or owed is a positive number.
 func TestALoanTheOwnerKeepsIsALiabilityThatCountsAgainstThem(t *testing.T) {
 	e, pool := newAPI(t)
-	storeDeposit(t, pool, 9, "50000")
 	loan := open(t, e, AccountKindLoan, "房貸")
+	points := open(t, e, AccountKindPoints, "航空")
+	for _, refused := range []struct {
+		id             int64
+		holdings, says string
+	}{
+		// A negative principal would count the loan as an asset.
+		{loan, `[{"unit": "TWD", "amount": "-800000", "expiries": []}]`, "what is owed as a positive number"},
+		{points, `[{"unit": "哩程", "amount": "-1", "expiries": []}]`, "what is held as a positive number"},
+		{points, `[{"unit": "哩程", "amount": "1000", "expiries": [{"amount": "-100", "by": "2027-01-31"}]}]`, "what lapses"},
+	} {
+		if got := hold(t, e, http.StatusBadRequest, refused.id, refused.holdings).Body.String(); !strings.Contains(got, refused.says) {
+			t.Fatalf("%s: %s, want it to say %q", refused.holdings, got, refused.says)
+		}
+	}
+	if net := fetch[NetWorth](t, e, "/api/net-worth"); net.Net != "0.00" {
+		t.Fatalf("net worth after refusals = %+v", net)
+	}
+
+	storeDeposit(t, pool, 9, "50000")
 	hold(t, e, http.StatusNoContent, loan, `[{"unit": "TWD", "amount": "800000", "expiries": []}]`)
 
 	if account := accountOf(t, e, loan); account.Side != Liability || account.Worth == nil || *account.Worth != "-800000.00" || account.Balances[0].Amount != "800000" {
@@ -79,28 +98,6 @@ func TestNetWorthOnADayIsEachAccountThenAtThatDaysPrices(t *testing.T) {
 	}
 	for _, bad := range []string{"from=2026-09-30&to=2026-09-01", "from=2020-01-01&to=2026-12-31&step=day"} {
 		send(t, e, http.StatusBadRequest, http.MethodGet, "/api/net-worth/history?"+bad, "")
-	}
-}
-
-func TestTheOwnerRecordsWhatIsHeldOrOwedAsAPositiveNumber(t *testing.T) {
-	e, _ := newAPI(t)
-	loan := open(t, e, AccountKindLoan, "房貸")
-	points := open(t, e, AccountKindPoints, "航空")
-	for _, refused := range []struct {
-		id             int64
-		holdings, says string
-	}{
-		// A negative principal would count the loan as an asset.
-		{loan, `[{"unit": "TWD", "amount": "-800000", "expiries": []}]`, "what is owed as a positive number"},
-		{points, `[{"unit": "哩程", "amount": "-1", "expiries": []}]`, "what is held as a positive number"},
-		{points, `[{"unit": "哩程", "amount": "1000", "expiries": [{"amount": "-100", "by": "2027-01-31"}]}]`, "what lapses"},
-	} {
-		if got := hold(t, e, http.StatusBadRequest, refused.id, refused.holdings).Body.String(); !strings.Contains(got, refused.says) {
-			t.Fatalf("%s: %s, want it to say %q", refused.holdings, got, refused.says)
-		}
-	}
-	if net := fetch[NetWorth](t, e, "/api/net-worth"); net.Net != "0.00" {
-		t.Fatalf("net worth after refusals = %+v", net)
 	}
 }
 

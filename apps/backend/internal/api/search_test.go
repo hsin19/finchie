@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,17 +29,14 @@ func seedStatement(t *testing.T, pool *pgxpool.Pool, institution, closing string
 		d := mustDay(s)
 		return &gdate.Date{Year: int32(d.Year()), Month: int32(d.Month()), Day: int32(d.Day())} //nolint:gosec // a date
 	}
-	kinds := map[string]parserv2.LineKind{
-		"purchase": parserv2.LineKind_LINE_KIND_PURCHASE, "foreign_transaction_fee": parserv2.LineKind_LINE_KIND_FOREIGN_TRANSACTION_FEE,
-		"refund": parserv2.LineKind_LINE_KIND_REFUND, "payment": parserv2.LineKind_LINE_KIND_PAYMENT, "rebate": parserv2.LineKind_LINE_KIND_REBATE,
-	}
 	printed := make([]*parserv2.Line, 0, len(lines))
 	for _, l := range lines {
 		options := []pt.CardOption{pt.Country(l.country), pt.OnCard(l.card)}
 		if l.currency != "" {
 			options = append(options, pt.Foreign(l.currency, l.foreign))
 		}
-		printed = append(printed, pt.CardLine(day(l.date), l.description, kinds[l.kind], l.amount, options...))
+		kind := parserv2.LineKind(parserv2.LineKind_value["LINE_KIND_"+strings.ToUpper(l.kind)])
+		printed = append(printed, pt.CardLine(day(l.date), l.description, kind, l.amount, options...))
 	}
 	documentID := store(t, pool, institution+closing, pt.Response(institution+".credit_card", pt.Bill(institution, day(closing), day(closing), "0", printed...)))
 	return scalar(t, pool, "SELECT id FROM statements WHERE document_id = $1", documentID)
