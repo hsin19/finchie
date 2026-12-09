@@ -42,7 +42,7 @@ class StateError(RuntimeError):
     """Not an OSError, so code that handles a failed write does not take it for one."""
 
 
-# What the running test's code was refused since it began, each with why.
+# What was refused since the last report, each with why.
 _refused: list[str] = []
 
 
@@ -127,9 +127,23 @@ sys.addaudithook(_refuse_the_network)
 sys.addaudithook(_refuse_state)
 
 
-@pytest.hookimpl(tryfirst=True)
-def pytest_runtest_setup(item: pytest.Item) -> None:
+def _answer_for_the_refused(report: pytest.CollectReport | pytest.TestReport) -> None:
+    # A report the refusal already failed stays as it is; one whose code caught it fails here.
+    if report.passed and _refused:
+        report.outcome = "failed"
+        report.longrepr = f"{'; '.join(_refused)}, and its code caught the refusal. {STATELESS}"
     _refused.clear()
+
+
+# Every report answers for what was refused since the one before it: a module's collection for its import, a
+# test's setup and teardown for its fixtures', its call for its own.
+@pytest.hookimpl(wrapper=True)
+def pytest_make_collect_report(
+    collector: pytest.Collector,
+) -> Generator[None, pytest.CollectReport, pytest.CollectReport]:
+    report = yield
+    _answer_for_the_refused(report)
+    return report
 
 
 @pytest.hookimpl(wrapper=True)
@@ -137,8 +151,5 @@ def pytest_runtest_makereport(
     item: pytest.Item, call: pytest.CallInfo[None]
 ) -> Generator[None, pytest.TestReport, pytest.TestReport]:
     report = yield
-    # A test the refusal already failed stays as it is; one whose code caught it fails here.
-    if report.when == "call" and report.passed and _refused:
-        report.outcome = "failed"
-        report.longrepr = f"{'; '.join(_refused)}, and its code caught the refusal. {STATELESS}"
+    _answer_for_the_refused(report)
     return report
