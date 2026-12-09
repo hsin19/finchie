@@ -7,6 +7,7 @@ from decimal import Decimal
 from enum import Enum
 
 import pytest
+from google.protobuf.internal.enum_type_wrapper import EnumTypeWrapper
 from google.protobuf.message import Message
 
 from finchie.parser.v2 import parser_pb2 as pb
@@ -130,19 +131,16 @@ def test_every_field_of_a_statement_reaches_the_proto() -> None:
 
 
 @pytest.mark.parametrize(
-    ("values", "mapping"),
-    [(AccountKind, convert._ACCOUNT_KINDS), (LineKind, convert._LINE_KINDS)],
+    ("values", "mapping", "proto"),
+    [(AccountKind, convert._ACCOUNT_KINDS, pb.AccountKind), (LineKind, convert._LINE_KINDS, pb.LineKind)],
     ids=["account-kind", "line-kind"],
 )
-def test_every_enum_value_has_its_own_proto_value(values: type[Enum], mapping: dict[Enum, int]) -> None:
+def test_every_enum_value_has_its_own_proto_value_and_back(
+    values: type[Enum], mapping: dict[Enum, int], proto: EnumTypeWrapper
+) -> None:
     assert set(mapping) == set(values)
-    assert len(set(mapping.values())) == len(mapping)
-    assert 0 not in mapping.values()  # UNSPECIFIED
-
-
-def test_every_proto_enum_value_has_a_model_value() -> None:
-    assert len(convert._ACCOUNT_KINDS) == len(pb.AccountKind.values()) - 1
-    assert len(convert._LINE_KINDS) == len(pb.LineKind.values()) - 1
+    # Each its own, and every one but UNSPECIFIED (0).
+    assert sorted(mapping.values()) == sorted(value for value in proto.values() if value)
 
 
 def test_a_line_carries_its_amount_date_kind_and_detail() -> None:

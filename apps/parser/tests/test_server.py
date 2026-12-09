@@ -1,38 +1,76 @@
-"""The gRPC service: status codes, wiring, and capacity. Conversion is in test_convert.py."""
+"""The gRPC service: status codes, wiring, capacity, and telemetry. Conversion is in test_convert.py."""
 
+import logging
 import threading
 from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
 import grpc
 import pytest
 from fakes import FakeParser
 from grpc_health.v1 import health_pb2, health_pb2_grpc
+from opentelemetry import trace
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
+from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import SpanKind, StatusCode
 from pdfs import PNG, blank_pdf, email_with, statement_email, text_pdf
 from pydantic import SecretStr
 
 from finchie.parser.v2 import parser_pb2 as pb
 from finchie.parser.v2 import parser_pb2_grpc
 from finchie_parser import server as server_module
+from finchie_parser import telemetry
 from finchie_parser.errors import UnsupportedDocumentError
 from finchie_parser.model import ParseResult
-from finchie_parser.parsers import StatementParser
 from finchie_parser.settings import Settings
 
+# What the backend's otelgrpc client sends: the trace and the span of its call to the parser.
+TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
+CALLER_SPAN_ID = "00f067aa0ba902b7"
+TRACEPARENT = (("traceparent", f"00-{TRACE_ID}-{CALLER_SPAN_ID}-01"),)
+# The instrumentation names a call's span after its full method.
+PARSE_DOCUMENT = f"/{server_module.SERVICE_NAME}/ParseDocument"
 
-def serve(parsers: list[StatementParser], settings: Settings | None = None) -> tuple[grpc.Server, int]:
-    settings = settings or Settings(ocr=False, workers=1)
-    server, port = server_module.build_server(settings, None, "127.0.0.1:0", parsers=parsers)
+
+@contextmanager
+def serving(settings: Settings | None = None) -> Iterator[grpc.Channel]:
+    """A channel to a server of FakeParser."""
+    settings = settings or Settings(ocr=False, workers=2)
+    server, port = server_module.build_server(settings, None, "127.0.0.1:0", parsers=[FakeParser()])
     server.start()
-    return server, port
+    try:
+        with grpc.insecure_channel(f"127.0.0.1:{port}") as channel:
+            yield channel
+    finally:
+        server.stop(grace=None)
 
 
 @pytest.fixture
 def channel() -> Iterator[grpc.Channel]:
-    server, port = serve([FakeParser()])
-    with grpc.insecure_channel(f"127.0.0.1:{port}") as channel:
+    with serving() as channel:
         yield channel
-    server.stop(grace=None)
+
+
+@pytest.fixture(scope="module")
+def exporter() -> InMemorySpanExporter:
+    # The global provider can be set once per process; the parser's tracers are proxies that follow it.
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    trace.set_tracer_provider(provider)
+    return exporter
+
+
+@pytest.fixture
+def spans(exporter: InMemorySpanExporter) -> Iterator[InMemorySpanExporter]:
+    exporter.clear()
+    yield exporter
+    exporter.clear()
 
 
 def stub(channel: grpc.Channel) -> parser_pb2_grpc.ParserServiceStub:
@@ -40,9 +78,9 @@ def stub(channel: grpc.Channel) -> parser_pb2_grpc.ParserServiceStub:
 
 
 def parse(channel: grpc.Channel, content: bytes) -> pb.ParseDocumentResponse:
-    response: pb.ParseDocumentResponse = stub(channel).ParseDocument(
-        pb.ParseDocumentRequest(document_id="d1", content=content), timeout=10
-    )
+    request = pb.ParseDocumentRequest(document_id="d1", content=content)
+    # SimpleSpanProcessor exports a span as it ends, which is before the server answers.
+    response: pb.ParseDocumentResponse = stub(channel).ParseDocument(request, metadata=TRACEPARENT, timeout=10)
     return response
 
 
@@ -53,13 +91,13 @@ def status_of(channel: grpc.Channel, content: bytes) -> grpc.StatusCode:
     return code
 
 
-def test_empty_document_is_invalid_argument(channel: grpc.Channel) -> None:
-    assert status_of(channel, b"") is grpc.StatusCode.INVALID_ARGUMENT
+def by_name(spans: InMemorySpanExporter) -> dict[str, ReadableSpan]:
+    return {span.name: span for span in spans.get_finished_spans()}
 
 
 def test_anything_but_an_email_is_invalid_argument(channel: grpc.Channel) -> None:
-    assert status_of(channel, PNG) is grpc.StatusCode.INVALID_ARGUMENT
-    assert status_of(channel, blank_pdf()) is grpc.StatusCode.INVALID_ARGUMENT
+    for content in (b"", PNG, blank_pdf()):
+        assert status_of(channel, content) is grpc.StatusCode.INVALID_ARGUMENT
 
 
 def test_an_email_no_parser_claims_is_unimplemented(channel: grpc.Channel) -> None:
@@ -112,9 +150,8 @@ def test_health_and_previews_answer_while_the_backend_parses_two_documents(monke
         raise UnsupportedDocumentError("released")
 
     monkeypatch.setattr(server_module, "parse_document", slow_parse)
-    server, port = serve([FakeParser()], Settings(ocr=False))
-    try:
-        with grpc.insecure_channel(f"127.0.0.1:{port}") as channel:
+    with serving(Settings(ocr=False)) as channel:
+        try:
             request = pb.ParseDocumentRequest(document_id="d1")
             parses = [stub(channel).ParseDocument.future(request, timeout=10) for _ in range(2)]
             assert all(started.acquire(timeout=5) for _ in parses)
@@ -122,9 +159,8 @@ def test_health_and_previews_answer_while_the_backend_parses_two_documents(monke
             health = health_pb2_grpc.HealthStub(channel).Check(health_pb2.HealthCheckRequest(), timeout=3)
             content = email_with(("x.pdf", "application/pdf", blank_pdf()))
             preview = stub(channel).OpenDocument(pb.OpenDocumentRequest(document_id="d2", content=content), timeout=3)
-    finally:
-        release.set()
-        server.stop(grace=None)
+        finally:
+            release.set()
     assert health.status == health_pb2.HealthCheckResponse.SERVING
     assert [f.filename for f in preview.files] == ["x.pdf"]
 
@@ -151,13 +187,9 @@ def test_open_document_rejects_an_empty_document(channel: grpc.Channel) -> None:
 
 def test_describe_parsers_names_each_parsers_version_and_a_new_instance_at_every_start() -> None:
     def describe() -> pb.DescribeParsersResponse:
-        server, port = serve([FakeParser()])
-        try:
-            with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
-                response: pb.DescribeParsersResponse = stub(ch).DescribeParsers(pb.DescribeParsersRequest())
-                return response
-        finally:
-            server.stop(None)
+        with serving() as channel:
+            response: pb.DescribeParsersResponse = stub(channel).DescribeParsers(pb.DescribeParsersRequest())
+            return response
 
     first, second = describe(), describe()
     assert [(p.name, p.version) for p in first.parsers] == [(FakeParser.name, FakeParser.version)]
@@ -166,20 +198,117 @@ def test_describe_parsers_names_each_parsers_version_and_a_new_instance_at_every
 
 
 def test_with_a_token_only_a_caller_that_sends_it_is_served_but_health_checks_need_none() -> None:
-    server, port = serve([FakeParser()], Settings(token=SecretStr("s3cret")))
-    try:
-        with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
+    with serving(Settings(token=SecretStr("s3cret"))) as channel:
+        for metadata in ((), [("authorization", "Bearer guess")]):
             with pytest.raises(grpc.RpcError) as refused:
-                stub(ch).DescribeParsers(pb.DescribeParsersRequest())
+                stub(channel).DescribeParsers(pb.DescribeParsersRequest(), metadata=metadata)
             assert refused.value.code() == grpc.StatusCode.UNAUTHENTICATED
-            with pytest.raises(grpc.RpcError) as wrong:
-                stub(ch).DescribeParsers(pb.DescribeParsersRequest(), metadata=[("authorization", "Bearer guess")])
-            assert wrong.value.code() == grpc.StatusCode.UNAUTHENTICATED
-            served: pb.DescribeParsersResponse = stub(ch).DescribeParsers(
-                pb.DescribeParsersRequest(), metadata=[("authorization", "Bearer s3cret")]
-            )
-            assert served.parsers
-            health = health_pb2_grpc.HealthStub(ch).Check(health_pb2.HealthCheckRequest())
-            assert health.status == health_pb2.HealthCheckResponse.SERVING
+        served: pb.DescribeParsersResponse = stub(channel).DescribeParsers(
+            pb.DescribeParsersRequest(), metadata=[("authorization", "Bearer s3cret")]
+        )
+        assert served.parsers
+        health = health_pb2_grpc.HealthStub(channel).Check(health_pb2.HealthCheckRequest())
+        assert health.status == health_pb2.HealthCheckResponse.SERVING
+
+
+def test_a_parse_joins_the_backends_trace_with_its_steps_and_result(
+    channel: grpc.Channel, spans: InMemorySpanExporter
+) -> None:
+    parse(channel, email_with(("FAKE_1.pdf", "application/pdf", text_pdf("FAKE BANK credit card statement"))))
+
+    named = by_name(spans)
+    call = named[PARSE_DOCUMENT]
+    assert call.kind is SpanKind.SERVER
+    assert call.parent is not None
+    assert (call.parent.trace_id, call.parent.span_id) == (int(TRACE_ID, 16), int(CALLER_SPAN_ID, 16))
+    assert (
+        dict(call.attributes or {}).items()
+        >= {
+            "finchie.document.id": "d1",
+            "finchie.parser.name": "fake.statement",
+            "finchie.parser.version": "7",
+            "finchie.statement.lines": 0,
+            "finchie.statement.balanced": True,
+        }.items()
+    )
+    for step in ("select_statement", "parse"):
+        assert named[step].parent == call.context
+    assert (named["parse"].attributes or {})["finchie.parser.name"] == "fake.statement"
+
+
+def test_health_checks_are_not_traced(channel: grpc.Channel, spans: InMemorySpanExporter) -> None:
+    health_pb2_grpc.HealthStub(channel).Check(health_pb2.HealthCheckRequest(), metadata=TRACEPARENT, timeout=5)
+
+    assert spans.get_finished_spans() == ()
+
+
+def test_a_rejected_document_is_an_error_with_its_status_code(
+    channel: grpc.Channel, spans: InMemorySpanExporter
+) -> None:
+    assert status_of(channel, email_with()) is grpc.StatusCode.UNIMPLEMENTED
+
+    call = by_name(spans)[PARSE_DOCUMENT]
+    assert call.status.status_code is StatusCode.ERROR
+    assert (call.attributes or {})["rpc.grpc.status_code"] == grpc.StatusCode.UNIMPLEMENTED.value[0]
+
+
+def test_a_bug_marks_the_call_failed_with_the_exception(
+    channel: grpc.Channel, spans: InMemorySpanExporter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object, **__: object) -> ParseResult:
+        raise RuntimeError("index out of range")
+
+    monkeypatch.setattr(server_module, "parse_document", broken)
+
+    assert status_of(channel, email_with()) is grpc.StatusCode.UNKNOWN
+
+    call = by_name(spans)[PARSE_DOCUMENT]
+    assert call.status.status_code is StatusCode.ERROR
+    assert call.status.description == "RuntimeError: index out of range"
+    assert {(event.attributes or {}).get("exception.type") for event in call.events} == {"RuntimeError"}
+
+
+def test_records_logged_during_a_call_carry_its_trace(channel: grpc.Channel, spans: InMemorySpanExporter) -> None:
+    records = InMemoryLogRecordExporter()
+    provider = LoggerProvider()
+    provider.add_log_record_processor(SimpleLogRecordProcessor(records))
+    handler = LoggingHandler(logger_provider=provider)
+    logger = logging.getLogger("finchie_parser")
+    logger.addHandler(handler)
+    try:
+        status_of(channel, email_with())
     finally:
-        server.stop(None)
+        logger.removeHandler(handler)
+
+    [rejected] = [r.log_record for r in records.get_finished_logs() if "rejected" in str(r.log_record.body)]
+    assert rejected.trace_id == int(TRACE_ID, 16)
+
+
+def test_the_resource_names_the_parser_at_its_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OTEL_SERVICE_NAME", raising=False)
+    monkeypatch.delenv("OTEL_RESOURCE_ATTRIBUTES", raising=False)
+
+    attributes = telemetry.resource("2.4.0").attributes
+
+    assert (attributes["service.name"], attributes["service.version"]) == ("finchie-parser", "2.4.0")
+
+
+def test_the_deployment_names_the_service_and_adds_attributes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OTEL_SERVICE_NAME", "parser-staging")
+    monkeypatch.setenv("OTEL_RESOURCE_ATTRIBUTES", "service.namespace=finchie,deployment.environment.name=production")
+
+    attributes = telemetry.resource("2.4.0").attributes
+
+    assert attributes["service.name"] == "parser-staging"
+    assert attributes["service.version"] == "2.4.0"
+    assert (attributes["service.namespace"], attributes["deployment.environment.name"]) == ("finchie", "production")
+
+
+def test_without_an_endpoint_nothing_is_installed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+    provider, handlers = trace.get_tracer_provider(), list(logging.getLogger().handlers)
+
+    telemetry.setup("2.4.0")
+
+    assert trace.get_tracer_provider() is provider
+    assert logging.getLogger().handlers == handlers

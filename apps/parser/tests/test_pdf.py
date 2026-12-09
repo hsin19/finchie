@@ -62,61 +62,49 @@ def test_page_texts_reads_every_page_or_the_first_few() -> None:
         assert document.page_texts(2) == ["first", "second"]
 
 
-class _Concurrency:
-    """Counts callers inside fake PDFium at the same time."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self.active = 0
-        self.peak = 0
-
-    def enter(self) -> None:
-        with self._lock:
-            self.active += 1
-            self.peak = max(self.peak, self.active)
-        time.sleep(0.02)
-        with self._lock:
-            self.active -= 1
-
-
 def test_pdfium_is_never_called_from_two_threads_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = _Concurrency()
+    lock = threading.Lock()
+    active = peak = 0
 
-    class FakeBitmap:
-        def to_pil(self) -> Image.Image:
-            calls.enter()
-            return Image.new("RGB", (1, 1))
-
-        def close(self) -> None:
-            calls.enter()
-
-    class FakePage:
-        def render(self, scale: float) -> FakeBitmap:
-            calls.enter()
-            return FakeBitmap()
-
-        def close(self) -> None:
-            calls.enter()
+    def call() -> None:
+        """Counts the callers inside fake PDFium at the same time."""
+        nonlocal active, peak
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        time.sleep(0.02)
+        with lock:
+            active -= 1
 
     class FakePdfium:
-        def __init__(self, data: bytes, password: str | None = None) -> None:
-            calls.enter()
+        """PDFium's document, page, and bitmap at once."""
+
+        def __init__(self, data: bytes = b"", password: str | None = None) -> None:
+            call()
             self._data = data
 
         def __len__(self) -> int:
-            calls.enter()
+            call()
             return 1
 
         def save(self, dest: io.BytesIO, flags: int = 0) -> None:
-            calls.enter()
+            call()
             dest.write(self._data)
 
-        def __getitem__(self, index: int) -> FakePage:
-            calls.enter()
-            return FakePage()
+        def __getitem__(self, index: int) -> "FakePdfium":
+            call()
+            return self
+
+        def render(self, scale: float) -> "FakePdfium":
+            call()
+            return self
+
+        def to_pil(self) -> Image.Image:
+            call()
+            return Image.new("RGB", (1, 1))
 
         def close(self) -> None:
-            calls.enter()
+            call()
 
     monkeypatch.setattr(pypdfium2, "PdfDocument", FakePdfium)
     # Cyclic: the threads decrypt together, then render together.
@@ -134,7 +122,7 @@ def test_pdfium_is_never_called_from_two_threads_at_once(monkeypatch: pytest.Mon
         thread.start()
     for thread in threads:
         thread.join()
-    assert calls.peak == 1
+    assert peak == 1
 
 
 def test_a_pdf_longer_than_any_statement_is_refused_unread(monkeypatch: pytest.MonkeyPatch) -> None:
