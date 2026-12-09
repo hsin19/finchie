@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -39,6 +40,75 @@ type storedAccount struct {
 	// What will lapse of a points account's units, and how its programs' points lapse (ADR 0019).
 	expiries   []storedExpiry
 	lapseRules []storedLapseRule
+}
+
+// The rows a statement reports of an account, each with its unit's symbol until the unit is found when
+// stored.
+type (
+	storedLine struct {
+		unit string
+		dbq.InsertTransactionsParams
+	}
+	storedBalance struct {
+		unit string
+		dbq.InsertBalanceParams
+	}
+	storedExpiry struct {
+		unit string
+		dbq.InsertExpiryParams
+	}
+	storedLapseRule struct {
+		unit string
+		rule domain.LapseRule
+	}
+)
+
+// params are the rule as its unit keeps it.
+func (r storedLapseRule) params(unitID int64) dbq.SetLapseRuleParams {
+	short := func(n int) *int16 {
+		if n == 0 {
+			return nil
+		}
+		v := int16(n) //nolint:gosec // within range: lapseRule checks it
+		return &v
+	}
+	return dbq.SetLapseRuleParams{
+		ID: unitID, Months: short(r.rule.MonthsAfterClosing), PurgeMonth: short(r.rule.PurgeLastMonth), PurgeYears: short(r.rule.PurgeYears),
+	}
+}
+
+// unitIDs finds, or creates, the units of everything an account reports (ADR 0020).
+func (a storedAccount) unitIDs(ctx context.Context, queries *dbq.Queries) (map[string]int64, error) {
+	var symbols []string
+	for _, l := range a.lines {
+		symbols = append(symbols, l.unit)
+	}
+	for _, b := range a.balances {
+		symbols = append(symbols, b.unit)
+	}
+	for _, e := range a.expiries {
+		symbols = append(symbols, e.unit)
+	}
+	for _, r := range a.lapseRules {
+		symbols = append(symbols, r.unit)
+	}
+	return ledger.Units(ctx, queries, a.account.Kind.UnitKind(), symbols...)
+}
+
+// unitID is the unit of a symbol the account reports, among its units.
+func (a storedAccount) unitID(units map[string]int64, symbol string) int64 {
+	return units[domain.Symbol(a.account.Kind.UnitKind(), symbol)]
+}
+
+// balanceUnits are the units the account reports a balance in, each once, in order.
+func (a storedAccount) balanceUnits() []string {
+	var units []string
+	for _, b := range a.balances {
+		if !slices.Contains(units, b.unit) {
+			units = append(units, b.unit)
+		}
+	}
+	return units
 }
 
 // Store replaces everything previously derived from the document with the parser's result, in one
@@ -227,14 +297,28 @@ func insert(ctx context.Context, queries *dbq.Queries, result stored) error {
 				return err
 			}
 		}
+		return storeHoldings(ctx, queries, statementID, result.trades, found)
 	}
-	if result.statement.Kind == domain.Securities {
-		accountIDs := make([]int64, 0, len(found))
-		for _, account := range found {
-			accountIDs = append(accountIDs, account.id)
+	return nil
+}
+
+// storeHoldings adds a securities statement's trades' money, then works out again which securities
+// each of its accounts held none of on each statement's day: a statement's holdings are the whole
+// account, so what it does not list is at 0 (ADR 0017). Like links, derived from everything stored,
+// since statements arrive in any order.
+func storeHoldings(ctx context.Context, queries *dbq.Queries, statementID int64, trades dbq.InsertTradesParams, accounts []foundAccount) error {
+	if len(trades.LineNos) > 0 {
+		trades.StatementID = statementID
+		if err := queries.InsertTrades(ctx, trades); err != nil {
+			return fmt.Errorf("store trades: %w", err)
 		}
-		if err := storeHoldings(ctx, queries, statementID, result.trades, accountIDs); err != nil {
-			return err
+	}
+	for _, account := range accounts {
+		if err := queries.ClearEmptyHoldings(ctx, account.id); err != nil {
+			return fmt.Errorf("clear empty holdings: %w", err)
+		}
+		if err := queries.ImplyEmptyHoldings(ctx, account.id); err != nil {
+			return fmt.Errorf("imply empty holdings: %w", err)
 		}
 	}
 	return nil

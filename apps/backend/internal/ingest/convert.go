@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -16,29 +17,12 @@ import (
 // A statement reports accounts: their balances on a day and the lines between (ADR 0021). Converting one
 // checks the contract, never the figures: whether they add up is the statement's checks'.
 
-var accountKinds = map[parserv2.AccountKind]domain.AccountKind{
-	parserv2.AccountKind_ACCOUNT_KIND_CREDIT_CARD: domain.CreditCard,
-	parserv2.AccountKind_ACCOUNT_KIND_DEPOSIT:     domain.Deposit,
-	parserv2.AccountKind_ACCOUNT_KIND_SECURITIES:  domain.Securities,
-	parserv2.AccountKind_ACCOUNT_KIND_POINTS:      domain.Points,
-	parserv2.AccountKind_ACCOUNT_KIND_LOAN:        domain.Loan,
-}
-
-var lineKinds = map[parserv2.LineKind]domain.LineKind{
-	parserv2.LineKind_LINE_KIND_PURCHASE:                domain.Purchase,
-	parserv2.LineKind_LINE_KIND_FOREIGN_TRANSACTION_FEE: domain.ForeignTransactionFee,
-	parserv2.LineKind_LINE_KIND_ANNUAL_FEE:              domain.AnnualFee,
-	parserv2.LineKind_LINE_KIND_REFUND:                  domain.Refund,
-	parserv2.LineKind_LINE_KIND_REBATE:                  domain.Rebate,
-	parserv2.LineKind_LINE_KIND_PAYMENT:                 domain.Payment,
-	parserv2.LineKind_LINE_KIND_INTEREST:                domain.Interest,
-	parserv2.LineKind_LINE_KIND_FEE:                     domain.Fee,
-	parserv2.LineKind_LINE_KIND_OTHER:                   domain.Other,
-	parserv2.LineKind_LINE_KIND_BUY:                     domain.Buy,
-	parserv2.LineKind_LINE_KIND_SELL:                    domain.Sell,
-	parserv2.LineKind_LINE_KIND_EARN:                    domain.Earn,
-	parserv2.LineKind_LINE_KIND_ADJUST:                  domain.Adjust,
-	parserv2.LineKind_LINE_KIND_REDEEM:                  domain.Redeem,
+// kindOf is a contract's kind as the domain names it: its name without the prefix, lower-cased
+// (LINE_KIND_FOREIGN_TRANSACTION_FEE is foreign_transaction_fee). None for UNSPECIFIED or a number the
+// contract does not name.
+func kindOf[K ~string](kind fmt.Stringer, prefix string) (K, bool) {
+	name, ok := strings.CutPrefix(kind.String(), prefix)
+	return K(strings.ToLower(name)), ok && name != "UNSPECIFIED"
 }
 
 func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse) (stored, error) {
@@ -91,8 +75,8 @@ func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse)
 	lineNo := int32(0)
 	for i, a := range s.GetAccounts() {
 		where := fmt.Sprintf("account %d", i)
-		kind, ok := accountKinds[a.GetKind()]
-		if !ok {
+		kind, ok := kindOf[domain.AccountKind](a.GetKind(), "ACCOUNT_KIND_")
+		if !ok || !slices.Contains(domain.AccountKinds, kind) {
 			errs = append(errs, fmt.Errorf("%s: kind %s", where, a.GetKind()))
 			continue
 		}
@@ -200,7 +184,7 @@ type trade struct {
 
 func convertLine(at string, account domain.AccountKind, lineNo int32, l *parserv2.Line) (storedLine, *trade, []error) {
 	var errs []error
-	kind, ok := lineKinds[l.GetKind()]
+	kind, ok := kindOf[domain.LineKind](l.GetKind(), "LINE_KIND_")
 	switch {
 	case !ok:
 		errs = append(errs, fmt.Errorf("%s: kind %s", at, l.GetKind()))
