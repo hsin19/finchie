@@ -113,11 +113,8 @@ func (s *Server) open(ctx context.Context, id int64) (*parserv2.OpenDocumentResp
 
 func (s *Server) GetDocumentPreview(ctx context.Context, request GetDocumentPreviewRequestObject) (GetDocumentPreviewResponseObject, error) {
 	opened, failure, err := s.open(ctx, request.Id)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return failure, nil
+	if failure != nil || err != nil {
+		return failure, err
 	}
 
 	preview := DocumentPreview{Files: make([]PreviewFile, len(opened.GetFiles()))}
@@ -148,11 +145,8 @@ func (s *Server) GetDocumentPreview(ctx context.Context, request GetDocumentPrev
 
 func (s *Server) GetDocumentPreviewPdf(ctx context.Context, request GetDocumentPreviewPdfRequestObject) (GetDocumentPreviewPdfResponseObject, error) {
 	opened, failure, err := s.open(ctx, request.Id)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return failure, nil
+	if failure != nil || err != nil {
+		return failure, err
 	}
 
 	for _, file := range opened.GetFiles() {
@@ -175,11 +169,8 @@ func (s *Server) GetDocumentPreviewPdf(ctx context.Context, request GetDocumentP
 
 func (s *Server) GetDocumentPreviewBody(ctx context.Context, request GetDocumentPreviewBodyRequestObject) (GetDocumentPreviewBodyResponseObject, error) {
 	opened, failure, err := s.open(ctx, request.Id)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return failure, nil
+	if failure != nil || err != nil {
+		return failure, err
 	}
 
 	email := opened.GetEmail()
@@ -225,11 +216,8 @@ func bodyPage(htmlBody, text string) string {
 
 func (s *Server) GetDocumentPreviewFile(ctx context.Context, request GetDocumentPreviewFileRequestObject) (GetDocumentPreviewFileResponseObject, error) {
 	opened, failure, err := s.open(ctx, request.Id)
-	if err != nil {
-		return nil, err
-	}
-	if failure != nil {
-		return failure, nil
+	if failure != nil || err != nil {
+		return failure, err
 	}
 
 	files := opened.GetFiles()

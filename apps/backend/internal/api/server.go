@@ -122,17 +122,11 @@ func (s *Server) UploadDocument(ctx context.Context, request UploadDocumentReque
 func (s *Server) ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error) {
 	params := request.Params
 	query := blankAsNil(params.Query)
-	var states []string // nil, not empty: no state filter
-	if params.State != nil {
-		for _, state := range *params.State {
-			states = append(states, string(state))
-		}
-	}
 	queries := dbq.New(s.pool)
 	rows, err := queries.ListDocuments(ctx, dbq.ListDocumentsParams{
 		Before:   params.Before,
-		States:   states,
-		Ids:      ptrSlice(params.Id),
+		States:   texts(params.State),
+		Ids:      deref(params.Id),
 		Query:    query,
 		RowLimit: limit(params.Limit),
 	})
@@ -144,10 +138,7 @@ func (s *Server) ListDocuments(ctx context.Context, request ListDocumentsRequest
 		return nil, fmt.Errorf("count documents: %w", err)
 	}
 
-	page := DocumentPage{Items: make([]Document, 0, len(rows)), ByState: []StateCount{}}
-	for _, row := range rows {
-		page.Items = append(page.Items, toDocument(dbq.GetDocumentRow(row)))
-	}
+	page := DocumentPage{Items: mapped(rows, func(r dbq.ListDocumentsRow) Document { return toDocument(dbq.GetDocumentRow(r)) }), ByState: []StateCount{}}
 	byState := map[domain.DocumentStatus]int{}
 	for _, row := range counts {
 		byState[row.Status] = int(row.Documents)
@@ -278,19 +269,11 @@ func (s *Server) ListStatements(ctx context.Context, request ListStatementsReque
 	if err != nil {
 		return nil, fmt.Errorf("list statements: %w", err)
 	}
-	ids := make([]int64, 0, len(rows))
-	for _, row := range rows {
-		ids = append(ids, row.ID)
-	}
-	checks, err := statementChecks(ctx, queries, ids)
+	checks, err := statementChecks(ctx, queries, mapped(rows, func(r dbq.ListStatementsRow) int64 { return r.ID }))
 	if err != nil {
 		return nil, err
 	}
-	statements := make(ListStatements200JSONResponse, 0, len(rows))
-	for _, row := range rows {
-		statements = append(statements, toStatement(row, checks[row.ID]))
-	}
-	return statements, nil
+	return ListStatements200JSONResponse(mapped(rows, func(r dbq.ListStatementsRow) Statement { return toStatement(r, checks[r.ID]) })), nil
 }
 
 func (s *Server) GetStatement(ctx context.Context, request GetStatementRequestObject) (GetStatementResponseObject, error) {
@@ -337,15 +320,11 @@ func (s *Server) ListStatementTransactions(ctx context.Context, request ListStat
 	if err != nil {
 		return nil, fmt.Errorf("list transactions: %w", err)
 	}
-	transactions := make(ListStatementTransactions200JSONResponse, 0, len(rows))
-	for _, row := range rows {
-		tx, err := toTransaction(row)
-		if err != nil {
-			return nil, err
-		}
-		transactions = append(transactions, tx)
+	transactions, err := mappedErr(rows, toTransaction)
+	if err != nil {
+		return nil, err
 	}
-	return transactions, nil
+	return ListStatementTransactions200JSONResponse(transactions), nil
 }
 
 func (s *Server) GetTransaction(ctx context.Context, request GetTransactionRequestObject) (GetTransactionResponseObject, error) {
@@ -468,10 +447,48 @@ func notFound(what string, id int64) ProblemJSONResponse {
 	return ProblemJSONResponse{Message: fmt.Sprintf("%s %d not found", what, id)}
 }
 
-// ptrSlice is a repeatable query parameter's values; nil, no filter, when it is absent.
-func ptrSlice[T any](values *[]T) []T {
+// deref is what p points to, the zero value when it is nil: no filter for a query parameter left out.
+func deref[T any](p *T) T {
+	if p == nil {
+		var zero T
+		return zero
+	}
+	return *p
+}
+
+// texts is a repeatable parameter's values as text; nil, no filter, when it is absent.
+func texts[T ~string](values *[]T) []string {
 	if values == nil {
 		return nil
 	}
-	return *values
+	return mapped(*values, func(v T) string { return string(v) })
+}
+
+// mapped converts each item; never nil, so an empty list is [] in JSON.
+func mapped[T, U any](items []T, convert func(T) U) []U {
+	out := make([]U, 0, len(items))
+	for _, item := range items {
+		out = append(out, convert(item))
+	}
+	return out
+}
+
+func mappedErr[T, U any](items []T, convert func(T) (U, error)) ([]U, error) {
+	out := make([]U, 0, len(items))
+	for _, item := range items {
+		converted, err := convert(item)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, converted)
+	}
+	return out, nil
+}
+
+// nonEmpty is an optional list: absent rather than empty.
+func nonEmpty[T any](items []T) *[]T {
+	if len(items) == 0 {
+		return nil
+	}
+	return &items
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math/big"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -12,7 +11,6 @@ import (
 	"github.com/hsin19/finchie/apps/backend/internal/db/dbq"
 	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	"github.com/hsin19/finchie/apps/backend/internal/numeric"
-	"github.com/hsin19/finchie/apps/backend/internal/taipei"
 )
 
 // The investments over time: what the securities and exchange accounts are worth, as net worth has them,
@@ -20,14 +18,7 @@ import (
 
 func (s *Server) GetInvestmentHistory(ctx context.Context, request GetInvestmentHistoryRequestObject) (GetInvestmentHistoryResponseObject, error) {
 	params := request.Params
-	to := taipei.Today(time.Now())
-	if params.To != nil {
-		to = params.To.Time
-	}
-	step := Month
-	if params.Step != nil && params.Step.Valid() {
-		step = *params.Step
-	}
+	to := dayOrToday(params.To)
 	if to.Before(params.From.Time) {
 		return GetInvestmentHistory400JSONResponse{ProblemJSONResponse{Message: "to is before from"}}, nil
 	}
@@ -43,7 +34,7 @@ func (s *Server) GetInvestmentHistory(ctx context.Context, request GetInvestment
 	if !since.Valid || from.After(to) {
 		return GetInvestmentHistory200JSONResponse{}, nil
 	}
-	days, problem := series(from, to, step == Day)
+	days, problem := series(from, to, deref(params.Step) == Day)
 	if problem != "" {
 		return GetInvestmentHistory400JSONResponse{ProblemJSONResponse{Message: problem}}, nil
 	}
