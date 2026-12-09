@@ -1,3 +1,7 @@
+"""HSBC's card bill, whose labels and descriptions are images: rows come from the text layer and descriptions from
+OCR of the description column, matched by baseline; 滙豐旅遊積分 (ADR 0019) from the box beside page 1's summary,
+read by position."""
+
 import re
 from dataclasses import dataclass
 from datetime import date

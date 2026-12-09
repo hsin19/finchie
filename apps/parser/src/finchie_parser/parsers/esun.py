@@ -1,3 +1,7 @@
+"""E.SUN's card bill: several cards on one bill, its new charges checked against 本期合計, and its e point
+(ADR 0019) from the 點數明細 row. Bills from October 2026 print Gregorian dates and 本期回饋／費用明細; both layouts are
+read."""
+
 import re
 
 from finchie_parser.model import Expiry, Line, LineKind

@@ -1,3 +1,7 @@
+"""Cathay United Bank's card bill: new charges checked against 本期消費 and payments against 繳款小計, a check of
+their own since payments are not new charges; the due date from the auto-debit notice; and 小樹點 (ADR 0019) from the
+信用卡回饋總覽 row."""
+
 import re
 from datetime import date
 from decimal import Decimal

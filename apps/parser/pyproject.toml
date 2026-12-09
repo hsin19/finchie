@@ -61,9 +61,13 @@ line-length = 120
 extend-exclude = ["src/finchie"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "UP", "B", "SIM", "I", "N", "RUF", "PT", "DTZ"]
+select = ["E", "W", "F", "UP", "B", "SIM", "I", "N", "RUF", "PT", "DTZ", "D100"]
 # Statements are full of full-width CJK punctuation; parsers and fixtures must match it verbatim.
 ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# A bank parser's module says what statement it reads (README.md); elsewhere a module docstring is optional.
+"!src/finchie_parser/parsers/*.py" = ["D100"]
 
 [tool.mypy]
 strict = true
