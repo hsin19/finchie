@@ -1,4 +1,4 @@
-// What the rules for a route's +page.ts and +layout.ts refuse and let through (routes.test.ts): each line
+// What the rules for a route's +page.ts and +layout.ts refuse and let through (rules.test.ts): each line
 // marked as refused is reported, and no other. Left out of `pnpm lint`.
 import type { Load } from "@sveltejs/kit";
 
