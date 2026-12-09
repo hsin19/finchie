@@ -178,6 +178,8 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
+    # No workflow starts compose.yaml (local development only), so a green PR says nothing about its new
+    # images. Left for a human.
     groups:
       compose-manual:
         patterns:
