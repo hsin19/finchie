@@ -7,7 +7,7 @@ import {
 } from "vitest";
 
 const web = fileURLToPath(new URL("../..", import.meta.url));
-const files = ["src/lint/+page.ts", "src/lint/+layout.ts"];
+const files = ["src/lint/+page.ts", "src/lint/+layout.ts", "src/lint/cast/+page.ts"];
 
 it("refuses an annotated load and every export SvelteKit does not take from a route's module, and nothing else", async () => {
     // The project's own configuration, which leaves these files out of `pnpm lint`.

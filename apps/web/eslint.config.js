@@ -62,11 +62,15 @@ export default defineConfig(
             "no-restricted-syntax": [
                 "error",
                 {
-                    selector: "VariableDeclarator[id.name='load'][id.typeAnnotation]",
-                    message: "`load: PageLoad` gives the load PageLoad's return type, so the page's `data` loses its own. Write `export const load = (async (...) => { ... }) satisfies PageLoad;` (LayoutLoad in a layout).",
+                    selector: "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name='load']:matches([id.typeAnnotation], :has(> TSAsExpression.init))",
+                    message: "`load: PageLoad` or `as PageLoad` gives the load PageLoad's return type, so the page's `data` loses its own. Write `export const load = (async (...) => { ... }) satisfies PageLoad;` (LayoutLoad in a layout).",
                 },
                 {
-                    selector: `:matches(ExportNamedDeclaration > VariableDeclaration > VariableDeclarator, ExportNamedDeclaration > FunctionDeclaration, ExportNamedDeclaration > ClassDeclaration):not([id.name=${routeExport}])`,
+                    selector: `:matches(ExportNamedDeclaration > VariableDeclaration > VariableDeclarator, ExportNamedDeclaration > FunctionDeclaration, ExportNamedDeclaration > ClassDeclaration, ExportNamedDeclaration > TSEnumDeclaration):not([id.name=${routeExport}])`,
+                    message: notRouteExport,
+                },
+                {
+                    selector: "ExportDefaultDeclaration, ExportAllDeclaration[exportKind='value']",
                     message: notRouteExport,
                 },
                 {
