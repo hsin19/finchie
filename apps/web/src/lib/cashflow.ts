@@ -68,7 +68,6 @@ export function otherUnits(flows: readonly UnitFlow[], base: string): { unit: st
         .map(({ unit, received, spent }) => ({ unit, received, spent }));
 }
 
-/** A year's months so far, added up. */
 export function yearFlow(flows: readonly MonthFlow[], year: string): { received: string; spent: string; net: string; months: number; } {
     const of = flows.filter(f => f.month.startsWith(`${year}-`));
     const received = sum(of.map(f => f.received));

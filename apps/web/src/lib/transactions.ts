@@ -38,7 +38,6 @@ export function amountTone(t: Transaction): string {
     return tone[kinds[t.kind].tone];
 }
 
-/** The unit after an amount, unless it is the base currency. */
 export function unitSuffix(t: Pick<Transaction, "unit">, base: string): string {
     return t.unit !== base ? t.unit : "";
 }

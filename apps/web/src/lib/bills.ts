@@ -26,7 +26,6 @@ import {
     sum,
 } from "#lib/money.js";
 
-/** Statements by the month they closed in. */
 export function byClosingMonth(statements: readonly Statement[]): Map<Month, Statement[]> {
     return Map.groupBy(statements, s => monthOf(s.closingDate));
 }
@@ -40,7 +39,6 @@ export function totalDue(statements: readonly Statement[]): string {
     return sum(statements.map(s => s.totalDue));
 }
 
-/** Transaction search filter for the statements that closed in `month`. */
 export function closingRange(month: Month): Required<Pick<TransactionQuery, "closingFrom" | "closingTo">> {
     const { from, to } = monthRange(month);
     return { closingFrom: from, closingTo: to };
@@ -78,7 +76,6 @@ export interface MonthBill {
     parts: { institution: string; amount: string; }[];
 }
 
-/** The bill of each of `months`, in the order given. */
 export function monthlyBills(statements: readonly Statement[], months: readonly Month[]): MonthBill[] {
     const grouped = byClosingMonth(statements);
     return months.map(month => {

@@ -31,7 +31,6 @@ export function checkDelta(check: Pick<Check, "stated" | "computed">): string {
     return subtract(check.stated, check.computed);
 }
 
-/** The checks that do not balance, in the bill's order. */
 export function failingChecks(statement: Pick<Statement, "checks">): Check[] {
     return statement.checks.filter(c => !c.balanced);
 }

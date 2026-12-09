@@ -20,11 +20,9 @@ import {
 import { named } from "#lib/notices.js";
 
 /**
- * The accounts the figure takes an old balance of because they are overdue as of `today` (accountStatus),
- * in the order listed: what is worth saying about it. A figure past the day every account had reported
- * is an estimate (ADR 0023), but that is every day: a bank's statement comes once a month, so nearly every
- * account is behind as a matter of course, and saying so under the figure, always in view, says nothing.
- * A trend's point, which the owner opens to ask, names them (behindNote).
+ * The accounts the figure takes an old balance of because they are overdue as of `today`, in the order listed.
+ * Not every one behind it (ADR 0023): with a statement a month nearly every account is, so saying so under
+ * the figure says nothing; a trend's point, which the owner opens to ask, names them (behindNote).
  */
 export function overdueBehind(netWorth: Pick<NetWorth, "behind">, accounts: readonly Account[], today: string): Account[] {
     return accounts.filter(a => netWorth.behind.includes(a.id) && accountStatus(a, today).stale);
@@ -33,10 +31,9 @@ export function overdueBehind(netWorth: Pick<NetWorth, "behind">, accounts: read
 const MAX_NAMED_BEHIND = 3;
 
 /**
- * Why a point on a trend is an estimate, for the owner who opens it: the accounts still to report, named
- * when there are at most three, since a few holding it back (one whose statement needs a hand, say) are
- * what to go and fix. Else, or when the page does not know one of them yet (it arrived between the page's
- * requests), how many there are, rather than leave one out.
+ * Why a point on a trend is an estimate: the accounts still to report, named when at most three, since a
+ * few holding it back are what to go and fix. Else, or when the page does not know one of them yet (it
+ * arrived between the page's requests), how many, rather than leave one out.
  */
 export function behindNote(behindIds: readonly number[], accounts: readonly Account[]): string {
     if (behindIds.length === 0) return "估計：還有帳戶沒回報到這天";

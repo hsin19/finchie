@@ -55,9 +55,8 @@ export function accountsHref({ sort, all }: { sort: AccountSort; all: boolean; }
 }
 
 /**
- * By worth in NT$ either way, largest first (ADR 0015): the largest debt first among liabilities, whose
- * worth is negative (ADR 0022). Or by bank, as the API lists them. An account without a worth, holding
- * a unit with no rate, goes last; ties keep the bank order.
+ * By worth in NT$ either way, largest first (ADR 0015), so the largest debt leads the liabilities (ADR 0022);
+ * or as the API lists them, by bank. One without a worth (a unit with no rate) goes last; ties keep the bank order.
  */
 export function sortAccounts(accounts: Account[], by: AccountSort): Account[] {
     const worth = (a: Account) => a.worth === undefined ? undefined : magnitude(a.worth);
@@ -74,7 +73,7 @@ function byWorth(a: string | undefined, b: string | undefined): number {
     return sign(subtract(b, a));
 }
 
-/** Below this worth in NT$, either way, an account or a balance is small: the accounts page leaves it out unless ?all. */
+/** Below this worth in NT$, either way, an account or a balance is small: /accounts leaves it out unless ?all. */
 const SMALL_WORTH = "1000";
 
 /** How many balances an account lists while small ones are hidden. */
@@ -84,10 +83,7 @@ function small(worth: string): boolean {
     return sign(subtract(magnitude(worth), SMALL_WORTH)) < 0;
 }
 
-/**
- * An account worth less than NT$1,000 either way; one whose worth is not known is not. Gaps do not keep one
- * listed: the page names every account with gaps above the list.
- */
+/** Gaps do not keep a small account listed: the page names every account with gaps above the list. */
 export function isSmallAccount(account: Account): boolean {
     return account.worth !== undefined && small(account.worth);
 }
@@ -103,9 +99,8 @@ export interface ListedBalances {
 
 /**
  * The balances an account lists, largest worth first; one at 0 is none at all. Hiding small ones keeps the
- * three largest known to be worth NT$1,000 or more, and tells what it leaves out: how many others, the
- * most any of them is worth, and how many have no rate. A balance worth nothing once rounded is not
- * counted either.
+ * three largest known to be worth NT$1,000 or more, and counts what it leaves out, but not a balance worth
+ * nothing once rounded.
  */
 export function listedBalances(account: Account, hideSmall: boolean): ListedBalances {
     const sorted = holdingsByWorth(account.balances.filter(b => sign(b.amount) !== 0));
@@ -129,11 +124,7 @@ export function leftOut({ others, othersAtMost, unpriced }: ListedBalances): str
     return parts.length > 0 ? `另 ${parts.join("、")}` : "";
 }
 
-/**
- * "另 9 個 ≤ NT$874": the small accounts a kind's list leaves out, as leftOut says of an account's balances:
- * how many, and the most any of them is worth either way. One worth nothing is none at all; "" when that
- * leaves none.
- */
+/** "另 9 個 ≤ NT$874": the small accounts a kind's list leaves out, as leftOut says it; one worth nothing is none at all. */
 export function leftOutAccounts(hidden: readonly Account[]): string {
     const worths = hidden.flatMap(a => a.worth !== undefined && sign(a.worth) !== 0 ? [magnitude(a.worth)] : []);
     if (worths.length === 0) return "";
@@ -146,14 +137,9 @@ export function holdingsByWorth(balances: Balance[]): Balance[] {
     return [...balances].sort((a, b) => byWorth(a.worth, b.worth) || a.unit.localeCompare(b.unit));
 }
 
-/**
- * A snapshot history by day, newest first, each day's units in the order the API lists them (ADR 0018).
- * A unit at 0 is one sold out that day.
- */
+/** A snapshot history by day, newest first, each day's units as the API lists them (ADR 0018); one at 0 sold out that day. */
 export function historyByDay(history: Balance[]): { asOf: string; balances: Balance[]; }[] {
-    const days = new Map<string, Balance[]>();
-    for (const b of history) days.set(b.asOf, [...(days.get(b.asOf) ?? []), b]);
-    return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([asOf, balances]) => ({ asOf, balances }));
+    return [...Map.groupBy(history, b => b.asOf)].sort(([a], [b]) => b.localeCompare(a)).map(([asOf, balances]) => ({ asOf, balances }));
 }
 
 /** Where a price came from (ADR 0020). */
@@ -184,18 +170,12 @@ export function describePrice(unit: string, price: Price, base: string): string 
     return `1 ${unit} ${quoted}${twd} · ${priceSources[price.source]} ${pricedAt(price)}`;
 }
 
-/**
- * The number an account shows: the owner's full one where they gave it, else the one its source prints; ""
- * for neither, as for an account the owner keeps until they give it one.
- */
+/** The owner's full number where they gave one, else the one its source prints, which may be "". */
 export function shownNumber(account: Pick<Account, "number" | "fullNumber">): string {
     return account.fullNumber ?? account.number;
 }
 
-/**
- * Whether points lapse within `days` (the deployment's `lapseSoonDays`) of `today`, YYYY-MM-DD: soon
- * enough to stand out.
- */
+/** Whether points lapse within `days` (the deployment's `lapseSoonDays`) of `today`: soon enough to stand out. */
 export function lapsesSoon(by: string, today: string, days: number): boolean {
     return by <= addDays(today, days);
 }
@@ -205,9 +185,8 @@ export interface AccountStatus {
     asOf?: string;
     days?: number;
     /**
-     * Nothing new for longer than its source takes, and no day still ahead that the owner said to look again
-     * on (the backend's `overdue`). Why is not said: a bank sends nothing for a month without a line, which
-     * is what that day is for.
+     * The backend's `overdue`. Why is not said: a bank sends nothing for a month without a line, which is
+     * what `checkAgainOn` is for.
      */
     stale: boolean;
     /** It would be overdue, but the owner said to look again on a day still ahead (`checkAgainOn`). */
@@ -221,17 +200,14 @@ export interface AccountStatus {
 }
 
 /**
- * The day to look again that confirming an account is current gives: as long from today as its source
- * may take (`freshFor`). The owner can give a later one, far off for an account that never moves.
+ * The day to look again that confirming an account is current gives, as long from today as its source may
+ * take. The owner can give a later one, far off for an account that never moves.
  */
 export function checkAgainDefault(account: Pick<Account, "freshFor">, today: string): string {
     return addDays(today, account.freshFor);
 }
 
-/**
- * How current an account is and whether it joins up, as the backend works it out. One the owner keeps is
- * as old as they leave it.
- */
+/** How current an account is and whether it joins up, as the backend works it out; one kept by hand is as old as it is left. */
 export function accountStatus(account: Account, today: string): AccountStatus {
     const status: AccountStatus = { stale: account.overdue, excused: account.excused, gaps: account.gaps.length, checked: account.continuity === "checked" };
     const asOf = account.balances.map(b => b.asOf).sort().at(-1);
