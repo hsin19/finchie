@@ -1,13 +1,3 @@
-<script module lang="ts">
-/** What a column does on hover and focus: show its tooltip. */
-export interface Hover {
-    onmouseenter: () => void;
-    onmouseleave: () => void;
-    onfocus: () => void;
-    onblur: () => void;
-}
-</script>
-
 <script lang="ts" generics="T">
 import { compact } from "#lib/chart.js";
 import Tip from "#lib/components/Tip.svelte";
@@ -16,7 +6,7 @@ import type { Snippet } from "svelte";
 /**
  * A column chart: a `column` and a `label` under it for each item, over a scale of `ticks` written in a
  * `gutter` px wide (`at`: where a value is, in percent from the bottom), or over a zero line at `zero`
- * percent. Hovering a column shows its `tip`.
+ * percent. Hovering or focusing a column (the handlers `column` is given) shows its `tip`.
  */
 let { items, key, label, accent, column, tip, tipClass, height, gutter = 0, ticks = [], at = () => 0, zero }: {
     items: T[];
@@ -24,7 +14,7 @@ let { items, key, label, accent, column, tip, tipClass, height, gutter = 0, tick
     label: (item: T, i: number) => string;
     /** A label drawn in the accent colour. */
     accent: (item: T) => boolean;
-    column: Snippet<[T, Hover]>;
+    column: Snippet<[T, Record<"onmouseenter" | "onmouseleave" | "onfocus" | "onblur", () => void>]>;
     tip: Snippet<[T]>;
     tipClass: string;
     height: string;
@@ -35,7 +25,7 @@ let { items, key, label, accent, column, tip, tipClass, height, gutter = 0, tick
 } = $props();
 
 let active = $state<number>();
-const hover = (i: number): Hover => ({ onmouseenter: () => (active = i), onmouseleave: () => (active = undefined), onfocus: () => (active = i), onblur: () => (active = undefined) });
+const hover = (i: number) => ({ onmouseenter: () => (active = i), onmouseleave: () => (active = undefined), onfocus: () => (active = i), onblur: () => (active = undefined) });
 </script>
 
 <div class="relative">
