@@ -57,7 +57,7 @@ def open_document(
     """The bank's e-mail, unwrapped from a forward: the bank's headers, and the body and files that came."""
     mail = read_mail(content)
     message = mail.content
-    body = find_body(message)
+    body = find_body(message, "html", "plain")
     inline = {
         str(part["Content-ID"]).strip("<> "): part
         for part in message.walk()

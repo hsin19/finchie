@@ -3,8 +3,9 @@ import os
 import signal
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from concurrent import futures
+from contextlib import contextmanager
 from types import FrameType
 
 import grpc
@@ -12,7 +13,7 @@ from grpc_health.v1 import health, health_pb2, health_pb2_grpc
 from grpc_reflection.v1alpha import reflection
 from opentelemetry import trace
 from opentelemetry.instrumentation.grpc import filters, server_interceptor
-from opentelemetry.trace import StatusCode
+from opentelemetry.trace import Span, StatusCode
 
 from finchie.parser.v2 import parser_pb2, parser_pb2_grpc
 from finchie_parser import telemetry
@@ -43,9 +44,7 @@ class ParserService(parser_pb2_grpc.ParserServiceServicer):
         self, request: parser_pb2.ParseDocumentRequest, context: grpc.ServicerContext
     ) -> parser_pb2.ParseDocumentResponse:
         started = time.monotonic()
-        span = trace.get_current_span()
-        span.set_attribute("finchie.document.id", request.document_id)
-        try:
+        with _document(request.document_id, context) as span:
             result = parse_document(
                 request.content,
                 passwords=self._passwords,
@@ -54,9 +53,6 @@ class ParserService(parser_pb2_grpc.ParserServiceServicer):
                 # Past the backend's deadline, or once it cancels, nobody reads the answer.
                 wanted=context.is_active,
             )
-        except Exception as error:
-            _reject(context, request.document_id, error)
-            raise
         lines, balanced = result.statement.line_count, result.statement.balanced
         span.set_attributes(
             {
@@ -80,12 +76,8 @@ class ParserService(parser_pb2_grpc.ParserServiceServicer):
     def OpenDocument(  # noqa: N802 - name fixed by the generated base class
         self, request: parser_pb2.OpenDocumentRequest, context: grpc.ServicerContext
     ) -> parser_pb2.OpenDocumentResponse:
-        trace.get_current_span().set_attribute("finchie.document.id", request.document_id)
-        try:
+        with _document(request.document_id, context):
             opened = open_document(request.content, passwords=self._passwords, parsers=self._parsers)
-        except Exception as error:
-            _reject(context, request.document_id, error)
-            raise
         return to_open_response(opened)
 
     def DescribeParsers(  # noqa: N802 - name fixed by the generated base class
@@ -97,16 +89,24 @@ class ParserService(parser_pb2_grpc.ParserServiceServicer):
         )
 
 
-def _reject(context: grpc.ServicerContext, document_id: str, error: Exception) -> None:
-    """Abort with the status code of a known error (ADR 0005, `errors.py`); anything else is logged as a bug."""
-    if isinstance(error, ParserError):
+@contextmanager
+def _document(document_id: str, context: grpc.ServicerContext) -> Iterator[Span]:
+    """The call's span, with the document's ID. An error aborts the call with its status code (ADR 0005,
+    `errors.py`); anything but a ParserError is logged as a bug."""
+    span = trace.get_current_span()
+    span.set_attribute("finchie.document.id", document_id)
+    try:
+        yield span
+    except ParserError as error:
         # The words go to the caller, which keeps them with the document; a parser's words can quote the
         # statement (an account number, a balance), and logs leave the process (ADR 0011).
         log.warning("document %s rejected (%s, %s)", document_id, error.status.name, type(error).__name__)
         context.abort(error.status, str(error))
-    log.exception("document %s failed", document_id)
-    # The interceptor records the exception on the span but leaves its status to an abort, which a bug skips.
-    trace.get_current_span().set_status(StatusCode.ERROR, f"{type(error).__name__}: {error}")
+    except Exception as error:
+        log.exception("document %s failed", document_id)
+        # The interceptor records the exception on the span but leaves its status to an abort, which a bug skips.
+        span.set_status(StatusCode.ERROR, f"{type(error).__name__}: {error}")
+        raise
 
 
 def build_server(

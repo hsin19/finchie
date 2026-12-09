@@ -47,18 +47,15 @@ class RapidOcr:
                 result = self._get_engine()(np.asarray(strip))
         if result.boxes is None:
             return []
-        lines = []
-        for box, text in zip(result.boxes, result.txts, strict=True):
-            xs, ys = box[:, 0], box[:, 1]
-            lines.append(
-                OcrLine(
-                    text=clean(text),
-                    top=float(ys.min()) / self.SCALE,
-                    bottom=float(ys.max()) / self.SCALE,
-                    left=left + float(xs.min()) / self.SCALE,
-                )
+        return [
+            OcrLine(
+                text=clean(text),
+                top=float(box[:, 1].min()) / self.SCALE,
+                bottom=float(box[:, 1].max()) / self.SCALE,
+                left=left + float(box[:, 0].min()) / self.SCALE,
             )
-        return lines
+            for box, text in zip(result.boxes, result.txts, strict=True)
+        ]
 
     def _get_engine(self) -> Any:  # RapidOCR ships no type information
         if self._engine is None:

@@ -1,9 +1,6 @@
-"""The ways a document can fail, each with the gRPC status code that tells the backend whether a retry can
-help (ADR 0005). Anything that is not a ParserError is a bug.
-
-Every error a library raises on untrusted input is turned into one of these where the library is called
-(`documents.py`, `pdf.py`, `text.py`), so that it reaches the caller with its status, not as a bug.
-"""
+"""The ways a document can fail, each with the gRPC status code that tells the backend whether a retry can help
+(ADR 0005). Anything else is a bug, so what a library raises on untrusted input becomes one of these where the
+library is called (`documents.py`, `pdf.py`, `text.py`)."""
 
 from typing import ClassVar
 
@@ -33,8 +30,7 @@ class PasswordRequiredError(ParserError):
 
 
 class ConfigurationError(ParserError):
-    """The deployment lacks something the statement needs, such as OCR. The owner can fix it; retrying
-    without the fix cannot."""
+    """The deployment lacks something the statement needs, such as OCR: the owner can fix it, a retry cannot."""
 
     status = grpc.StatusCode.FAILED_PRECONDITION
 

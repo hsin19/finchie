@@ -82,17 +82,11 @@ untyped_calls_exclude = ["finchie.parser.v2.parser_pb2_grpc", "opentelemetry"]
 [[tool.mypy.overrides]]
 # No type information shipped.
 module = [
-    "pdfplumber",
-    "pdfplumber.*",
-    "rapidocr",
-    "grpc",
     "grpc.*",
     "grpc_health.*",
     "grpc_reflection.*",
     "google.type.*",
     "google.protobuf.*",
-    "pycountry",
-    "pypdfium2",
     "pypdfium2.*",
 ]
 ignore_missing_imports = true

@@ -1,36 +1,31 @@
-"""Which of an e-mail's PDFs is the statement, and which parser reads it (ADR 0014). Parsing and previews
-both pick with `select_statement` (ADR 0012), from the same PDFs (`Mail.pdfs`)."""
+"""Which of an e-mail's PDFs (`Mail.pdfs`) is the statement, and which parser reads it (ADR 0014): parsing and
+previews both pick with `select_statement` (ADR 0012)."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from contextlib import ExitStack
 from dataclasses import dataclass
-from types import TracebackType
-from typing import Self
 
 from finchie_parser.documents import Attachment, Mail
 from finchie_parser.errors import InvalidDocumentError, ParserError, PasswordRequiredError, UnsupportedDocumentError
 from finchie_parser.parsers import StatementParser
 from finchie_parser.passwords import MissingDetailError, Passwords
 from finchie_parser.pdf import PdfDocument, decrypt
-from finchie_parser.settings import chosen_password_variable, identity_variable
+from finchie_parser.settings import variable
 
 type Unopened = PasswordRequiredError | InvalidDocumentError
 
 
-class PdfSet:
+class PdfSet(ExitStack):
     """One e-mail's PDFs, each decrypted at most once per parser and opened at most once, closed together.
-
     A PDF is decrypted with the passwords of the parser that claims the e-mail only (ADR 0014), or with
-    none but the empty one when no parser does.
-    """
+    none but the empty one when no parser does."""
 
     def __init__(self, attachments: Sequence[Attachment], passwords: Passwords) -> None:
+        super().__init__()
         self.attachments = list(attachments)
         self._passwords = passwords
         self._decrypted: dict[tuple[int, str], bytes | Unopened] = {}
         self._opened: dict[int, PdfDocument] = {}
-
-    def __len__(self) -> int:
-        return len(self.attachments)
 
     def decrypted(self, index: int, parser: StatementParser | None) -> bytes:
         """The PDF without encryption. A PDF that fails raises its error again on every later call."""
@@ -49,6 +44,7 @@ class PdfSet:
         data = self.decrypted(index, parser)
         if index not in self._opened:
             self._opened[index] = PdfDocument(self.attachments[index].filename, data)
+            self.callback(self._opened[index].close)
         return self._opened[index]
 
     def _decrypt(self, attachment: Attachment, parser: StatementParser | None) -> bytes:
@@ -61,26 +57,14 @@ class PdfSet:
         except MissingDetailError as error:
             # Setting the detail is what would open the PDF.
             raise PasswordRequiredError(
-                f"{attachment.filename}: {parser.name} needs {identity_variable(error.detail)}"
+                f"{attachment.filename}: {parser.name} needs {variable('identity', error.detail)}"
             ) from None
         if data is None:
             raise PasswordRequiredError(
                 f"{attachment.filename}: none of {parser.name}'s passwords opens it; a password chosen at the bank"
-                f" goes in {chosen_password_variable(parser.institution)}"
+                f" goes in {variable('pdf_passwords', parser.institution)}"
             )
         return data
-
-    def close(self) -> None:
-        for document in self._opened.values():
-            document.close()
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(
-        self, kind: type[BaseException] | None, error: BaseException | None, traceback: TracebackType | None
-    ) -> None:
-        self.close()
 
 
 @dataclass(frozen=True)
@@ -119,46 +103,46 @@ def claimants(mail: Mail, parsers: Sequence[StatementParser]) -> list[StatementP
 def select_statement(mail: Mail, pdfs: PdfSet, parsers: Sequence[StatementParser]) -> Selection:
     """The PDF that is the statement, and its parser.
 
-    Only a parser that claims the e-mail looks at its PDFs, each opened with that parser's passwords:
-    first those whose names it knows, then the others, taking one whose text carries its marker (e-mails
-    also carry payment slips and notices, and a name alone proves nothing). Failing that:
-
-    1. Locked: a PDF it knows by name but cannot open. Its missing password is the error to report, not
-       whatever another attachment gave.
-    2. NotFound, with PasswordRequiredError if another PDF was locked, InvalidDocumentError if one was
-       unreadable, UnsupportedDocumentError if none of them is a statement, or if no parser claims the e-mail.
+    Only a parser that claims the e-mail looks at its PDFs, with its own passwords: first those whose names it
+    knows, then the others, for one whose text carries its marker (e-mails also carry payment slips and
+    notices, and a name alone proves nothing). Failing that, Locked if it cannot open a PDF it knows by name:
+    that missing password is the error to report. Else NotFound, with the error of a PDF that would not open,
+    a locked one before an unreadable one, or UnsupportedDocumentError.
     """
     claimed = claimants(mail, parsers)
     if not claimed:
         unclaimed = f"no parser claims an e-mail from {mail.sender_domain!r}: {mail.subject!r}"
         return NotFound(UnsupportedDocumentError(unclaimed), None)
 
-    failed: list[Unopened] = []
+    failed: list[Locked] = []
     for parser in claimed:
         named = [i for i, a in enumerate(pdfs.attachments) if parser.matches_filename(a.filename)]
         unopened: list[Locked] = []
-        for index in named:
-            try:
-                if parser.matches_text(pdfs.open(index, parser)):
-                    return Found(index, parser)
-            except (PasswordRequiredError, InvalidDocumentError) as error:
-                unopened.append(Locked(index, parser, error))
+        if found := _find(pdfs, parser, named, unopened):
+            return found
         if unopened:
-            return min(unopened, key=lambda locked: _rank(locked.error))
-        for index in (i for i in range(len(pdfs)) if i not in named):
-            try:
-                if parser.matches_text(pdfs.open(index, parser)):
-                    return Found(index, parser)
-            except (PasswordRequiredError, InvalidDocumentError) as error:
-                failed.append(error)
+            return min(unopened, key=_rank)
+        if found := _find(pdfs, parser, (i for i in range(len(pdfs.attachments)) if i not in named), failed):
+            return found
 
     if failed:
-        return NotFound(min(failed, key=_rank), claimed[0])
+        return NotFound(min(failed, key=_rank).error, claimed[0])
     names = ", ".join(attachment.filename for attachment in pdfs.attachments) or "no PDF"
     unsupported = f"{claimed[0].name} claims the e-mail, but none of its PDFs is a statement: {names}"
     return NotFound(UnsupportedDocumentError(unsupported), claimed[0])
 
 
-def _rank(error: Unopened) -> int:
+def _find(pdfs: PdfSet, parser: StatementParser, indexes: Iterable[int], unopened: list[Locked]) -> Found | None:
+    """The first of the PDFs at `indexes` with the parser's marker; those that will not open go in `unopened`."""
+    for index in indexes:
+        try:
+            if parser.matches_text(pdfs.open(index, parser)):
+                return Found(index, parser)
+        except (PasswordRequiredError, InvalidDocumentError) as error:
+            unopened.append(Locked(index, parser, error))
+    return None
+
+
+def _rank(locked: Locked) -> int:
     # A missing password is the one failure the owner can fix.
-    return 0 if isinstance(error, PasswordRequiredError) else 1
+    return 0 if isinstance(locked.error, PasswordRequiredError) else 1

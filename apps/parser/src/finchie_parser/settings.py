@@ -1,5 +1,4 @@
-"""The deployment's settings, from `PARSER_*` environment variables. The names of those variables are
-known here only: other modules ask `variable` for the one to name in a message."""
+"""The deployment's settings, from `PARSER_*` environment variables, whose names only `variable` spells."""
 
 from collections.abc import Collection
 from datetime import date
@@ -15,19 +14,8 @@ _DELIMITER = "__"
 
 
 def variable(*path: str) -> str:
-    """The environment variable of a setting, by its path: ("identity", "national_id") ->
-    PARSER_IDENTITY__NATIONAL_ID."""
+    """The environment variable of a setting: ("identity", "national_id") -> PARSER_IDENTITY__NATIONAL_ID."""
     return _PREFIX + _DELIMITER.join(part.upper() for part in path)
-
-
-def identity_variable(detail: str) -> str:
-    """The variable that holds one of the owner's details (an Identity field)."""
-    return variable("identity", detail)
-
-
-def chosen_password_variable(institution: str) -> str:
-    """The variable for a password the owner chose at a bank, in place of its rule."""
-    return variable("pdf_passwords", institution)
 
 
 class IdentitySettings(BaseModel):
@@ -39,11 +27,8 @@ class IdentitySettings(BaseModel):
 
 
 class Settings(BaseSettings):
-    """Read from `PARSER_*` environment variables, nested keys split by `__`.
-
-    Only the environment: an env file is read only when its path is given (`Settings.load`), so that
-    tests and the image never pick up a developer's `.local/parser.env` (ADR 0006).
-    """
+    """Only the environment: an env file is read only when `Settings.load` is given one, so that tests and the
+    image never pick up a developer's `.local/parser.env` (ADR 0006)."""
 
     model_config = SettingsConfigDict(
         env_prefix=_PREFIX,
@@ -85,7 +70,7 @@ class Settings(BaseSettings):
         """The owner's details and chosen passwords. A chosen password for an institution no parser has
         is a typo that would otherwise go unnoticed, so it fails."""
         if unknown := sorted(set(self.pdf_passwords) - set(institutions)):
-            names = ", ".join(chosen_password_variable(institution) for institution in unknown)
+            names = ", ".join(variable("pdf_passwords", institution) for institution in unknown)
             raise ValueError(f"{names}: no parser has that institution; known are {sorted(institutions)}")
         national_id = self.identity.national_id
         return Passwords(
@@ -104,4 +89,4 @@ def _birth_date(secret: SecretStr | None) -> date | None:
         return date.fromisoformat(secret.get_secret_value())
     except ValueError:
         # Without the value: the message would print it.
-        raise ValueError(f"{identity_variable('birth_date')} must be YYYY-MM-DD") from None
+        raise ValueError(f"{variable('identity', 'birth_date')} must be YYYY-MM-DD") from None

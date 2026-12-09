@@ -6,8 +6,7 @@ from datetime import date
 
 
 class MissingDetailError(Exception):
-    """A bank's password rule needs a detail the deployment has not set: `detail` names the Identity field.
-    Which setting holds it is for the settings to say (`settings.identity_variable`)."""
+    """A bank's password rule needs a detail the deployment has not set: `detail` names the Identity field."""
 
     def __init__(self, detail: str) -> None:
         super().__init__(f"needs the owner's {detail}")
