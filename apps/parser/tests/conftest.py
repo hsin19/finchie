@@ -5,6 +5,7 @@ outside the temporary directory or opens a database fails the same way."""
 
 import ipaddress
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -85,6 +86,7 @@ def _refuse_the_network(event: str, args: tuple[object, ...]) -> None:
 _SOURCE = os.path.dirname(os.path.realpath(finchie_parser.__file__)) + os.sep
 _TEMP = os.path.realpath(tempfile.gettempdir()) + os.sep
 _WRITING = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT
+_BYTECODE = re.compile(r"\.pyc(\.\d+)?$")
 
 
 def _from_the_parser() -> bool:
@@ -103,8 +105,9 @@ def _refuse_state(event: str, args: tuple[object, ...]) -> None:
         if not isinstance(path, str | bytes | os.PathLike) or not isinstance(flags, int) or not flags & _WRITING:
             return
         name = os.fsdecode(path)
-        # Python's own bytecode cache, written as the parser's modules are imported.
-        if name.endswith(".pyc") or os.path.realpath(name).startswith(_TEMP) or not _from_the_parser():
+        # Python's own bytecode cache, written as the parser's modules are imported: to a temporary name
+        # (`.pyc.<number>`) first in a fresh checkout, then renamed.
+        if _BYTECODE.search(name) or os.path.realpath(name).startswith(_TEMP) or not _from_the_parser():
             return
         _refused.append(f"the parser wrote {name}")
         raise StateError(f"the parser wrote {name}, outside the temporary directory. {STATELESS}")

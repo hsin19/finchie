@@ -82,6 +82,15 @@ def test_opens_a_database():
 
 def test_writes_in_the_temporary_directory(tmp_path):
     as_the_parser(f"open({str(tmp_path / 'scratch')!r}, 'w').close()")
+
+
+def test_writes_its_bytecode_cache():
+    # As importing does in a fresh checkout: a temporary name first, renamed when written.
+    cache = Path(finchie_parser.__file__).parent / "__pycache__" / "probe.cpython-314.pyc.4490205424"
+    try:
+        as_the_parser(f"open({str(cache)!r}, 'wb').close()")
+    finally:
+        cache.unlink(missing_ok=True)
 """
 
 
@@ -104,6 +113,7 @@ def test_parser_code_that_keeps_state_fails_even_when_it_catches_the_refusal(tmp
     assert caught in run.stdout, run.stdout
     assert "FAILED test_keeping_state.py::test_opens_a_database - conftest.StateError" in run.stdout, run.stdout
     assert "PASSED test_keeping_state.py::test_writes_in_the_temporary_directory" in run.stdout, run.stdout
+    assert "PASSED test_keeping_state.py::test_writes_its_bytecode_cache" in run.stdout, run.stdout
     assert run.stdout.count("It opens no database and writes no file outside the temporary directory") >= 3
-    assert "3 failed, 1 passed" in run.stdout, run.stdout
+    assert "3 failed, 2 passed" in run.stdout, run.stdout
     assert not Path(finchie_parser.__file__).with_name("state.txt").exists()
