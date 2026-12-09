@@ -21,16 +21,13 @@ import (
 // wallet at MAX's own markets in NT$, as InTheGreenYet worked it out. Money comes and goes in NT$, through
 // a virtual account at a bank of MAX's.
 type MAX struct {
+	api
 	accessKey, secretKey string
-	baseURL              string
-	client               *http.Client
 }
 
 func NewMAX(accessKey, secretKey string, client *http.Client) *MAX {
-	return &MAX{accessKey: accessKey, secretKey: secretKey, baseURL: "https://max-api.maicoin.com", client: client}
+	return &MAX{api{"max", "https://max-api.maicoin.com", client}, accessKey, secretKey}
 }
-
-func (*MAX) Institution() string { return "max" }
 
 func (m *MAX) Fetch(ctx context.Context) (Snapshot, error) {
 	var accounts []struct {
@@ -50,7 +47,7 @@ func (m *MAX) Fetch(ctx context.Context) (Snapshot, error) {
 	var snapshot Snapshot
 	worth, priced := new(big.Rat), true
 	for _, a := range accounts {
-		amount, err := sum(string(a.Balance), string(a.Locked), string(a.Staked))
+		amount, err := sum(a.Balance, a.Locked, a.Staked)
 		if err != nil {
 			return Snapshot{}, fmt.Errorf("max %s: %w", a.Currency, err)
 		}
@@ -145,19 +142,15 @@ func maxPrice(prices map[string]*big.Rat, coin string) (*big.Rat, bool) {
 
 // prices are every market's last price, from the public v2 tickers: v3 wants the markets named.
 func (m *MAX) prices(ctx context.Context) (map[string]*big.Rat, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, m.baseURL+"/api/v2/tickers", nil)
-	if err != nil {
-		return nil, fmt.Errorf("max tickers: %w", err)
-	}
 	var tickers map[string]struct {
 		Last decimal `json:"last"`
 	}
-	if err := get(m.client, request, &tickers); err != nil {
-		return nil, fmt.Errorf("max: %w", err)
+	if err := m.get(ctx, "tickers", "/api/v2/tickers", nil, &tickers); err != nil {
+		return nil, err
 	}
 	prices := make(map[string]*big.Rat, len(tickers))
 	for market, t := range tickers {
-		last, err := quantity(string(t.Last))
+		last, err := quantity(t.Last)
 		if err != nil || last.Sign() <= 0 {
 			continue // a market that has not traded prices nothing
 		}
@@ -183,16 +176,7 @@ func (m *MAX) signed(ctx context.Context, path string, params map[string]any, in
 	payload := base64.StdEncoding.EncodeToString(raw)
 	mac := hmac.New(sha256.New, []byte(m.secretKey))
 	mac.Write([]byte(payload))
-
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, m.baseURL+path+"?"+query.Encode(), nil)
-	if err != nil {
-		return fmt.Errorf("max %s: %w", path, err)
-	}
-	request.Header.Set("X-MAX-ACCESSKEY", m.accessKey)
-	request.Header.Set("X-MAX-PAYLOAD", payload)
-	request.Header.Set("X-MAX-SIGNATURE", hex.EncodeToString(mac.Sum(nil)))
-	if err := get(m.client, request, into); err != nil {
-		return fmt.Errorf("max: %w", err)
-	}
-	return nil
+	return m.get(ctx, path, path+"?"+query.Encode(), map[string]string{
+		"X-MAX-ACCESSKEY": m.accessKey, "X-MAX-PAYLOAD": payload, "X-MAX-SIGNATURE": hex.EncodeToString(mac.Sum(nil)),
+	}, into)
 }

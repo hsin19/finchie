@@ -47,7 +47,7 @@ type Movement struct {
 	Unit string
 	// What crossed between the exchange and the other end, its fee apart: positive in, negative out.
 	Amount *big.Rat
-	// What the exchange took for it, in FeeUnit; nil when nothing.
+	// What the exchange took for it, in FeeUnit; zero or nil when nothing.
 	Fee     *big.Rat
 	FeeUnit string
 	// The chain's transaction, which the other end records too; empty for fiat.
@@ -190,6 +190,46 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[FetchArgs]) error {
 	return Store(ctx, w.pool, job.Args.Institution, at, snapshot, History{From: from, To: to, Movements: moves})
 }
 
+// api is what an adapter reads its exchange with.
+type api struct {
+	institution, baseURL string
+	client               *http.Client
+}
+
+func (a api) Institution() string { return a.institution }
+
+// get sends a GET to path with the headers that sign it, if any, and decodes a JSON reply; a reply that is
+// not 200 becomes an error with what the exchange said, never the request's headers, which carry the key.
+// what names the endpoint when no request can be made of it.
+func (a api) get(ctx context.Context, what, path string, header map[string]string, into any) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, a.baseURL+path, nil)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", a.institution, what, err)
+	}
+	for name, value := range header {
+		request.Header.Set(name, value)
+	}
+	response, err := a.client.Do(request)
+	if err != nil {
+		return fmt.Errorf("%s: GET %s: %w", a.institution, request.URL.Path, err)
+	}
+	defer func() { _ = response.Body.Close() }() // read-only: nothing to lose if closing fails
+	body, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
+	if err != nil {
+		return fmt.Errorf("%s: GET %s: read: %w", a.institution, request.URL.Path, err)
+	}
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: GET %s: %s: %s", a.institution, request.URL.Path, response.Status, detail(body))
+	}
+	// Amounts stay strings until read exactly (ADR 0004).
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(into); err != nil {
+		return fmt.Errorf("%s: GET %s: decode: %w", a.institution, request.URL.Path, err)
+	}
+	return nil
+}
+
 // decimal is an amount as an API prints it, a JSON string or number, kept as text until read exactly;
 // null is empty.
 type decimal string
@@ -211,29 +251,42 @@ func (d *decimal) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// quantity reads an amount the API prints as a decimal string; empty or absent is none.
-func quantity(s string) (*big.Rat, error) {
-	if s == "" {
+// quantity reads an amount exactly; empty or absent is none.
+func quantity(d decimal) (*big.Rat, error) {
+	if d == "" {
 		return new(big.Rat), nil
 	}
-	r, ok := new(big.Rat).SetString(s)
+	r, ok := new(big.Rat).SetString(string(d))
 	if !ok {
-		return nil, fmt.Errorf("amount %q is not a number", s)
+		return nil, fmt.Errorf("amount %q is not a number", d)
 	}
 	return r, nil
+}
+
+// sum adds up amounts exactly.
+func sum(amounts ...decimal) (*big.Rat, error) {
+	total := new(big.Rat)
+	for _, d := range amounts {
+		r, err := quantity(d)
+		if err != nil {
+			return nil, err
+		}
+		total.Add(total, r)
+	}
+	return total, nil
 }
 
 // movements are what an adapter reads of an exchange's deposits and withdrawals.
 type movements []Movement
 
-// add keeps m with its amount and fee read as the exchange prints them, the amount negated when it went
-// out and the fee taken as positive (Bitget prints it negative); label names m in an error.
+// add keeps m with its amount and fee read exactly, the amount negated when it went out and the fee taken
+// as positive (Bitget prints it negative); label names m in an error.
 func (moves *movements) add(label string, m Movement, amount, fee decimal, out bool) error {
 	var err error
-	if m.Amount, err = quantity(string(amount)); err != nil {
+	if m.Amount, err = quantity(amount); err != nil {
 		return fmt.Errorf("%s: %w", label, err)
 	}
-	if m.Fee, err = quantity(string(fee)); err != nil {
+	if m.Fee, err = quantity(fee); err != nil {
 		return fmt.Errorf("%s fee: %w", label, err)
 	}
 	if out {
@@ -245,43 +298,6 @@ func (moves *movements) add(label string, m Movement, amount, fee decimal, out b
 }
 
 func millis(t time.Time) string { return strconv.FormatInt(t.UnixMilli(), 10) }
-
-// sum adds up decimal strings exactly.
-func sum(values ...string) (*big.Rat, error) {
-	total := new(big.Rat)
-	for _, v := range values {
-		r, err := quantity(v)
-		if err != nil {
-			return nil, err
-		}
-		total.Add(total, r)
-	}
-	return total, nil
-}
-
-// get sends a request and decodes a JSON reply; a reply that is not 200 becomes an error with what the
-// exchange said, never the request's headers, which carry the key.
-func get(client *http.Client, request *http.Request, into any) error {
-	response, err := client.Do(request)
-	if err != nil {
-		return fmt.Errorf("%s %s: %w", request.Method, request.URL.Path, err)
-	}
-	defer func() { _ = response.Body.Close() }() // read-only: nothing to lose if closing fails
-	body, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
-	if err != nil {
-		return fmt.Errorf("%s %s: read: %w", request.Method, request.URL.Path, err)
-	}
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s %s: %s: %s", request.Method, request.URL.Path, response.Status, detail(body))
-	}
-	// Amounts stay strings until read exactly (ADR 0004).
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.UseNumber()
-	if err := decoder.Decode(into); err != nil {
-		return fmt.Errorf("%s %s: decode: %w", request.Method, request.URL.Path, err)
-	}
-	return nil
-}
 
 var title = regexp.MustCompile(`(?is)<title>([^<]*)</title>`)
 

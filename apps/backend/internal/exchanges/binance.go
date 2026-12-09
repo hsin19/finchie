@@ -18,16 +18,13 @@ import (
 // gives both the valuation and the holdings. Money comes and goes as fiat orders (a SWIFT transfer), coins
 // as deposits and withdrawals.
 type Binance struct {
+	api
 	apiKey, apiSecret string
-	baseURL           string
-	client            *http.Client
 }
 
 func NewBinance(apiKey, apiSecret string, client *http.Client) *Binance {
-	return &Binance{apiKey: apiKey, apiSecret: apiSecret, baseURL: "https://api.binance.com", client: client}
+	return &Binance{api{"binance", "https://api.binance.com", client}, apiKey, apiSecret}
 }
-
-func (*Binance) Institution() string { return "binance" }
 
 type binanceWallet struct {
 	WalletName    string  `json:"walletName"`
@@ -53,7 +50,7 @@ func (b *Binance) Fetch(ctx context.Context) (Snapshot, error) {
 	}
 	wallets := make([]wallet, 0, len(balances))
 	for _, w := range balances {
-		value, err := quantity(string(w.Balance))
+		value, err := quantity(w.Balance)
 		if err != nil {
 			return Snapshot{}, fmt.Errorf("binance %s: %w", w.WalletName, err)
 		}
@@ -62,7 +59,7 @@ func (b *Binance) Fetch(ctx context.Context) (Snapshot, error) {
 			listed.coins = map[string]*big.Rat{}
 		}
 		for _, a := range w.AssetBalances {
-			amount, err := sum(string(a.Free), string(a.Locked), string(a.Freeze), string(a.Withdrawing))
+			amount, err := sum(a.Free, a.Locked, a.Freeze, a.Withdrawing)
 			if err != nil {
 				return Snapshot{}, fmt.Errorf("binance %s %s: %w", w.WalletName, a.Asset, err)
 			}
@@ -186,20 +183,16 @@ func (b *Binance) Movements(ctx context.Context, from, to time.Time) ([]Movement
 
 // markets are every spot market's last price, from the public ticker.
 func (b *Binance) markets(ctx context.Context) (map[string]*big.Rat, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, b.baseURL+"/api/v3/ticker/price", nil)
-	if err != nil {
-		return nil, fmt.Errorf("binance ticker: %w", err)
-	}
 	var tickers []struct {
 		Symbol string  `json:"symbol"`
 		Price  decimal `json:"price"`
 	}
-	if err := get(b.client, request, &tickers); err != nil {
-		return nil, fmt.Errorf("binance: %w", err)
+	if err := b.get(ctx, "ticker", "/api/v3/ticker/price", nil, &tickers); err != nil {
+		return nil, err
 	}
 	markets := make(map[string]*big.Rat, len(tickers))
 	for _, t := range tickers {
-		if price, err := quantity(string(t.Price)); err == nil {
+		if price, err := quantity(t.Price); err == nil {
 			markets[t.Symbol] = price
 		}
 	}
@@ -213,14 +206,5 @@ func (b *Binance) signed(ctx context.Context, path string, query url.Values, int
 	encoded := query.Encode()
 	mac := hmac.New(sha256.New, []byte(b.apiSecret))
 	mac.Write([]byte(encoded))
-	target := b.baseURL + path + "?" + encoded + "&signature=" + hex.EncodeToString(mac.Sum(nil))
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-	if err != nil {
-		return fmt.Errorf("binance %s: %w", path, err)
-	}
-	request.Header.Set("X-MBX-APIKEY", b.apiKey)
-	if err := get(b.client, request, into); err != nil {
-		return fmt.Errorf("binance: %w", err)
-	}
-	return nil
+	return b.get(ctx, path, path+"?"+encoded+"&signature="+hex.EncodeToString(mac.Sum(nil)), map[string]string{"X-MBX-APIKEY": b.apiKey}, into)
 }

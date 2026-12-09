@@ -10,7 +10,7 @@ import (
 )
 
 func rat(s string) *big.Rat {
-	r, err := quantity(s)
+	r, err := quantity(decimal(s))
 	if err != nil {
 		panic(err)
 	}

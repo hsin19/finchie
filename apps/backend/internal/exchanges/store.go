@@ -137,13 +137,10 @@ func storeMovements(ctx context.Context, queries *dbq.Queries, accountID int64, 
 		}
 		changed = changed || rows > 0
 	}
-	if !changed {
-		return nil
+	if changed {
+		_, err = ledger.Relink(ctx, queries)
 	}
-	if _, err := ledger.Relink(ctx, queries); err != nil {
-		return err
-	}
-	return nil
+	return err
 }
 
 // exchangeLine is one line of a movement, its account and unit found when it is stored.
