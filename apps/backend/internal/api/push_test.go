@@ -18,7 +18,7 @@ import (
 )
 
 func TestADeviceSubscribesWithTheDeploymentsKeyAndATestPushReachesIt(t *testing.T) {
-	e, _ := newAPI(t, 1<<20)
+	e, _ := newAPI(t)
 	var received atomic.Int32
 	service := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		received.Add(1)
@@ -29,8 +29,8 @@ func TestADeviceSubscribesWithTheDeploymentsKeyAndATestPushReachesIt(t *testing.
 	push.Client = service.Client()
 	defer func() { push.Client = previous }()
 
-	settings := decode[Settings](t, get(t, e, "/api/settings"))
-	if settings.PushPublicKey == "" || decode[Settings](t, get(t, e, "/api/settings")).PushPublicKey != settings.PushPublicKey {
+	settings := fetch[Settings](t, e, "/api/settings")
+	if settings.PushPublicKey == "" || fetch[Settings](t, e, "/api/settings").PushPublicKey != settings.PushPublicKey {
 		t.Fatalf("pushPublicKey = %q, want one kept", settings.PushPublicKey)
 	}
 
@@ -40,20 +40,14 @@ func TestADeviceSubscribesWithTheDeploymentsKeyAndATestPushReachesIt(t *testing.
 	}
 	encode := base64.RawURLEncoding.EncodeToString
 	subscription := fmt.Sprintf(`{"endpoint": %q, "keys": {"p256dh": %q, "auth": %q}}`, service.URL+"/device", encode(key.PublicKey().Bytes()), encode(make([]byte, 16)))
-	if got := postJSON(t, e, "/api/push/subscribe", subscription); got.Code != http.StatusNoContent {
-		t.Fatalf("subscribe: %d %s", got.Code, got.Body)
-	}
-	if got := postJSON(t, e, "/api/push/subscribe", `{"endpoint": "http://push.example/1", "keys": {"p256dh": "k", "auth": "a"}}`); got.Code != http.StatusBadRequest {
-		t.Fatalf("subscribe over http: %d", got.Code)
-	}
+	post(t, e, http.StatusNoContent, "/api/push/subscribe", subscription)
+	post(t, e, http.StatusBadRequest, "/api/push/subscribe", `{"endpoint": "http://push.example/1", "keys": {"p256dh": "k", "auth": "a"}}`)
 
-	if got := decode[PushSent](t, postJSON(t, e, "/api/push/test", "")); got.Sent != 1 || received.Load() != 1 {
+	if got := decode[PushSent](t, post(t, e, http.StatusOK, "/api/push/test", "")); got.Sent != 1 || received.Load() != 1 {
 		t.Fatalf("test push sent %d, received %d; want 1", got.Sent, received.Load())
 	}
-	if got := postJSON(t, e, "/api/push/unsubscribe", fmt.Sprintf(`{"endpoint": %q}`, service.URL+"/device")); got.Code != http.StatusNoContent {
-		t.Fatalf("unsubscribe: %d", got.Code)
-	}
-	if got := decode[PushSent](t, postJSON(t, e, "/api/push/test", "")); got.Sent != 0 {
+	post(t, e, http.StatusNoContent, "/api/push/unsubscribe", fmt.Sprintf(`{"endpoint": %q}`, service.URL+"/device"))
+	if got := decode[PushSent](t, post(t, e, http.StatusOK, "/api/push/test", "")); got.Sent != 0 {
 		t.Fatalf("after unsubscribing, sent %d", got.Sent)
 	}
 }
