@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"cmp"
 	"fmt"
 	"math/big"
 	"slices"
@@ -75,33 +74,14 @@ func (l Lapsing) Soon(today time.Time) bool {
 // NextLapse is the soonest of an account's points to lapse from today on, of its lots by their program's
 // rule and what its newest reports say will lapse; nil when neither has any. The soonest wins: a report
 // may know of lapses the rule cannot place, points held from before the first bill. Of two on one day, the
-// reported one.
+// reported one, which comes first.
 func NextLapse(lots, reported []Lapsing, today time.Time) *Lapsing {
-	var ahead []Lapsing
-	for _, l := range lots {
-		if !l.By.Before(today) {
-			ahead = append(ahead, l)
-		}
-	}
-	ahead = append(ahead, reported...)
+	ahead := slices.Concat(reported, slices.DeleteFunc(slices.Clone(lots), func(l Lapsing) bool { return l.By.Before(today) }))
 	if len(ahead) == 0 {
 		return nil
 	}
-	next := slices.MinFunc(ahead, func(a, b Lapsing) int {
-		return cmp.Or(a.By.Compare(b.By), compareBool(a.Estimated, b.Estimated))
-	})
+	next := slices.MinFunc(ahead, func(a, b Lapsing) int { return a.By.Compare(b.By) })
 	return &next
-}
-
-func compareBool(a, b bool) int {
-	switch {
-	case a == b:
-		return 0
-	case a:
-		return 1
-	default:
-		return -1
-	}
 }
 
 // Shortfall is what a deposit account's newest balance in a unit lacks to cover the card bills its
@@ -154,9 +134,6 @@ const (
 	NoticeLapsing   NoticeKind = "lapsing"
 )
 
-// NoticeKinds are every kind, in the order to deal with them: money that may not be there in time first.
-var NoticeKinds = []NoticeKind{NoticeShortfall, NoticeDocument, NoticeGap, NoticeOverdue, NoticeLapsing}
-
 // Watched is what notices read of an account.
 type Watched struct {
 	ID         int64
@@ -189,46 +166,41 @@ type Notice struct {
 	Lapsing *Lapsing
 }
 
-// Notices is everything that needs the owner, in the order of NoticeKinds.
+// Notices is everything that needs the owner, in the order to deal with them: money that may not be
+// there in time first, then documents, gaps, overdue accounts, and points to lapse.
 func Notices(accounts []Watched, documents []TroubledDocument, today time.Time) []Notice {
-	var found []Notice
+	var shortfalls, troubled, gaps, overdue, lapsing []Notice
+	for _, d := range documents {
+		troubled = append(troubled, Notice{Kind: NoticeDocument, Document: &d, Key: fmt.Sprintf("document:%d:%s", d.ID, d.Status)})
+	}
 	for _, a := range accounts {
 		for _, s := range a.Shortfalls {
 			last := s.Debits[len(s.Debits)-1].DueDate
-			found = append(found, Notice{
+			shortfalls = append(shortfalls, Notice{
 				Kind: NoticeShortfall, AccountID: a.ID, Shortfall: &s,
 				Key: fmt.Sprintf("shortfall:%d:%s:%s:%s", a.ID, s.Unit, day(s.AsOf), day(last)),
 			})
 		}
-	}
-	for _, d := range documents {
-		found = append(found, Notice{Kind: NoticeDocument, Document: &d, Key: fmt.Sprintf("document:%d:%s", d.ID, d.Status)})
-	}
-	for _, a := range accounts {
 		for _, g := range a.Gaps {
-			found = append(found, Notice{
+			gaps = append(gaps, Notice{
 				Kind: NoticeGap, AccountID: a.ID, Gap: &g,
 				Key: fmt.Sprintf("gap:%d:%s:%s:%s", a.ID, g.Unit, day(g.From), day(g.To)),
 			})
 		}
-	}
-	for _, a := range accounts {
 		if a.Fresh.Overdue {
-			found = append(found, Notice{
+			overdue = append(overdue, Notice{
 				Kind: NoticeOverdue, AccountID: a.ID, Newest: a.Fresh.Newest,
 				Key: fmt.Sprintf("overdue:%d:%s", a.ID, day(a.Fresh.Newest)),
 			})
 		}
-	}
-	for _, a := range accounts {
 		if l := a.NextLapse; l != nil && l.Soon(today) {
-			found = append(found, Notice{
+			lapsing = append(lapsing, Notice{
 				Kind: NoticeLapsing, AccountID: a.ID, Lapsing: l,
 				Key: fmt.Sprintf("lapsing:%d:%s:%s", a.ID, l.Unit, day(l.By)),
 			})
 		}
 	}
-	return found
+	return slices.Concat(shortfalls, troubled, gaps, overdue, lapsing)
 }
 
 func day(t time.Time) string { return t.Format(time.DateOnly) }

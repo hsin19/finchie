@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math/big"
+	"slices"
 	"time"
 )
 
@@ -100,7 +101,7 @@ func WorkOutLots(bills []PointsBill, rule LapseRule) Lots {
 				held = append(held, Lot{By: by, Amount: gone.Neg(gone)})
 			}
 		}
-		held = nonEmpty(held)
+		held = slices.DeleteFunc(held, func(l Lot) bool { return l.Amount.Sign() <= 0 })
 		previous = bill.Closing
 	}
 	lots.Held = held
@@ -134,14 +135,4 @@ func total(lots []Lot) *big.Rat {
 		sum.Add(sum, l.Amount)
 	}
 	return sum
-}
-
-func nonEmpty(lots []Lot) []Lot {
-	kept := lots[:0]
-	for _, l := range lots {
-		if l.Amount.Sign() > 0 {
-			kept = append(kept, l)
-		}
-	}
-	return kept
 }

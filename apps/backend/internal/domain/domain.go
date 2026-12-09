@@ -189,15 +189,11 @@ func (k AccountKind) LineKinds() []LineKind {
 }
 
 // PriceSource is where a price came from (ADR 0020), as stored in prices.source: for showing it and for
-// clearing the owner's, never for picking which one counts.
+// clearing the owner's, never for picking which one counts. Besides these, a market's (twse, tpex) and an
+// exchange's institution (max, binance, bitget).
 type PriceSource string
 
 const (
-	SourceRates   PriceSource = "fawaz"
-	SourceTWSE    PriceSource = "twse"
-	SourceTPEx    PriceSource = "tpex"
-	SourceMAX     PriceSource = "max"
-	SourceBinance PriceSource = "binance"
-	SourceBitget  PriceSource = "bitget"
-	SourceOwner   PriceSource = "owner"
+	SourceRates PriceSource = "fawaz"
+	SourceOwner PriceSource = "owner"
 )
