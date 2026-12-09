@@ -13,6 +13,16 @@ task parser:run         # gRPC on :50051
 
 Settings are `PARSER_*` environment variables, the fields of `src/finchie_parser/settings.py`, and the standard `OTEL_*` ones (`telemetry.py`). `task parser:run` and `task parser:test-real` load `.local/parser.env`.
 
+## Fixing a parser
+
+- A statement that does not reconcile is reported, never made to: no number is adjusted to fit a check.
+- Edge cases wait for a real statement. A format guessed from a review or from reading the code (wrapped lines,
+  row types not seen yet, category fallbacks) is fixed only once a real statement fails to reconcile or to parse,
+  with that statement as the example: fix the parser, add a synthetic fixture test, see `task parser:test-real`
+  still pass (`task parser:sync-real` fetches every statement the deployment parsed into `.local/statements/`),
+  and parse the statement again (`r` on its page). Raise a case up front only when it would change data without
+  failing reconciliation.
+
 ## Adding a parser
 
 Beyond what the registry and the tests refuse:
