@@ -188,7 +188,6 @@ jobs:
           files: apps/parser/coverage.xml
           flags: parser
           disable_search: true
-          fail_ci_if_error: false
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -199,7 +198,6 @@ jobs:
           files: apps/parser/junit.xml
           flags: parser
           disable_search: true
-          fail_ci_if_error: false
 
   cli:
     name: CLI
@@ -240,7 +238,6 @@ jobs:
           files: apps/cli/coverage.xml
           flags: cli
           disable_search: true
-          fail_ci_if_error: false
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -251,7 +248,6 @@ jobs:
           files: apps/cli/junit.xml
           flags: cli
           disable_search: true
-          fail_ci_if_error: false
 
   backend:
     name: Backend
@@ -292,7 +288,6 @@ jobs:
           files: apps/backend/coverage.out
           flags: backend
           disable_search: true
-          fail_ci_if_error: false
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -303,7 +298,6 @@ jobs:
           files: apps/backend/junit.xml
           flags: backend
           disable_search: true
-          fail_ci_if_error: false
 
   web:
     name: Web
@@ -360,7 +354,6 @@ jobs:
           files: apps/web/coverage/lcov.info
           flags: web
           disable_search: true
-          fail_ci_if_error: false
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -371,7 +364,6 @@ jobs:
           files: apps/web/junit.xml
           flags: web
           disable_search: true
-          fail_ci_if_error: false
 
       - name: Build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -427,7 +419,6 @@ jobs:
           files: apps/mailbox/coverage/lcov.info
           flags: mailbox
           disable_search: true
-          fail_ci_if_error: false
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -438,7 +429,6 @@ jobs:
           files: apps/mailbox/junit.xml
           flags: mailbox
           disable_search: true
-          fail_ci_if_error: false
 
       # Bundles the Worker without deploying it: deploys are by hand (ADR 0010).
       - name: Build
