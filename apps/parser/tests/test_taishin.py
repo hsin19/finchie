@@ -129,8 +129,9 @@ Richart卡(原測試御璽) (卡號末四碼:1111)
     assert check(statement, "本期新增款項").balanced
 
 
-def test_taishin_reads_its_points_with_used_points_printed_negative() -> None:
-    parsed = parse(page_1=PAGE_1 + "\n" + POINTS)
+def test_taishin_reads_its_points_with_used_points_printed_negative_and_the_expiry_only_from_its_reminder() -> None:
+    promotion = "活動期間您有500點將於117/12/31到期前加碼回饋。"
+    parsed = parse(page_1=f"{PAGE_1}\n{promotion}\n{POINTS}")
     statement = card(parsed)
     points = account(statement, AccountKind.POINTS)
     assert points.balances == [Balance("台新Point(信用卡)", date(2026, 4, 7), D(129))]
@@ -138,18 +139,13 @@ def test_taishin_reads_its_points_with_used_points_printed_negative() -> None:
         ("台新Point(信用卡)", "新增回饋", LineKind.EARN, D(129)),
         ("台新Point(信用卡)", "本期使用點數/里數", LineKind.REDEEM, D(-2175)),
     ]
+    # Not the promotion's, worded alike.
     assert points.expiries == [Expiry("台新Point(信用卡)", D(129), date(2028, 1, 31))]
     # Two years, purged yearly at the end of the month the reminder dates: a year ends the month before.
     assert points.lapse_rules == [LapseRule("台新Point(信用卡)", purge_last_month=12, purge_years=2)]
     assert [c.name for c in statement.checks] == ["本期新增款項", "台新Point(信用卡)"]
     assert statement.balanced
     assert parsed.warnings == []
-
-
-def test_taishin_takes_the_expiry_only_from_its_reminder() -> None:
-    promotion = "活動期間您有500點將於117/12/31到期前加碼回饋。\n"
-    expiries = account(card(parse(page_1=PAGE_1 + "\n" + promotion + POINTS)), AccountKind.POINTS).expiries
-    assert [(e.amount, e.by) for e in expiries] == [(D(129), date(2028, 1, 31))]
 
 
 def test_taishin_reads_each_column_with_figures_as_a_program_under_its_name_of_the_time() -> None:

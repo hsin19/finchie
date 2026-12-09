@@ -101,20 +101,15 @@ def test_cathay_reads_fees_without_country_or_currency_and_foreign_refunds_and_f
     assert statement.balanced
 
 
-def test_cathay_reads_payments_whose_description_has_digits() -> None:
-    parsed = parse(PAYMENTS_PAGE)
-    payments = [(x.description, x.amount) for x in card(parsed).accounts[0].lines if x.kind is LineKind.PAYMENT]
-    assert payments == [("本行自動扣繳", D(-500)), ("ATM轉帳 822", D(-1000))]
-    assert check(card(parsed), "繳款小計").balanced
-    assert parsed.warnings == []
-
-
-def test_cathay_checks_payments_against_the_printed_subtotal_on_their_own() -> None:
-    parsed = parse(PAYMENTS_PAGE.replace("繳款小計 -1,500", "繳款小計 -2,000"))
+@pytest.mark.parametrize("subtotal", ["-1,500", "-2,000"])
+def test_cathay_reads_payments_whose_description_has_digits_and_checks_them_on_their_own(subtotal: str) -> None:
+    parsed = parse(PAYMENTS_PAGE.replace("繳款小計 -1,500", f"繳款小計 {subtotal}"))
     statement = card(parsed)
-    assert check(statement, "繳款小計") == Check("繳款小計", "TWD", D(-1500), D(-2000))
-    assert not statement.balanced
-    # The new charges still balance: payments are not part of them.
+    payments = [(x.description, x.amount) for x in statement.accounts[0].lines if x.kind is LineKind.PAYMENT]
+    assert payments == [("本行自動扣繳", D(-500)), ("ATM轉帳 822", D(-1000))]
+    assert check(statement, "繳款小計") == Check("繳款小計", "TWD", D(-1500), D(subtotal.replace(",", "")))
+    assert statement.balanced is (subtotal == "-1,500")
+    # The new charges balance either way: payments are not part of them.
     assert check(statement, "本期消費").balanced
     assert parsed.warnings == []
 
