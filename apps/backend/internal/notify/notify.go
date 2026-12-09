@@ -252,13 +252,13 @@ func factsOf(n domain.Notice, today time.Time) Facts {
 			Lacks: numeric.Exact(s.Lacks), Debits: make([]Debit, 0, len(s.Debits)),
 		}
 		for _, b := range s.Debits {
-			shortfall.Debits = append(shortfall.Debits, DebitOf(b))
+			shortfall.Debits = append(shortfall.Debits, debitOf(b))
 		}
 		facts.Shortfall = &shortfall
 	case n.Gap != nil:
 		facts.Gap = &Gap{Unit: n.Gap.Unit, From: day(n.Gap.From), To: day(n.Gap.To), Unseen: numeric.Exact(n.Gap.Unseen)}
 	case n.Lapsing != nil:
-		l := LapsingOf(*n.Lapsing, today)
+		l := lapsingOf(*n.Lapsing, today)
 		facts.Lapsing = &l
 	default:
 		facts.Newest = day(n.Newest)
@@ -266,8 +266,8 @@ func factsOf(n domain.Notice, today time.Time) Facts {
 	return facts
 }
 
-// DebitOf is a card bill as an account's autopay takes it.
-func DebitOf(b domain.CardBill) Debit {
+// debitOf is a card bill as an account's autopay takes it.
+func debitOf(b domain.CardBill) Debit {
 	d := Debit{StatementID: b.ID, Institution: b.Institution, DueDate: day(b.DueDate), Unit: b.Unit, Amount: numeric.Exact(b.TotalDue)}
 	if !b.PaidOn.IsZero() {
 		d.PaidOn = day(b.PaidOn)
@@ -275,8 +275,8 @@ func DebitOf(b domain.CardBill) Debit {
 	return d
 }
 
-// LapsingOf is points to lapse, as shown on today.
-func LapsingOf(l domain.Lapsing, today time.Time) Lapsing {
+// lapsingOf is points to lapse, as shown on today.
+func lapsingOf(l domain.Lapsing, today time.Time) Lapsing {
 	return Lapsing{Unit: l.Unit, Amount: numeric.Exact(l.Amount), By: day(l.By), Estimated: l.Estimated, Soon: l.Soon(today)}
 }
 

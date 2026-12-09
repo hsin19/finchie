@@ -17,7 +17,6 @@ import (
 	"github.com/hsin19/finchie/apps/backend/internal/db/dbq"
 	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	"github.com/hsin19/finchie/apps/backend/internal/ledger"
-	"github.com/hsin19/finchie/apps/backend/internal/notify"
 	"github.com/hsin19/finchie/apps/backend/internal/numeric"
 	"github.com/hsin19/finchie/apps/backend/internal/taipei"
 )
@@ -113,7 +112,7 @@ func toAccount(a ledger.AccountNow, today time.Time) Account {
 		account.Worth, account.WorthFrom = ptr(numeric.Cents(standing.Worth)), ptr(WorthFrom(standing.WorthFrom))
 	}
 	if next := a.NextLapse(today); next != nil {
-		account.NextLapse = ptr(toNextLapse(notify.LapsingOf(*next, today)))
+		account.NextLapse = ptr(toNextLapse(*next, today))
 	}
 	return account
 }
@@ -150,7 +149,8 @@ func pointsLots(programs []ledger.ProgramLots) ([]PointsLot, []LapsedPoints) {
 	return lots, lapsed
 }
 
-// toShortfall shows a shortfall as notifications store it (notify.Facts), so the two read alike.
+// toShortfall, toDebit, and toNextLapse show what notifications store too (notify.Facts):
+// TestANoticeReadsAsItsAccountShowsIt keeps the two alike.
 func toShortfall(s domain.Shortfall) Shortfall {
 	return Shortfall{
 		Unit: s.Unit, AsOf: openapi_types.Date{Time: s.AsOf}, Balance: numeric.Exact(s.Balance),
@@ -158,27 +158,19 @@ func toShortfall(s domain.Shortfall) Shortfall {
 	}
 }
 
-// toDebit shows a bill as notifications store it (notify.DebitOf).
 func toDebit(bill domain.CardBill) Debit {
-	d := notify.DebitOf(bill)
-	debit := Debit{StatementId: d.StatementID, Institution: d.Institution, DueDate: dateOf(d.DueDate), Unit: d.Unit, Amount: d.Amount}
-	if d.PaidOn != "" {
-		debit.PaidOn = ptr(dateOf(d.PaidOn))
+	debit := Debit{
+		StatementId: bill.ID, Institution: bill.Institution, DueDate: openapi_types.Date{Time: bill.DueDate}, Unit: bill.Unit,
+		Amount: numeric.Exact(bill.TotalDue),
+	}
+	if !bill.PaidOn.IsZero() {
+		debit.PaidOn = &openapi_types.Date{Time: bill.PaidOn}
 	}
 	return debit
 }
 
-func toNextLapse(l notify.Lapsing) NextLapse {
-	return NextLapse{Unit: l.Unit, Amount: l.Amount, By: dateOf(l.By), Estimated: l.Estimated, Soon: l.Soon}
-}
-
-// dateOf reads a date notify wrote.
-func dateOf(day string) openapi_types.Date {
-	t, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		panic(fmt.Sprintf("notify wrote a date as %q", day))
-	}
-	return openapi_types.Date{Time: t}
+func toNextLapse(l domain.Lapsing, today time.Time) NextLapse {
+	return NextLapse{Unit: l.Unit, Amount: numeric.Exact(l.Amount), By: openapi_types.Date{Time: l.By}, Estimated: l.Estimated, Soon: l.Soon(today)}
 }
 
 // readPositions works out a securities account's positions (domain.Positions) from its balances' history,
