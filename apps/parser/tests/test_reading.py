@@ -44,15 +44,15 @@ def test_email_shows_headers_html_body_with_inline_images_and_its_attachments() 
         ("帳單_11511.pdf", "application/pdf", False),
         ("slip.html", "text/html", False),
     ]
-    assert opens_without_password(document.files[0].data)
-    assert document.files[1].data == b"<html>slip</html>"
+    assert opens_without_password(document.files[0].content)
+    assert document.files[1].content == b"<html>slip</html>"
 
 
 def test_a_pdf_none_of_the_claiming_parsers_passwords_opens_comes_back_locked_as_received() -> None:
     pdf = blank_pdf("secret")
     document = opened(statement_email(pdf), ["wrong"])
     assert document.files[0].locked
-    assert document.files[0].data == pdf
+    assert document.files[0].content == pdf
 
 
 def test_a_pdf_in_an_email_no_parser_claims_is_opened_only_without_a_password() -> None:
@@ -84,7 +84,7 @@ def test_plain_text_email_has_a_text_body() -> None:
 
 def test_corrupt_pdf_is_shown_as_it_arrived() -> None:
     document = opened(email_with(("broken.pdf", "application/pdf", b"%PDF-1.7 truncated")))
-    assert document.files[0].data == b"%PDF-1.7 truncated"
+    assert document.files[0].content == b"%PDF-1.7 truncated"
     assert not document.files[0].locked
 
 
@@ -148,7 +148,7 @@ def test_a_text_part_with_a_file_name_is_an_attachment_even_marked_inline() -> N
     document = opened(message.as_bytes())
     assert document.email.text.strip() == "Your statement is attached."
     assert document.email.html == ""
-    assert [(f.filename, f.content_type, f.data) for f in document.files] == [
+    assert [(f.filename, f.content_type, f.content) for f in document.files] == [
         ("statement.html", "text/html", b"<p>statement</p>")
     ]
 

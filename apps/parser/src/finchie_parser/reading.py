@@ -27,7 +27,7 @@ MAX_INLINED_BYTES = 8 * 1024 * 1024
 class File:
     filename: str
     content_type: str
-    data: bytes
+    content: bytes
     locked: bool = False
     primary: bool = False
 
@@ -99,7 +99,7 @@ def _open_pdfs(mail: Mail, files: list[File], passwords: Passwords, parsers: Seq
     none is."""
     indexes = [i for i, f in enumerate(files) if f.content_type == PDF]
     opened = list(files)
-    with PdfSet([Attachment(files[i].filename, files[i].data) for i in indexes], passwords) as pdfs:
+    with PdfSet([Attachment(files[i].filename, files[i].content) for i in indexes], passwords) as pdfs:
         match select_statement(mail, pdfs, parsers):
             case Found(primary, parser) | Locked(primary, parser):
                 pass
@@ -107,7 +107,7 @@ def _open_pdfs(mail: Mail, files: list[File], passwords: Passwords, parsers: Seq
                 primary = 0
         for n, i in enumerate(indexes):
             try:
-                opened[i] = dataclasses.replace(files[i], data=pdfs.decrypted(n, parser), primary=n == primary)
+                opened[i] = dataclasses.replace(files[i], content=pdfs.decrypted(n, parser), primary=n == primary)
             except PasswordRequiredError:
                 opened[i] = dataclasses.replace(files[i], locked=True, primary=n == primary)
             except InvalidDocumentError:
