@@ -36,10 +36,3 @@ The deployment sits behind Cloudflare Access (ADR 0008). Agents get a service to
 
 Leaked, the token reads the ledger until it is revoked or its secret rotated.
 
-## For agents
-
-[`.agents/skills/finchie/SKILL.md`](../../.agents/skills/finchie/SKILL.md) is the skill for this CLI; an agent working in this repository finds it by itself. To have it in every project on a machine:
-
-```sh
-npx skills add hsin19/finchie --skill finchie -g
-```

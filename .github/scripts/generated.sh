@@ -6,7 +6,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 snapshot() {
-  # Regular files only: a link to a folder (.claude/skills) has no content of its own.
+  # Regular files only: a link has no content of its own.
   git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' file; do
     [[ -f $file && ! -L $file ]] && printf '%s\0' "$file"
   done | xargs -0 shasum | sort -k2

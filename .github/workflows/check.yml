@@ -219,8 +219,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: task cli:lint
 
-      # The tests read apps/backend/api/openapi.yaml, whose every operation has to make a command, and
-      # .agents/skills/finchie/SKILL.md, whose every command and option has to be one.
+      # The tests read apps/backend/api/openapi.yaml, whose every operation has to make a command.
       - name: Tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: task cli:test
