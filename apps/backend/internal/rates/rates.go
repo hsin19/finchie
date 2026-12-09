@@ -8,9 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"net/http"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -29,9 +30,6 @@ var Feeds = []string{
 	"https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/twd.json",
 	"https://latest.currency-api.pages.dev/v1/currencies/twd.json",
 }
-
-// Source names the feed's prices.
-const Source = domain.SourceRates
 
 // FetchArgs is the periodic job that keeps today's rates.
 type FetchArgs struct{}
@@ -64,7 +62,7 @@ func (w *Worker) Work(ctx context.Context, _ *river.Job[FetchArgs]) error {
 			errs = append(errs, fmt.Errorf("%s: %w", url, err))
 			continue
 		}
-		if err := ledger.StorePrices(ctx, dbq.New(w.pool), Source, domain.Money, prices); err != nil {
+		if err := ledger.StorePrices(ctx, dbq.New(w.pool), domain.SourceRates, domain.Money, prices); err != nil {
 			return fmt.Errorf("store rates: %w", err)
 		}
 		return nil
@@ -108,14 +106,9 @@ func parse(body feed) ([]ledger.Price, error) {
 	if err != nil {
 		return nil, fmt.Errorf("date %q: %w", body.Date, err)
 	}
-	units := make([]string, 0, len(body.TWD))
-	for unit := range body.TWD {
-		units = append(units, unit)
-	}
-	sort.Strings(units)
 	asOf := taipei.At(day, 0, 0)
-	prices := make([]ledger.Price, 0, len(units))
-	for _, unit := range units {
+	var prices []ledger.Price
+	for _, unit := range slices.Sorted(maps.Keys(body.TWD)) {
 		// The feed prints a tiny rate in exponent notation (BTC: 4.0260888e-7), read exactly all the same.
 		// A unit priced at zero (or a value that is no number) cannot be divided by: left out.
 		r, ok := new(big.Rat).SetString(body.TWD[unit].String())

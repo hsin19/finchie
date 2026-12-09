@@ -17,21 +17,15 @@ const maxPlaces = 40
 // notation (a NUMERIC parses neither 4.0260888e-7 nor a fraction), and for their sums and products,
 // which are decimals too; anything else, such as a third, is an error.
 func FromRat(r *big.Rat) (pgtype.Numeric, error) {
-	places := 0
-	scaled := new(big.Rat).Set(r)
-	ten := big.NewRat(10, 1)
-	for !scaled.IsInt() {
-		if places == maxPlaces {
-			return pgtype.Numeric{}, fmt.Errorf("%s is no decimal", r.String())
-		}
-		scaled.Mul(scaled, ten)
-		places++
+	n, exact := places(r)
+	if !exact {
+		return pgtype.Numeric{}, fmt.Errorf("%s is no decimal", r.String())
 	}
-	var n pgtype.Numeric
-	if err := n.Scan(r.FloatString(places)); err != nil {
+	var number pgtype.Numeric
+	if err := number.Scan(r.FloatString(n)); err != nil {
 		return pgtype.Numeric{}, fmt.Errorf("numeric %s: %w", r.String(), err)
 	}
-	return n, nil
+	return number, nil
 }
 
 // ToRat reads a NUMERIC exactly; nil for NULL. A stored amount is always finite (ingest refuses NaN and
@@ -40,15 +34,10 @@ func ToRat(n pgtype.Numeric) *big.Rat {
 	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
 		return nil
 	}
-	r := new(big.Rat).SetInt(n.Int)
-	if n.Exp == 0 {
-		return r
+	if n.Exp >= 0 {
+		return new(big.Rat).SetInt(scaled(n, 0))
 	}
-	factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(absInt32(n.Exp))), nil)
-	if n.Exp > 0 {
-		return r.Mul(r, new(big.Rat).SetInt(factor))
-	}
-	return r.Quo(r, new(big.Rat).SetInt(factor))
+	return new(big.Rat).SetFrac(n.Int, pow10(-n.Exp))
 }
 
 // String renders a NUMERIC exactly as Postgres stores it ("780.00", "-6553"); empty for NULL.
@@ -70,8 +59,7 @@ func Add(a, b pgtype.Numeric) pgtype.Numeric {
 		return b
 	}
 	exp := min(a.Exp, b.Exp)
-	sum := new(big.Int).Add(scaled(a, exp), scaled(b, exp))
-	return pgtype.Numeric{Int: sum, Exp: exp, Valid: true}
+	return pgtype.Numeric{Int: new(big.Int).Add(scaled(a, exp), scaled(b, exp)), Exp: exp, Valid: true}
 }
 
 // Zero is the NUMERIC 0.
@@ -93,27 +81,29 @@ func FromText(text string) (pgtype.Numeric, error) {
 
 // Exact renders a decimal with the places it needs and no more ("100", "-0.5").
 func Exact(r *big.Rat) string {
-	places := 0
-	scaled := new(big.Rat).Set(r)
-	for !scaled.IsInt() && places < maxPlaces {
-		scaled.Mul(scaled, big.NewRat(10, 1))
-		places++
-	}
-	return r.FloatString(places)
+	n, _ := places(r)
+	return r.FloatString(n)
 }
 
 // Cents renders r rounded to two places, as worth and cost are shown.
 func Cents(r *big.Rat) string { return r.FloatString(2) }
 
-// scaled returns n's digits as an integer count of 10^exp, for exp <= n.Exp.
-func scaled(n pgtype.Numeric, exp int32) *big.Int {
-	factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(n.Exp-exp)), nil)
-	return new(big.Int).Mul(n.Int, factor)
+// places is how many decimal places r needs, up to maxPlaces; not exact when that is too few.
+func places(r *big.Rat) (n int, exact bool) {
+	for scaled := new(big.Rat).Set(r); !scaled.IsInt(); n++ {
+		if n == maxPlaces {
+			return n, false
+		}
+		scaled.Mul(scaled, big.NewRat(10, 1))
+	}
+	return n, true
 }
 
-func absInt32(v int32) int32 {
-	if v < 0 {
-		return -v
-	}
-	return v
+// scaled returns n's digits as an integer count of 10^exp, for exp <= n.Exp.
+func scaled(n pgtype.Numeric, exp int32) *big.Int {
+	return new(big.Int).Mul(n.Int, pow10(n.Exp-exp))
+}
+
+func pow10(exp int32) *big.Int {
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(exp)), nil)
 }
