@@ -60,6 +60,9 @@ func start() (*pgxpool.Pool, error) {
 	// The container is removed by testcontainers' reaper when the test binary exits.
 	container, err := postgres.Run(ctx, image,
 		postgres.WithDatabase("finchie"),
+		// As the homelab's: the deployment's Database Observability reads the queries it explains from
+		// pg_stat_statements, and a test of the dbq queries reproduces that.
+		testcontainers.WithCmdArgs("-c", "shared_preload_libraries=pg_stat_statements"),
 		testcontainers.WithWaitStrategy(wait.ForListeningPort("5432/tcp").WithStartupTimeout(60*time.Second)),
 	)
 	if err != nil {

@@ -23,7 +23,8 @@ import type { LayoutLoad } from "./$types";
 // (ADR 0007).
 export const ssr = false;
 
-/** As many as the API gives in one response. */
+/** As many as the API gives in one response: the layout's statements and documents are the newest this many, a
+ * window, never a complete list to join against. A page showing one statement or document loads it itself. */
 const WINDOW = 500;
 
 // The deployment's settings do not change while the app is open: loaded once, not with the ledger.

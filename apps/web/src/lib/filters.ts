@@ -22,6 +22,7 @@ import {
     institution,
 } from "#lib/institutions.js";
 import { isKind } from "#lib/kinds.js";
+import { wholeNumber } from "#lib/numbers.js";
 import { resolve } from "$app/paths";
 import type { ReadonlyURLSearchParams } from "$app/state";
 import type { ResolvedPathname } from "$app/types";
@@ -61,7 +62,7 @@ export function readFilters(params: ReadonlyURLSearchParams): Filters {
         overseas: params.get("overseas") === "1",
         hideTransfers: params.getAll("hide").includes("transfers"),
         sort: SORTS.find(s => s === sort) ?? "newest",
-        page: Math.max(1, Math.floor(Number(params.get("page"))) || 1),
+        page: Math.max(1, wholeNumber(params.get("page")) || 1),
     };
 }
 

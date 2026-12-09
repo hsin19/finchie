@@ -25,8 +25,8 @@ type Config struct {
 	MaxUploadMB      int    `env:"MAX_UPLOAD_MB" envDefault:"32"`
 	LogFormat        string `env:"LOG_FORMAT" envDefault:"json"`
 	// Cloudflare Access (ADR 0008): the team domain (https://<team>.cloudflareaccess.com) and the
-	// application's AUD tag. Set both and every request but /healthz needs a valid Access token;
-	// leave both empty for local development.
+	// application's AUD tag (not a secret). Set both and every request but /healthz needs a valid Access
+	// token; leave both empty for local development.
 	AccessTeamDomain string `env:"ACCESS_TEAM_DOMAIN"`
 	AccessAudience   string `env:"ACCESS_AUD"`
 	// The Client ID of the Access service token the owner's agents use (apps/cli): it may read

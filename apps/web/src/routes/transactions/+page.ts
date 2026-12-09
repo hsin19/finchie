@@ -14,6 +14,7 @@ import {
     transactionsQueryHref,
     withChanges,
 } from "#lib/filters.js";
+import { wholeNumber } from "#lib/numbers.js";
 import {
     defer,
     valueOf,
@@ -38,7 +39,7 @@ export const load = (async ({ fetch, url, parent, depends }) => {
             kind: kinds.length > 0 ? kinds : undefined,
             institution: institution || undefined,
             card: card || undefined,
-            account: account ? Number(account) : undefined,
+            account: account ? wholeNumber(account) : undefined,
             query: q || undefined,
             overseas: overseas || undefined,
             hideTransfers: hideTransfers || undefined,

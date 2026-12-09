@@ -41,7 +41,7 @@ export default defineConfig({
         coverage: {
             provider: "v8",
             include: ["src/**/*.{ts,svelte}"],
-            exclude: ["src/**/*.{test,spec}.ts", "src/**/*.d.ts"],
+            exclude: ["src/**/*.{test,spec}.ts", "src/**/*.d.ts", "src/lint/"],
             // Paths from the repository root: apps/mailbox has a src/ of its own.
             reporter: ["text-summary", ["lcovonly", { projectRoot: "../.." }]],
         },

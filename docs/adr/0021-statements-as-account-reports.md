@@ -14,6 +14,8 @@ Check                  name, unit, computed, stated, balanced
 CardBill               due_date, currency, total_due
 ```
 
+(`ParseDocumentResponse` has since gained `sent_at`, when the bank sent the e-mail (ADR 0026); `proto/finchie/parser/v2/parser.proto` has every field.)
+
 (`AccountReport` has since gained `lapse_rules[]`, each points program's lapse rule: ADR 0019. `Statement` has gained `period_end`, the last day it lists every line of, apart from the closing date its balances are as of: ADR 0026.)
 
 - **One shape.** The backend already turned the three kinds into this shape before storing them; the contract now carries it, so there is one converter instead of three, and a new source (a loan statement, ADR 0022) is one more `AccountReport.kind`, not a new message.

@@ -55,18 +55,54 @@ tasks:
     cmds:
       - '{{.BUF}} breaking --against ".git#ref={{.AGAINST}}"'
 
+  generated:
+    desc: Regenerate all generated code and fail if any of it changed (stale or edited by hand)
+    cmds:
+      - .github/scripts/generated.sh proto backend:generate parser:generate web:generate
+
+  history:
+    desc: Fail on commit subjects that are not Conventional Commits with this repository's scopes, and on changes to migrations already on BASE (default the upstream branch, else origin/main)
+    vars:
+      # A var of the task's own would override BASE=<ref> given on the command line, as CI gives it.
+      BASE: '{{.BASE | default ""}}'
+    cmds:
+      # Both, so one run reports every failure.
+      - |
+        base="{{.BASE}}"
+        if [ -z "$base" ]; then
+          base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)
+        fi
+        status=0
+        .github/scripts/commits.sh "$base" || status=1
+        .github/scripts/migrations.sh "$base" || status=1
+        exit $status
+
+  adrs:
+    desc: Fail when docs/adr/ breaks its numbering or README.md's list of ADRs leaves one out
+    cmds:
+      - .github/scripts/adrs.sh
+
+  private:
+    desc: Fail on files that look like the owner's statements or details (ADR 0006)
+    cmds:
+      - .github/scripts/private.sh
+
   shellcheck:
     desc: Lint the repository's shell scripts
     cmds:
       - shellcheck .github/scripts/*.sh apps/parser/scripts/*.sh
 
   check:
-    desc: Everything CI runs, except the generated-code check (it needs a clean working tree)
+    desc: Everything CI runs
     cmds:
       - task: proto:check
+      - task: generated
       - task: parser:check
       - task: backend:check
       - task: web:check
       - task: mailbox:check
       - task: cli:check
       - task: shellcheck
+      - task: private
+      - task: adrs
+      - task: history

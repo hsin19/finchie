@@ -1,7 +1,7 @@
 name: Check
 
-# The one definition of "is this tree good": proto contracts, generated code, and lint + tests for each
-# service. pr.yml and release.yml call it, so PRs and releases meet the same bar. main has no deploy
+# The one definition of "is this tree good": proto contracts, generated code, commit subjects and applied
+# migrations, and lint + tests for each service. pr.yml and release.yml call it, so PRs and releases meet the same bar. main has no deploy
 # workflow, so pushes to main run it here as well. Every check runs through Task, the same commands as
 # locally (`task check`).
 on:
@@ -71,6 +71,56 @@ jobs:
         env:
           AGAINST: ${{ steps.baseline.outputs.ref }}
 
+  history:
+    name: Commits and migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Every commit since the baseline, which a shallow clone leaves out.
+          fetch-depth: 0
+
+      # A PR's commits against the main it merges into: the first parent of the merge commit checked out, which
+      # is main as GitHub merged it, however far main moved after the event. A push to main's against the
+      # commit before it, fetched if a force push left it out of the clone. A release tag's commits, and a run
+      # by hand, were checked when they reached main.
+      - name: Find the baseline
+        id: baseline
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            pull_request:*)
+              if git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+                echo "ref=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+              else
+                echo "ref=$PR_BASE" >> "$GITHUB_OUTPUT"
+              fi ;;
+            push:refs/heads/main)
+              if [[ "$BEFORE" =~ ^0+$ ]]; then
+                echo "New branch: no baseline"
+              elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags origin "$BEFORE"; then
+                echo "ref=$BEFORE" >> "$GITHUB_OUTPUT"
+              else
+                echo "::warning::$BEFORE is gone from the remote (a force push): commits and migrations not checked"
+              fi ;;
+            *)
+              echo "No baseline" ;;
+          esac
+
+      - name: Setup Task
+        if: ${{ steps.baseline.outputs.ref != '' }}
+        uses: go-task/setup-task@v2
+
+      - name: Commit subjects and applied migrations
+        if: ${{ steps.baseline.outputs.ref != '' }}
+        run: task history BASE="$BASE"
+        env:
+          BASE: ${{ steps.baseline.outputs.ref }}
+
   generated:
     name: Generated code is committed
     runs-on: ubuntu-24.04
@@ -94,17 +144,9 @@ jobs:
       - name: Setup Task
         uses: go-task/setup-task@v2
 
-      - name: Regenerate
-        run: task proto backend:generate parser:generate
-
-      - name: Compare with the commit
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git status --short
-            git diff
-            echo "::error::Generated code is stale: run 'task proto backend:generate parser:generate' and commit the result"
-            exit 1
-          fi
+      # The web app's API types are the web job's: generating them needs its dependencies.
+      - name: Regenerate and compare with the commit
+        run: .github/scripts/generated.sh proto backend:generate parser:generate
 
   parser:
     name: Parser
@@ -185,8 +227,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: task cli:lint
 
-      # The tests read apps/backend/api/openapi.yaml, whose every operation has to make a command, and
-      # .agents/skills/finchie/SKILL.md, whose every command and option has to be one.
+      # The tests read apps/backend/api/openapi.yaml, whose every operation has to make a command.
       - name: Tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: task cli:test
@@ -301,12 +342,7 @@ jobs:
       # One step per check, gated on `!cancelled()`, so a single run reports every failure.
       - name: API types match the OpenAPI spec
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          task web:generate
-          if ! git diff --exit-code -- apps/web/src/lib/api/schema.d.ts; then
-            echo "::error::apps/web/src/lib/api/schema.d.ts is stale: run 'task web:generate' and commit the result"
-            exit 1
-          fi
+        run: .github/scripts/generated.sh web:generate
 
       - name: Lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -410,7 +446,7 @@ jobs:
         run: task mailbox:build
 
   scripts:
-    name: Shell scripts
+    name: Shell scripts and private data
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -423,3 +459,11 @@ jobs:
       # shellcheck ships with the ubuntu runner image.
       - name: ShellCheck
         run: task shellcheck
+
+      - name: No statements or national IDs (ADR 0006)
+        if: ${{ !cancelled() }}
+        run: task private
+
+      - name: ADRs numbered and listed in README.md
+        if: ${{ !cancelled() }}
+        run: task adrs

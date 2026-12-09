@@ -3,6 +3,7 @@ linters:
   enable:
     - bodyclose
     - errorlint
+    - forbidigo
     - gocritic
     - gosec
     - misspell
@@ -11,6 +12,12 @@ linters:
     - unconvert
     - wrapcheck
   settings:
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^.*\.(Exec|Query|QueryRow|SendBatch|CopyFrom)$
+          pkg: ^github\.com/jackc/pgx/v5(/pgxpool|/pgconn)?$
+          msg: "SQL lives in internal/db/queries/*.sql for sqlc (then `task backend:generate`), not in Go strings; only backup and testdb, which build statements from identifiers, may send SQL themselves"
     revive:
       enable-default-rules: true
       rules:
@@ -25,6 +32,11 @@ linters:
         - github.com/riverqueue/river*
   exclusions:
     generated: strict
+    rules:
+      # Tests check the database directly; backup and testdb build statements from table names.
+      - path: (_test\.go$|^internal/backup/|^internal/testdb/)
+        linters: [forbidigo]
+        text: "SQL lives in"
     paths:
       - internal/gen
       - internal/db/dbq

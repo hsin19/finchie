@@ -1,3 +1,5 @@
+import { wholeNumber } from "#lib/numbers.js";
+
 // Signing in is Cloudflare Access's job, at the edge (ADR 0008), and its session ends after a month.
 // From then on Access answers every request with a redirect to its login page, which only a page load
 // can follow. Installed to a home screen, the app stays open for weeks and has no reload button, so it
@@ -50,7 +52,7 @@ export function reloader({
         try {
             const store = storage();
             // A stamp in the future (the clock moved back) counts as old.
-            const age = now() - Number(store.getItem(RELOADED_AT));
+            const age = now() - wholeNumber(store.getItem(RELOADED_AT));
             if (age >= 0 && age < RELOAD_AGAIN_AFTER_MS) return false;
             store.setItem(RELOADED_AT, String(now()));
         } catch {

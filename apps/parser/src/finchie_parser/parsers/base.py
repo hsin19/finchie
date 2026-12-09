@@ -28,7 +28,7 @@ class StatementParser(ABC):
 
     name: ClassVar[str]
     # Bump when the output for the same input can change, so the backend knows what to re-parse. That
-    # includes a change to the shared code under parsers/ that changes this parser's output.
+    # includes a change to shared code (under parsers/, text.py, model.py) that changes this parser's output.
     version: ClassVar[str]
     institution: ClassVar[str]
     # The e-mails it claims: from one of these domains or a subdomain of one, with every one of these

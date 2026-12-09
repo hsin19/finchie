@@ -1,3 +1,6 @@
+"""Taishin's card bill (信用卡電子帳單): several Richart cards on one bill, each line under its card, and their
+points (ADR 0019)."""
+
 import re
 
 from finchie_parser.model import Expiry, Line, LineKind

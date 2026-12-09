@@ -7,13 +7,14 @@ import {
 } from "#lib/api/client.js";
 import { today } from "#lib/dates.js";
 import { investmentQuery } from "#lib/investments.js";
+import { wholeNumber } from "#lib/numbers.js";
 import { defer } from "#lib/stream.svelte.js";
 import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, params, depends }) => {
     depends(LEDGER);
-    const id = Number(params.id);
+    const id = wholeNumber(params.id);
     if (!Number.isSafeInteger(id) || id <= 0) error(404, `account ${params.id} not found`);
 
     const client = api(fetch);

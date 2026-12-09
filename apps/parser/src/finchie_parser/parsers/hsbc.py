@@ -1,3 +1,7 @@
+"""HSBC's card bill, whose labels and descriptions are images: rows come from the text layer and descriptions from
+OCR of the description column, matched by baseline; 滙豐旅遊積分 (ADR 0019) from the box beside page 1's summary,
+read by position."""
+
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -45,7 +49,7 @@ _DESCRIPTION_LEFT, _DESCRIPTION_RIGHT = 120.0, 335.0
 _POINTS_NAME = "滙豐旅遊積分"
 # 旅遊積分計劃: points last three years at most (36 months from the period they are added in), a card that
 # expires sooner taking them with it. The period starts in the month before the closing's: 36 months on
-# from it is 35 after the closing's. The bill's next month's figure checks it.
+# from it is 35 after the closing's. The bill's next month's figure checks it; no real lapse has confirmed it yet.
 _POINTS_LAPSE_MONTHS = 35
 _POINTS_LEFT, _POINTS_BOTTOM = 450.0, 330.0
 

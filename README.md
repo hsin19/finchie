@@ -23,7 +23,6 @@ A self-hosted personal finance platform. It turns bank and credit card statement
 | Path | What it is |
 |---|---|
 | [`proto/`](proto/) | gRPC contracts, managed with buf. Generated code is committed inside each app. |
-| [`.agents/skills/`](.agents/skills/) | Agent skills: [`finchie`](.agents/skills/finchie/SKILL.md) teaches an agent the CLI and the ledger's pitfalls. Agents in this repository find it (`.claude/skills` links here for Claude Code); elsewhere, install it with `npx skills add hsin19/finchie --skill finchie -g`. |
 
 Design decisions and their reasons are in [`docs/adr/`](docs/adr/): 0001 rewrite as V2, 0002 architecture, 0003 tech stack, 0004 money and dates, 0005 ingestion pipeline, 0006 test data, 0007 web app, 0008 authentication, 0009 transaction parents, 0010 mail ingestion, 0011 telemetry, 0012 reading documents, 0013 accounts, 0014 recognizing statements, 0015 exchange rates, 0016 transfer links, 0017 securities accounts, 0018 exchange accounts, 0019 points, 0020 units and prices, 0021 statements as account reports, 0022 liability accounts, 0023 net worth over time, 0024 browser telemetry, 0025 backup and restore, 0026 finer reports of an account. Flaws known and left unfixed on purpose are in [`docs/known-issues.md`](docs/known-issues.md).
 
@@ -53,7 +52,7 @@ browser ── Cloudflare Access ── Tunnel ──▶ backend (Go) ── gRP
 | Next Bank | Combined statement (綜合對帳單) | |
 | Shin Kong Securities | Daily trade report (證券帳務回報通知) | Each prints the day's trades and the whole holdings. The monthly statement (證券月對帳單) is no longer forwarded, and one uploaded stands over its month's reports (ADR 0026) |
 
-A password-protected PDF opens with the password its bank's own rule builds from the owner's details ([ADR 0014](docs/adr/0014-recognizing-statements.md)); `apps/parser`'s README lists every parser and its rule. Crypto exchanges send no statements: MAX, Binance, and Bitget are read through read-only API keys ([ADR 0018](docs/adr/0018-exchange-accounts.md)).
+A password-protected PDF opens with the password its bank's own rule builds from the owner's details ([ADR 0014](docs/adr/0014-recognizing-statements.md)); each parser's `passwords` states its bank's rule, and `PARSERS` in `apps/parser` lists the parsers. Crypto exchanges send no statements: MAX, Binance, and Bitget are read through read-only API keys ([ADR 0018](docs/adr/0018-exchange-accounts.md)).
 
 Statements are taken as e-mails only ([ADR 0014](docs/adr/0014-recognizing-statements.md)). Let Gmail forward them to the mailbox, which uploads them as they arrive ([ADR 0010](docs/adr/0010-mail-ingestion.md)): the documents page offers the Gmail filter to import, generated from the parsers. Or upload the `.eml` by hand, as the bank sent it or forwarded. A statement opens in the browser as its PDF, decrypted, without the password ([ADR 0012](docs/adr/0012-reading-documents.md)).
 
