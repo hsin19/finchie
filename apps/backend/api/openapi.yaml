@@ -6,6 +6,8 @@ info:
     Upload statements and read what was parsed from them. Amounts are decimal strings
     and dates on statements are calendar dates (ADR 0004).
 
+# A part used more than once is written once, anchored (&name), and named again by its alias (*name);
+# /api/openapi.json spells each one out.
 paths:
   /api/documents:
     post:
@@ -22,26 +24,19 @@ paths:
               type: object
               required: [file]
               properties:
-                file:
-                  type: string
-                  format: binary
+                file: &binary { type: string, format: binary }
       responses:
         "201":
           description: Stored and queued
-          content:
+          content: &document
             application/json:
               schema: { $ref: "#/components/schemas/Document" }
         "200":
           description: The same bytes were uploaded before; nothing changed
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Document" }
-        "400":
-          $ref: "#/components/responses/Problem"
-        "413":
-          $ref: "#/components/responses/Problem"
-        "415":
-          $ref: "#/components/responses/Problem"
+          content: *document
+        "400": &problem { $ref: "#/components/responses/Problem" }
+        "413": *problem
+        "415": *problem
     get:
       operationId: listDocuments
       summary: Uploaded documents, newest first, a page at a time
@@ -84,46 +79,36 @@ paths:
     get:
       operationId: getDocument
       summary: One document, with what parsing it came to
-      parameters:
+      parameters: &byId
         - $ref: "#/components/parameters/Id"
       responses:
         "200":
           description: The document
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Document" }
-        "404":
-          $ref: "#/components/responses/Problem"
+          content: *document
+        "404": *problem
     delete:
       operationId: deleteDocument
       summary: Delete a document that holds nothing of the ledger, its original included
       description: |
         Only a document that failed, was skipped, or is a duplicate (`deletable`). Documents that are
         duplicates of this one are parsed again, so that one of them holds the statement.
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "204":
           description: Deleted
-        "404":
-          $ref: "#/components/responses/Problem"
-        "409":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
+        "409": *problem
 
   /api/documents/{id}/reparse:
     post:
       operationId: reparseDocument
       summary: Parse the stored original again, e.g. after a parser fix
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "202":
           description: Queued
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Document" }
-        "404":
-          $ref: "#/components/responses/Problem"
+          content: *document
+        "404": *problem
 
   /api/documents/{id}/content:
     get:
@@ -133,23 +118,19 @@ paths:
         PDFs open in the browser (inline); everything else downloads (attachment) as
         application/octet-stream. The file is served from the web app's own origin, so nothing a
         browser could run as a page is ever shown in place.
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: The stored bytes
           headers:
-            Content-Disposition:
+            Content-Disposition: &disposition
               schema: { type: string }
-            X-Content-Type-Options:
+            X-Content-Type-Options: &nosniff
               schema: { type: string, enum: [nosniff] }
-          content:
+          content: &anyFile
             "*/*":
-              schema:
-                type: string
-                format: binary
-        "404":
-          $ref: "#/components/responses/Problem"
+              schema: *binary
+        "404": *problem
 
   /api/documents/{id}/preview:
     get:
@@ -159,20 +140,16 @@ paths:
         The bank's e-mail, unwrapped from a forward (ADR 0014): its headers and attachments. The parser
         opens the stored original on every request and PDFs come back decrypted; nothing decrypted is stored (ADR 0012),
         so the PDF, body, and file responses carry `Cache-Control: no-store`.
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: What the document holds
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DocumentPreview" }
-        "404":
-          $ref: "#/components/responses/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "503":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
+        "422": *problem
+        "503": *problem
 
   /api/documents/{id}/preview/pdf:
     get:
@@ -182,29 +159,21 @@ paths:
         The primary file of the preview: the PDF whose name a bank parser knows as its statement, else
         the first PDF. It opens in the browser, whose viewer can save the decrypted copy. 404 when the
         document holds no PDF.
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: The PDF
-          headers:
-            Cache-Control:
+          headers: &decrypted
+            Cache-Control: &noStore
               schema: { type: string, enum: [no-store] }
-            Content-Disposition:
-              schema: { type: string }
-            X-Content-Type-Options:
-              schema: { type: string, enum: [nosniff] }
+            Content-Disposition: *disposition
+            X-Content-Type-Options: *nosniff
           content:
             application/pdf:
-              schema:
-                type: string
-                format: binary
-        "404":
-          $ref: "#/components/responses/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "503":
-          $ref: "#/components/responses/Problem"
+              schema: *binary
+        "404": *problem
+        "422": *problem
+        "503": *problem
 
   /api/documents/{id}/preview/body:
     get:
@@ -214,33 +183,25 @@ paths:
         The Content-Security-Policy sandboxes the page: no scripts, forms, or plugins, an origin of its
         own, and nothing loaded from elsewhere but https images. Links open in a new tab, without a
         referrer. A plain-text body comes wrapped in a page. 404 for a bare PDF.
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: The body
           headers:
-            Cache-Control:
-              schema: { type: string, enum: [no-store] }
+            Cache-Control: *noStore
             Content-Security-Policy:
               schema: { type: string }
             Referrer-Policy:
               schema: { type: string, enum: [no-referrer] }
-            X-Content-Type-Options:
-              schema: { type: string, enum: [nosniff] }
+            X-Content-Type-Options: *nosniff
           content:
             # The charset in the header wins over a <meta charset> left in the e-mail's HTML, which
             # names the encoding the bank sent, not this UTF-8 copy.
             text/html; charset=utf-8:
-              schema:
-                type: string
-                format: binary
-        "404":
-          $ref: "#/components/responses/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "503":
-          $ref: "#/components/responses/Problem"
+              schema: *binary
+        "404": *problem
+        "422": *problem
+        "503": *problem
 
   /api/documents/{id}/preview/files/{index}:
     get:
@@ -258,24 +219,11 @@ paths:
       responses:
         "200":
           description: The file
-          headers:
-            Cache-Control:
-              schema: { type: string, enum: [no-store] }
-            Content-Disposition:
-              schema: { type: string }
-            X-Content-Type-Options:
-              schema: { type: string, enum: [nosniff] }
-          content:
-            "*/*":
-              schema:
-                type: string
-                format: binary
-        "404":
-          $ref: "#/components/responses/Problem"
-        "422":
-          $ref: "#/components/responses/Problem"
-        "503":
-          $ref: "#/components/responses/Problem"
+          headers: *decrypted
+          content: *anyFile
+        "404": *problem
+        "422": *problem
+        "503": *problem
 
   /api/accounts:
     get:
@@ -313,25 +261,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AccountCreated" }
-        "400":
-          $ref: "#/components/responses/Problem"
-        "409":
-          $ref: "#/components/responses/Problem"
+        "400": *problem
+        "409": *problem
 
   /api/accounts/{id}:
     get:
       operationId: getAccount
       summary: One account with every balance its sources reported
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: The account
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AccountDetail" }
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
     patch:
       operationId: updateAccount
       summary: The owner's details of an account, its own name and its full number, and that it is current
@@ -350,12 +294,9 @@ paths:
       responses:
         "204":
           description: Updated
-        "400":
-          $ref: "#/components/responses/Problem"
-        "404":
-          $ref: "#/components/responses/Problem"
-        "409":
-          $ref: "#/components/responses/Problem"
+        "400": *problem
+        "404": *problem
+        "409": *problem
 
   /api/accounts/{id}/holdings:
     put:
@@ -376,10 +317,8 @@ paths:
       responses:
         "204":
           description: Updated
-        "400":
-          $ref: "#/components/responses/Problem"
-        "404":
-          $ref: "#/components/responses/Problem"
+        "400": *problem
+        "404": *problem
 
   /api/units:
     get:
@@ -417,20 +356,16 @@ paths:
       responses:
         "204":
           description: Set
-        "400":
-          $ref: "#/components/responses/Problem"
-        "404":
-          $ref: "#/components/responses/Problem"
+        "400": *problem
+        "404": *problem
     delete:
       operationId: clearUnitPrice
       summary: Withdraw every price the owner gave a unit
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "204":
           description: Cleared
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
 
   /api/accounts/{id}/fills:
     post:
@@ -457,16 +392,14 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GapFill" }
-        "404":
-          $ref: "#/components/responses/Problem"
-        "409":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
+        "409": *problem
 
   /api/accounts/{id}/fills/{fillId}:
     patch:
       operationId: updateGapFill
       summary: What the owner writes about a fill; empty clears it
-      parameters:
+      parameters: &fill
         - $ref: "#/components/parameters/Id"
         - name: fillId
           in: path
@@ -480,22 +413,15 @@ paths:
       responses:
         "204":
           description: Updated
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
     delete:
       operationId: deleteGapFill
       summary: Take a fill back; the gap shows again
-      parameters:
-        - $ref: "#/components/parameters/Id"
-        - name: fillId
-          in: path
-          required: true
-          schema: { type: integer, format: int64 }
+      parameters: *fill
       responses:
         "204":
           description: Deleted
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
 
   /api/accounts/{id}/lines:
     get:
@@ -507,7 +433,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Id"
         - $ref: "#/components/parameters/Limit"
-        - name: offset
+        - &offset
+          name: offset
           in: query
           schema: { type: integer, minimum: 0, default: 0 }
       responses:
@@ -518,8 +445,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AccountLine" }
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
 
   /api/net-worth:
     get:
@@ -551,14 +477,17 @@ paths:
         As /api/net-worth for each day from `from` to `to` (Taipei's today when left out), every day or
         the last day of each month and `to` itself; at most 1000 points.
       parameters:
-        - name: from
+        - &from
+          name: from
           in: query
           required: true
           schema: { type: string, format: date }
-        - name: to
+        - &to
+          name: to
           in: query
           schema: { type: string, format: date }
-        - name: step
+        - &step
+          name: step
           in: query
           schema: { $ref: "#/components/schemas/HistoryStep" }
       responses:
@@ -569,7 +498,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/NetWorthPoint" }
-        "400": { $ref: "#/components/responses/Problem" }
+        "400": *problem
 
   /api/investments/history:
     get:
@@ -587,16 +516,9 @@ paths:
           in: query
           description: One securities or exchange account; nothing for another
           schema: { type: integer, format: int64 }
-        - name: from
-          in: query
-          required: true
-          schema: { type: string, format: date }
-        - name: to
-          in: query
-          schema: { type: string, format: date }
-        - name: step
-          in: query
-          schema: { $ref: "#/components/schemas/HistoryStep" }
+        - *from
+        - *to
+        - *step
       responses:
         "200":
           description: The series, oldest first
@@ -605,7 +527,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/InvestmentPoint" }
-        "400": { $ref: "#/components/responses/Problem" }
+        "400": *problem
 
   /api/notifications:
     get:
@@ -637,7 +559,7 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/NotificationIds" }
-      responses:
+      responses: &marked
         "204":
           description: Marked
 
@@ -654,9 +576,7 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/NotificationHandle" }
-      responses:
-        "204":
-          description: Marked
+      responses: *marked
 
   /api/push/subscribe:
     post:
@@ -674,8 +594,7 @@ paths:
       responses:
         "204":
           description: Kept
-        "400":
-          $ref: "#/components/responses/Problem"
+        "400": *problem
 
   /api/push/unsubscribe:
     post:
@@ -717,8 +636,7 @@ paths:
       responses:
         "204":
           description: Named
-        "400":
-          $ref: "#/components/responses/Problem"
+        "400": *problem
 
   /api/settings:
     get:
@@ -753,15 +671,11 @@ paths:
         "200":
           description: The filter
           headers:
-            Content-Disposition:
-              schema: { type: string }
+            Content-Disposition: *disposition
           content:
             application/xml:
-              schema:
-                type: string
-                format: binary
-        "404":
-          $ref: "#/components/responses/Problem"
+              schema: *binary
+        "404": *problem
 
   /api/statements:
     get:
@@ -782,38 +696,33 @@ paths:
     get:
       operationId: getStatement
       summary: One parsed statement, with its checks
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: The statement
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Statement" }
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
 
   /api/transactions/{id}:
     get:
       operationId: getTransaction
       summary: A transaction with its parent and children, whichever statements they are on
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: The transaction and the lines linked to it
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TransactionFamily" }
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
 
   /api/statements/{id}/transactions:
     get:
       operationId: listStatementTransactions
       summary: A statement's transactions, in the order it prints them
-      parameters:
-        - $ref: "#/components/parameters/Id"
+      parameters: *byId
       responses:
         "200":
           description: Transactions in statement order
@@ -822,8 +731,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Transaction" }
-        "404":
-          $ref: "#/components/responses/Problem"
+        "404": *problem
 
   /api/transactions:
     get:
@@ -904,9 +812,7 @@ paths:
           in: query
           description: Page size; 0 returns only the totals
           schema: { type: integer, minimum: 0, maximum: 500, default: 100 }
-        - name: offset
-          in: query
-          schema: { type: integer, minimum: 0, default: 0 }
+        - *offset
       responses:
         "200":
           description: One page of matches and the totals
@@ -1652,7 +1558,7 @@ components:
           items: { $ref: "#/components/schemas/KindWorth" }
         unvalued: { type: integer, description: "Accounts without a worth on the day, left out" }
         completeAsOf: { type: string, format: date, description: "The newest day every account had reported by; absent when none has" }
-        behind:
+        behind: &behind
           type: array
           description: Accounts whose newest report is older than the day
           items: { type: integer, format: int64 }
@@ -1673,10 +1579,7 @@ components:
         net: { $ref: "#/components/schemas/Decimal" }
         unvalued: { type: integer }
         complete: { type: boolean, description: "Every account had reported by the day: the figure is exact" }
-        behind:
-          type: array
-          description: Accounts whose newest report is older than the day
-          items: { type: integer, format: int64 }
+        behind: *behind
 
     InvestmentPoint:
       type: object
@@ -1690,10 +1593,7 @@ components:
         unvalued: { type: integer, description: "Accounts without a worth on the day, left out of worth and invested" }
         unpriced: { type: integer, description: "Coins or currencies that crossed in or out and have never had a price in NT$, left out of invested" }
         complete: { type: boolean, description: "Every account had reported by the day. What went in may still hold estimates: what crossed before Finchie had a price for it is at the first one" }
-        behind:
-          type: array
-          description: Accounts whose newest report is older than the day
-          items: { type: integer, format: int64 }
+        behind: *behind
 
     KindWorth:
       type: object
