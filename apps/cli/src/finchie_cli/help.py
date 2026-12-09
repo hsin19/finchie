@@ -4,7 +4,7 @@ A command's help is everything an agent needs to call it and read what comes bac
 the fields of its answer with what the contract says of each.
 """
 
-from finchie_cli.contract import JSON, Contract, Operation, Parameter, kebab, ref_name, scalar
+from finchie_cli.contract import JSON, Contract, Operation, Parameter, kebab, scalar
 
 
 def overview(contract: Contract, url: str) -> str:
@@ -29,18 +29,15 @@ Commands:
 
 
 def operation(contract: Contract, op: Operation) -> str:
-    positional = " ".join(f"<{kebab(p.name)}>" for p in op.parameters if p.location == "path")
-    lines = [
-        f"finchie {op.command}{' ' + positional if positional else ''} [options]",
-        f"{op.method} {op.path}",
-        "",
-        op.summary,
-    ]
+    positional = [(f"<{kebab(p.name)}>", _parameter(contract, p)) for p in op.parameters if p.location == "path"]
+    lines = [" ".join(["finchie", op.command, *(name for name, _ in positional), "[options]"])]
+    lines += [f"{op.method} {op.path}", "", op.summary]
     if op.description.strip():
         lines += ["", op.description.strip()]
 
-    options = [(f"<{kebab(p.name)}>", _parameter(contract, p)) for p in op.parameters if p.location == "path"]
-    options += [(_option(contract, p), _parameter(contract, p)) for p in op.parameters if p.location == "query"]
+    options = positional + [
+        (_option(contract, p), _parameter(contract, p)) for p in op.parameters if p.location == "query"
+    ]
     if op.body is not None:
         if op.body.is_json:
             needed = " (required)" if op.body_required else ""
@@ -59,9 +56,7 @@ def operation(contract: Contract, op: Operation) -> str:
     fields = _Fields(contract)
     if op.body is not None and op.body.is_json and op.body.schema is not None:
         lines += ["", "Body:", *fields.render(op.body.schema, 1)]
-    for content in op.responses:
-        if not content.status.startswith("2"):
-            continue
+    for content in (c for c in op.responses if c.status.startswith("2")):
         heading = f"Returns {content.status}"
         if content.media_type is None:
             lines += ["", f"{heading}: nothing. {_line(content.description)}".rstrip()]
@@ -69,9 +64,9 @@ def operation(contract: Contract, op: Operation) -> str:
             lines += ["", f"{heading} ({content.media_type}):", *fields.render(content.schema, 1)]
         else:
             lines += ["", f"{heading} ({content.media_type}): the bytes, on stdout. {_line(content.description)}"]
-    errors = [f"{c.status} {_line(c.description)}" for c in op.responses if not c.status.startswith("2")]
+    errors = [f"  {c.status} {_line(c.description)}" for c in op.responses if not c.status.startswith("2")]
     if errors:
-        lines += ["", "Errors:", *(f"  {e}" for e in errors)]
+        lines += ["", "Errors:", *errors]
     return "\n".join(lines) + "\n"
 
 
@@ -96,7 +91,7 @@ def _metavar(contract: Contract, schema: JSON) -> str:
 
 def _parameter(contract: Contract, p: Parameter) -> str:
     schema = contract.resolve(p.schema)
-    notes = [_line(p.description)] if p.description else []
+    notes = [_line(p.description)]
     items = contract.resolve(schema.get("items", {})) if schema.get("type") == "array" else schema
     if "enum" in items:
         notes.append("One of: " + ", ".join(str(v) for v in items["enum"]))
@@ -118,23 +113,15 @@ class _Fields:
         self._contract = contract
         self._seen: set[str] = set()
 
-    def render(self, schema: JSON, depth: int) -> list[str]:
-        label, expand, about = self._label(schema)
-        lines = [f"{'  ' * depth}{label}{_about(_line(schema.get('description', '')) or about)}"]
+    def render(self, node: JSON, depth: int, field: str = "") -> list[str]:
+        """The line of a schema, or of a field ("name: " or "name?: "), then the fields it spells out."""
+        label, expand, about = self._label(node)
+        text = _line(node.get("description", "")) or about
+        lines = [f"{'  ' * depth}{field}{label}{f' — {text}' if text else ''}"]
         if expand is not None:
-            lines += self._properties(expand, depth + 1)
-        return lines
-
-    def _properties(self, schema: JSON, depth: int) -> list[str]:
-        required = set(schema.get("required", []))
-        lines = []
-        for name, prop in schema.get("properties", {}).items():
-            label, expand, about = self._label(prop)
-            optional = "" if name in required else "?"
-            text = _line(prop.get("description", "")) or about
-            lines.append(f"{'  ' * depth}{name}{optional}: {label}{_about(text)}")
-            if expand is not None:
-                lines += self._properties(expand, depth + 1)
+            required = set(expand.get("required", []))
+            for name, prop in expand.get("properties", {}).items():
+                lines += self.render(prop, depth + 1, f"{name}{'' if name in required else '?'}: ")
         return lines
 
     def _label(self, node: JSON) -> tuple[str, JSON | None, str]:
@@ -143,7 +130,8 @@ class _Fields:
         if isinstance(all_of, list) and len(all_of) == 1:
             # allOf of one is how the contract gives a $ref a description or nullable of its own.
             node = {**all_of[0], **{k: v for k, v in node.items() if k != "allOf"}}
-        name = ref_name(node)
+        ref = node.get("$ref")
+        name = ref.rsplit("/", 1)[-1] if isinstance(ref, str) else None
         schema = self._contract.resolve(node)
         nullable = ", nullable" if node.get("nullable") or schema.get("nullable") else ""
         first = name is not None and name not in self._seen
@@ -181,7 +169,3 @@ class _Fields:
 
 def _line(text: str) -> str:
     return " ".join(text.split())
-
-
-def _about(text: str) -> str:
-    return f" — {text}" if text else ""

@@ -35,13 +35,8 @@ class Settings:
     warning: str | None = None
 
 
-def path(environ: Mapping[str, str], home: Path) -> Path:
-    base = Path(environ["XDG_CONFIG_HOME"]) if environ.get("XDG_CONFIG_HOME") else home / ".config"
-    return base / "finchie" / "config.toml"
-
-
 def load(environ: Mapping[str, str], home: Path) -> Settings:
-    file = path(environ, home)
+    file = Path(environ.get("XDG_CONFIG_HOME") or home / ".config") / "finchie" / "config.toml"
     values: dict[str, object] = {}
     warning = None
     if file.exists():
