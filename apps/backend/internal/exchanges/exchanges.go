@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -67,12 +68,15 @@ func (s *Snapshot) add(unit string, amount *big.Rat) {
 	if s.Holdings == nil {
 		s.Holdings = map[string]*big.Rat{}
 	}
-	unit = domain.Symbol(domain.Money, unit)
-	if held, ok := s.Holdings[unit]; ok {
+	addTo(s.Holdings, domain.Symbol(domain.Money, unit), amount)
+}
+
+func addTo(holdings map[string]*big.Rat, unit string, amount *big.Rat) {
+	if held, ok := holdings[unit]; ok {
 		held.Add(held, amount)
-		return
+	} else {
+		holdings[unit] = new(big.Rat).Set(amount)
 	}
-	s.Holdings[unit] = new(big.Rat).Set(amount)
 }
 
 // price keeps what one of unit is worth in quote; a unit is not priced in itself.
@@ -218,6 +222,29 @@ func quantity(s string) (*big.Rat, error) {
 	}
 	return r, nil
 }
+
+// movements are what an adapter reads of an exchange's deposits and withdrawals.
+type movements []Movement
+
+// add keeps m with its amount and fee read as the exchange prints them, the amount negated when it went
+// out and the fee taken as positive (Bitget prints it negative); label names m in an error.
+func (moves *movements) add(label string, m Movement, amount, fee decimal, out bool) error {
+	var err error
+	if m.Amount, err = quantity(string(amount)); err != nil {
+		return fmt.Errorf("%s: %w", label, err)
+	}
+	if m.Fee, err = quantity(string(fee)); err != nil {
+		return fmt.Errorf("%s fee: %w", label, err)
+	}
+	if out {
+		m.Amount.Neg(m.Amount)
+	}
+	m.Fee.Abs(m.Fee)
+	*moves = append(*moves, m)
+	return nil
+}
+
+func millis(t time.Time) string { return strconv.FormatInt(t.UnixMilli(), 10) }
 
 // sum adds up decimal strings exactly.
 func sum(values ...string) (*big.Rat, error) {

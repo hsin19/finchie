@@ -28,27 +28,12 @@ func NewBitget(apiKey, apiSecret, passphrase string, client *http.Client) *Bitge
 
 func (*Bitget) Institution() string { return "bitget" }
 
-// bitgetReply is every reply's envelope; a refusal can come with 200 and a code other than 00000.
-type bitgetReply struct {
-	Code string          `json:"code"`
-	Msg  string          `json:"msg"`
-	Data json.RawMessage `json:"data"`
-}
-
-type bitgetCoin struct {
-	Coin      string  `json:"coin"`
-	Available decimal `json:"available"`
-	Frozen    decimal `json:"frozen"`
-	Locked    decimal `json:"locked"`
-	Amount    decimal `json:"amount"`
-}
-
 func (g *Bitget) Fetch(ctx context.Context) (Snapshot, error) {
 	var accounts []struct {
 		AccountType string  `json:"accountType"`
 		USDTBalance decimal `json:"usdtBalance"`
 	}
-	if err := g.signed(ctx, "/api/v2/account/all-account-balance", nil, &accounts); err != nil {
+	if err := g.send(ctx, "/api/v2/account/all-account-balance", nil, &accounts, false); err != nil {
 		return Snapshot{}, err
 	}
 	// The accounts that list their coins, by the accountType that values them. A coin's total is what is
@@ -60,23 +45,24 @@ func (g *Bitget) Fetch(ctx context.Context) (Snapshot, error) {
 	}
 	coinsOf := map[string]map[string]*big.Rat{}
 	for accountType, path := range listings {
-		var coins []bitgetCoin
-		if err := g.signed(ctx, path, nil, &coins); err != nil {
+		var coins []struct {
+			Coin      string  `json:"coin"`
+			Available decimal `json:"available"`
+			Frozen    decimal `json:"frozen"`
+			Locked    decimal `json:"locked"`
+			Amount    decimal `json:"amount"`
+		}
+		if err := g.send(ctx, path, nil, &coins, false); err != nil {
 			return Snapshot{}, err
 		}
-		listed := map[string]*big.Rat{}
+		coinsOf[accountType] = map[string]*big.Rat{}
 		for _, c := range coins {
 			amount, err := sum(string(c.Available), string(c.Frozen), string(c.Locked), string(c.Amount))
 			if err != nil {
 				return Snapshot{}, fmt.Errorf("bitget %s %s: %w", accountType, c.Coin, err)
 			}
-			if held, ok := listed[c.Coin]; ok {
-				held.Add(held, amount)
-			} else {
-				listed[c.Coin] = amount
-			}
+			addTo(coinsOf[accountType], c.Coin, amount)
 		}
-		coinsOf[accountType] = listed
 	}
 	markets, err := g.markets(ctx)
 	if err != nil {
@@ -133,21 +119,17 @@ const bitgetPage = 100
 // Movements are Bitget's deposits and withdrawals of coins created in the span; Bitget lists up to 90 days
 // at once, a page at a time.
 func (g *Bitget) Movements(ctx context.Context, from, to time.Time) ([]Movement, error) {
-	var moves []Movement
+	var moves movements
 	for _, deposits := range []bool{true, false} {
 		path := map[bool]string{true: "/api/v2/spot/wallet/deposit-records", false: "/api/v2/spot/wallet/withdrawal-records"}[deposits]
 		var before string
 		for {
-			query := url.Values{
-				"startTime": {strconv.FormatInt(from.UnixMilli(), 10)},
-				"endTime":   {strconv.FormatInt(to.UnixMilli()-1, 10)},
-				"limit":     {strconv.Itoa(bitgetPage)},
-			}
+			query := url.Values{"startTime": {millis(from)}, "endTime": {millis(to.Add(-time.Millisecond))}, "limit": {strconv.Itoa(bitgetPage)}}
 			if before != "" {
 				query.Set("idLessThan", before)
 			}
 			var page []bitgetMovement
-			if err := g.signedList(ctx, path, query, &page); err != nil {
+			if err := g.send(ctx, path, query, &page, true); err != nil {
 				return nil, err
 			}
 			for _, r := range page {
@@ -155,11 +137,18 @@ func (g *Bitget) Movements(ctx context.Context, from, to time.Time) ([]Movement,
 				if !pending && r.Status != "success" {
 					continue
 				}
-				move, err := r.movement(deposits, pending)
-				if err != nil {
+				created, ok := new(big.Int).SetString(string(r.CTime), 10)
+				if !ok {
+					return nil, fmt.Errorf("bitget %s: time %q", r.OrderID, r.CTime)
+				}
+				move := Movement{ID: "withdrawal/" + r.OrderID, At: time.UnixMilli(created.Int64()), Unit: r.Coin, FeeUnit: r.Coin, TxID: r.TradeID, Pending: pending}
+				fee := r.Fee
+				if deposits {
+					move.ID, move.FeeUnit, fee = "deposit/"+r.OrderID, "", ""
+				}
+				if err := moves.add("bitget "+r.OrderID, move, r.Size, fee, !deposits); err != nil {
 					return nil, err
 				}
-				moves = append(moves, move)
 			}
 			if len(page) < bitgetPage {
 				break
@@ -170,45 +159,14 @@ func (g *Bitget) Movements(ctx context.Context, from, to time.Time) ([]Movement,
 	return moves, nil
 }
 
-func (r bitgetMovement) movement(deposit, pending bool) (Movement, error) {
-	created, ok := new(big.Int).SetString(string(r.CTime), 10)
-	if !ok {
-		return Movement{}, fmt.Errorf("bitget %s: time %q", r.OrderID, r.CTime)
-	}
-	amount, err := quantity(string(r.Size))
-	if err != nil {
-		return Movement{}, fmt.Errorf("bitget %s: %w", r.OrderID, err)
-	}
-	move := Movement{At: time.UnixMilli(created.Int64()), Unit: r.Coin, Amount: amount, TxID: r.TradeID, Pending: pending}
-	if deposit {
-		move.ID = "deposit/" + r.OrderID
-		return move, nil
-	}
-	fee, err := quantity(string(r.Fee))
-	if err != nil {
-		return Movement{}, fmt.Errorf("bitget %s fee: %w", r.OrderID, err)
-	}
-	move.ID, move.Amount, move.Fee, move.FeeUnit = "withdrawal/"+r.OrderID, amount.Neg(amount), fee.Abs(fee), r.Coin
-	return move, nil
-}
-
-// signed sends a GET to a private endpoint that answers with what a snapshot needs: no data is an error.
-func (g *Bitget) signed(ctx context.Context, path string, query url.Values, into any) error {
-	return g.send(ctx, path, query, into, false)
-}
-
-// signedList sends a GET to a private endpoint that lists records, of which there may be none.
-func (g *Bitget) signedList(ctx context.Context, path string, query url.Values, into any) error {
-	return g.send(ctx, path, query, into, true)
-}
-
-// send signs a GET: Bitget signs timestamp, method, path, and query, base64.
+// send signs a GET to a private endpoint: Bitget signs timestamp, method, path, and query, base64. A list
+// may come back empty; anything else a snapshot needs may not.
 func (g *Bitget) send(ctx context.Context, path string, query url.Values, into any, list bool) error {
 	requestPath := path
 	if len(query) > 0 {
 		requestPath += "?" + query.Encode()
 	}
-	timestamp := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	timestamp := millis(time.Now())
 	mac := hmac.New(sha256.New, []byte(g.apiSecret))
 	mac.Write([]byte(timestamp + http.MethodGet + requestPath))
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, g.baseURL+requestPath, nil)
@@ -224,7 +182,12 @@ func (g *Bitget) send(ctx context.Context, path string, query url.Values, into a
 }
 
 func (g *Bitget) unwrap(request *http.Request, into any, list bool) error {
-	var reply bitgetReply
+	// A refusal can come with 200 and a code other than 00000.
+	var reply struct {
+		Code string          `json:"code"`
+		Msg  string          `json:"msg"`
+		Data json.RawMessage `json:"data"`
+	}
 	if err := get(g.client, request, &reply); err != nil {
 		return fmt.Errorf("bitget: %w", err)
 	}

@@ -66,11 +66,7 @@ func (b *Binance) Fetch(ctx context.Context) (Snapshot, error) {
 			if err != nil {
 				return Snapshot{}, fmt.Errorf("binance %s %s: %w", w.WalletName, a.Asset, err)
 			}
-			if held, ok := listed.coins[a.Asset]; ok {
-				held.Add(held, amount)
-			} else {
-				listed.coins[a.Asset] = amount
-			}
+			addTo(listed.coins, a.Asset, amount)
 		}
 		wallets = append(wallets, listed)
 	}
@@ -89,57 +85,25 @@ type binanceFiatOrder struct {
 	CreateTime      int64   `json:"createTime"`
 }
 
-type binanceDeposit struct {
-	ID         string  `json:"id"`
-	Coin       string  `json:"coin"`
-	Amount     decimal `json:"amount"`
-	Status     int     `json:"status"`
-	TxID       string  `json:"txId"`
-	InsertTime int64   `json:"insertTime"`
-}
-
-type binanceWithdrawal struct {
-	ID             string  `json:"id"`
-	Coin           string  `json:"coin"`
-	Amount         decimal `json:"amount"`
-	TransactionFee decimal `json:"transactionFee"`
-	Status         int     `json:"status"`
-	TxID           string  `json:"txId"`
-	// UTC, as "2026-02-16 11:51:00".
-	ApplyTime string `json:"applyTime"`
-}
-
 // binancePage is as many fiat orders as Binance lists at once; of deposits and withdrawals it lists up to
 // 1,000, far more than a month of a person's.
 const binancePage = 500
 
 // Movements are Binance's fiat orders, deposits and withdrawals of coins created in the span. A fiat
 // deposit is what the bank sent, the fee Binance then took apart; a withdrawal what the bank was sent.
+// Coins move on a chain or between Binance's users; Binance lists up to 90 days of them at once.
 func (b *Binance) Movements(ctx context.Context, from, to time.Time) ([]Movement, error) {
-	fiat, err := b.fiatOrders(ctx, from, to)
-	if err != nil {
-		return nil, err
-	}
-	coins, err := b.coinMovements(ctx, from, to)
-	if err != nil {
-		return nil, err
-	}
-	return append(fiat, coins...), nil
-}
-
-func (b *Binance) fiatOrders(ctx context.Context, from, to time.Time) ([]Movement, error) {
-	var moves []Movement
+	var moves movements
 	for _, deposits := range []bool{true, false} {
-		kind := map[bool]string{true: "0", false: "1"}[deposits]
 		for page := 1; ; page++ {
 			var reply struct {
 				Data  []binanceFiatOrder `json:"data"`
 				Total int                `json:"total"`
 			}
 			query := url.Values{
-				"transactionType": {kind},
-				"beginTime":       {strconv.FormatInt(from.UnixMilli(), 10)},
-				"endTime":         {strconv.FormatInt(to.UnixMilli()-1, 10)},
+				"transactionType": {map[bool]string{true: "0", false: "1"}[deposits]},
+				"beginTime":       {millis(from)},
+				"endTime":         {millis(to.Add(-time.Millisecond))},
 				"page":            {strconv.Itoa(page)},
 				"rows":            {strconv.Itoa(binancePage)},
 			}
@@ -155,58 +119,52 @@ func (b *Binance) fiatOrders(ctx context.Context, from, to time.Time) ([]Movemen
 				if deposits {
 					printed = o.IndicatedAmount
 				}
-				amount, err := quantity(string(printed))
-				if err != nil {
-					return nil, fmt.Errorf("binance fiat order %s: %w", o.OrderNo, err)
+				move := Movement{ID: o.OrderNo, At: time.UnixMilli(o.CreateTime), Unit: o.FiatCurrency, FeeUnit: o.FiatCurrency, Memo: o.Method, Pending: pending}
+				if err := moves.add("binance fiat order "+o.OrderNo, move, printed, o.TotalFee, !deposits); err != nil {
+					return nil, err
 				}
-				fee, err := quantity(string(o.TotalFee))
-				if err != nil {
-					return nil, fmt.Errorf("binance fiat order %s fee: %w", o.OrderNo, err)
-				}
-				if !deposits {
-					amount.Neg(amount)
-				}
-				moves = append(moves, Movement{
-					ID: o.OrderNo, At: time.UnixMilli(o.CreateTime), Unit: o.FiatCurrency, Amount: amount,
-					Fee: fee, FeeUnit: o.FiatCurrency, Memo: o.Method, Pending: pending,
-				})
 			}
 			if len(reply.Data) < binancePage || page*binancePage >= reply.Total {
 				break
 			}
 		}
 	}
-	return moves, nil
-}
 
-// coinMovements are the deposits and withdrawals of coins, on a chain or between Binance's users. Binance
-// lists up to 90 days at once.
-func (b *Binance) coinMovements(ctx context.Context, from, to time.Time) ([]Movement, error) {
-	span := url.Values{
-		"startTime": {strconv.FormatInt(from.UnixMilli(), 10)},
-		"endTime":   {strconv.FormatInt(to.UnixMilli()-1, 10)},
-		"limit":     {"1000"},
+	span := url.Values{"startTime": {millis(from)}, "endTime": {millis(to.Add(-time.Millisecond))}, "limit": {"1000"}}
+	var deposits []struct {
+		ID         string  `json:"id"`
+		Coin       string  `json:"coin"`
+		Amount     decimal `json:"amount"`
+		Status     int     `json:"status"`
+		TxID       string  `json:"txId"`
+		InsertTime int64   `json:"insertTime"`
 	}
-	var deposits []binanceDeposit
 	if err := b.signed(ctx, "/sapi/v1/capital/deposit/hisrec", maps.Clone(span), &deposits); err != nil {
 		return nil, err
 	}
-	var withdrawals []binanceWithdrawal
+	var withdrawals []struct {
+		ID             string  `json:"id"`
+		Coin           string  `json:"coin"`
+		Amount         decimal `json:"amount"`
+		TransactionFee decimal `json:"transactionFee"`
+		Status         int     `json:"status"`
+		TxID           string  `json:"txId"`
+		// UTC, as "2026-02-16 11:51:00".
+		ApplyTime string `json:"applyTime"`
+	}
 	if err := b.signed(ctx, "/sapi/v1/capital/withdraw/history", maps.Clone(span), &withdrawals); err != nil {
 		return nil, err
 	}
-	var moves []Movement
 	for _, d := range deposits {
 		// 1 success, 6 credited but not yet withdrawable; 0 pending, 8 waiting for the owner; 2 rejected, 7 wrong.
 		pending := d.Status == 0 || d.Status == 8
 		if !pending && d.Status != 1 && d.Status != 6 {
 			continue
 		}
-		amount, err := quantity(string(d.Amount))
-		if err != nil {
-			return nil, fmt.Errorf("binance deposit %s: %w", d.ID, err)
+		move := Movement{ID: "deposit/" + d.ID, At: time.UnixMilli(d.InsertTime), Unit: d.Coin, TxID: d.TxID, Pending: pending}
+		if err := moves.add("binance deposit "+d.ID, move, d.Amount, "", false); err != nil {
+			return nil, err
 		}
-		moves = append(moves, Movement{ID: "deposit/" + d.ID, At: time.UnixMilli(d.InsertTime), Unit: d.Coin, Amount: amount, TxID: d.TxID, Pending: pending})
 	}
 	for _, w := range withdrawals {
 		// 6 completed; 0 e-mail sent, 2 awaiting approval, 4 processing; 1 canceled, 3 rejected, 5 failed.
@@ -218,17 +176,10 @@ func (b *Binance) coinMovements(ctx context.Context, from, to time.Time) ([]Move
 		if err != nil {
 			return nil, fmt.Errorf("binance withdrawal %s time: %w", w.ID, err)
 		}
-		amount, err := quantity(string(w.Amount))
-		if err != nil {
-			return nil, fmt.Errorf("binance withdrawal %s: %w", w.ID, err)
+		move := Movement{ID: "withdrawal/" + w.ID, At: at, Unit: w.Coin, FeeUnit: w.Coin, TxID: w.TxID, Pending: pending}
+		if err := moves.add("binance withdrawal "+w.ID, move, w.Amount, w.TransactionFee, true); err != nil {
+			return nil, err
 		}
-		fee, err := quantity(string(w.TransactionFee))
-		if err != nil {
-			return nil, fmt.Errorf("binance withdrawal %s fee: %w", w.ID, err)
-		}
-		moves = append(moves, Movement{
-			ID: "withdrawal/" + w.ID, At: at, Unit: w.Coin, Amount: amount.Neg(amount), Fee: fee, FeeUnit: w.Coin, TxID: w.TxID, Pending: pending,
-		})
 	}
 	return moves, nil
 }
@@ -258,7 +209,7 @@ func (b *Binance) markets(ctx context.Context) (map[string]*big.Rat, error) {
 // signed sends a GET to a private endpoint: Binance signs the query string, hex, as its last parameter.
 func (b *Binance) signed(ctx context.Context, path string, query url.Values, into any) error {
 	query.Set("recvWindow", "10000")
-	query.Set("timestamp", strconv.FormatInt(time.Now().UnixMilli(), 10))
+	query.Set("timestamp", millis(time.Now()))
 	encoded := query.Encode()
 	mac := hmac.New(sha256.New, []byte(b.apiSecret))
 	mac.Write([]byte(encoded))
