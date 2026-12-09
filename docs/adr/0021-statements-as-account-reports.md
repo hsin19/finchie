@@ -14,7 +14,7 @@ Check                  name, unit, computed, stated, balanced
 CardBill               due_date, currency, total_due
 ```
 
-(The contract has grown since: `sent_at` and `period_end` (ADR 0026), `lapse_rules` (ADR 0019). `proto/finchie/parser/v2/parser.proto` has every field.)
+(`ParseDocumentResponse` has since gained `sent_at`, when the bank sent the e-mail (ADR 0026); `proto/finchie/parser/v2/parser.proto` has every field.)
 
 (`AccountReport` has since gained `lapse_rules[]`, each points program's lapse rule: ADR 0019. `Statement` has gained `period_end`, the last day it lists every line of, apart from the closing date its balances are as of: ADR 0026.)
 
