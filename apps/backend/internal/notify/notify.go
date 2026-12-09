@@ -54,7 +54,7 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 		}
 		documents := make([]domain.TroubledDocument, 0, len(rows))
 		for _, d := range rows {
-			documents = append(documents, domain.TroubledDocument{ID: d.ID, Filename: d.Filename, Status: d.Status, Failure: d.Failure})
+			documents = append(documents, domain.TroubledDocument(d))
 		}
 
 		notices := domain.Notices(watched, documents, today)
@@ -66,19 +66,12 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 		}
 		// Never nil: an empty list resolves everything open, where NULL would resolve nothing.
 		keys := make([]string, 0, len(notices))
-		kept := make([]domain.Notice, 0, len(notices))
-		facts := make([]Facts, 0, len(notices))
 		stored := make([]storedNotice, 0, len(notices))
 		for i, n := range notices {
 			if last[n.Key] != i {
 				continue
 			}
-			f := factsOf(n, today)
-			encoded, err := json.Marshal(f)
-			if err != nil {
-				return fmt.Errorf("notice facts: %w", err)
-			}
-			s := storedNotice{Kind: n.Kind, Key: n.Key, Facts: encoded}
+			s := storedNotice{Kind: n.Kind, Key: n.Key, Facts: factsOf(n, today), account: named[n.AccountID]}
 			if n.AccountID != 0 {
 				s.AccountID = &n.AccountID
 			}
@@ -86,8 +79,6 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 				s.DocumentID = &n.Document.ID
 			}
 			keys = append(keys, n.Key)
-			kept = append(kept, n)
-			facts = append(facts, f)
 			stored = append(stored, s)
 		}
 		batch, err := json.Marshal(stored)
@@ -105,10 +96,10 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 			}
 		}
 		// In the notices' order, as when they were raised one at a time.
-		for i, n := range kept {
-			if row, ok := news[n.Key]; ok {
+		for _, s := range stored {
+			if row, ok := news[s.Key]; ok {
 				raised = append(raised, Message{Base: domain.BaseCurrency, Notification: &Pushed{
-					ID: row.ID, Kind: n.Kind, RaisedAt: row.RaisedAt.Time, Account: named[n.AccountID], Facts: facts[i],
+					ID: row.ID, Kind: s.Kind, RaisedAt: row.RaisedAt.Time, Account: s.account, Facts: s.Facts,
 				}})
 			}
 		}
@@ -159,16 +150,18 @@ type Message struct {
 	Notification *Pushed `json:"notification,omitempty"`
 }
 
-// Pushed is a notification as the API shows it (api.Notification).
 // storedNotice is a notice as RaiseNotifications reads it, one element of its JSON array.
 type storedNotice struct {
 	Kind       domain.NoticeKind `json:"kind"`
 	Key        string            `json:"key"`
 	AccountID  *int64            `json:"account_id"`
 	DocumentID *int64            `json:"document_id"`
-	Facts      json.RawMessage   `json:"facts"`
+	Facts      Facts             `json:"facts"`
+	// The account as pushed.
+	account *Account
 }
 
+// Pushed is a notification as the API shows it (api.Notification).
 type Pushed struct {
 	ID       int64             `json:"id"`
 	Kind     domain.NoticeKind `json:"kind"`

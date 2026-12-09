@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -27,7 +28,8 @@ import (
 
 // Synthetic figures (ADR 0006).
 
-func store(t *testing.T, pool *pgxpool.Pool, name string, response *parserv2.ParseDocumentResponse) {
+// upload adds a document, pending until it is parsed.
+func upload(t *testing.T, pool *pgxpool.Pool, name string) int64 {
 	t.Helper()
 	doc, err := dbq.New(pool).UpsertDocument(t.Context(), dbq.UpsertDocumentParams{
 		Sha256: []byte(name), Filename: name, ContentType: "message/rfc822", Content: []byte("From: bank"),
@@ -35,7 +37,12 @@ func store(t *testing.T, pool *pgxpool.Pool, name string, response *parserv2.Par
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ingest.Store(t.Context(), pool, doc.ID, "", response); err != nil {
+	return doc.ID
+}
+
+func store(t *testing.T, pool *pgxpool.Pool, name string, response *parserv2.ParseDocumentResponse) {
+	t.Helper()
+	if _, err := ingest.Store(t.Context(), pool, upload(t, pool, name), "", response); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -65,13 +72,7 @@ func evaluate(t *testing.T, pool *pgxpool.Pool, day string) []dbq.ListNotificati
 	if err != nil {
 		t.Fatal(err)
 	}
-	var shortfalls []dbq.ListNotificationsRow
-	for _, r := range rows {
-		if r.Kind == domain.NoticeShortfall {
-			shortfalls = append(shortfalls, r)
-		}
-	}
-	return shortfalls
+	return slices.DeleteFunc(rows, func(r dbq.ListNotificationsRow) bool { return r.Kind != domain.NoticeShortfall })
 }
 
 func describe(rows []dbq.ListNotificationsRow) string {
@@ -184,11 +185,7 @@ func TestNothingIsPushedWhileADocumentIsBeingParsed(t *testing.T) {
 	storeAutopay(t, pool)
 	received := subscribed(t, pool)
 	// A document just uploaded is pending until its parse job is done.
-	if _, err := dbq.New(pool).UpsertDocument(t.Context(), dbq.UpsertDocumentParams{
-		Sha256: []byte("arriving"), Filename: "arriving.eml", ContentType: "message/rfc822", Content: []byte("From: bank"),
-	}); err != nil {
-		t.Fatal(err)
-	}
+	upload(t, pool, "arriving.eml")
 
 	if rows := evaluate(t, pool, "2026-10-15"); len(rows) != 1 || rows[0].ResolvedAt.Valid {
 		t.Fatalf("rows = %s, want the shortfall raised all the same", describe(rows))
