@@ -29,7 +29,7 @@ Finchie exists to take work off its owner, never to hand them any. V1 died of a 
 - The skill in `.agents/skills/finchie/` holds only what `finchie --help` cannot say.
 - After changing a file, check whether the `README.md` in each parent directory, up to the repository root, needs updating.
 - A flaw left unfixed on purpose goes into [`docs/known-issues.md`](docs/known-issues.md): what the owner sees, why, and why it is left. Look there before fixing what seems a bug; a fix removes its entry.
-- Commit without being asked, one finished unit of work per commit, once its checks pass, with `git ccc` (it writes the message; `git ccc "# <focus>"` steers it). With nothing staged it stages everything, so when the tree holds other changes, stage the unit's files first. Push only when asked.
+- Commit without being asked, one finished unit of work per commit, once its checks pass, with `git ccc` (it writes the message; `git ccc "# <focus>"` steers it). With nothing staged it stages everything, so when the tree holds other changes, stage the unit's files first. A scope is a component (`backend`, `parser`, `web`, `cli`, `mailbox`, `proto`, `docs`), left out for a change across them; `task history` fails on any other. Push only when asked.
 
 ## Secrets and local state
 
