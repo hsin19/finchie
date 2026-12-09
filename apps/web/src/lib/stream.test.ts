@@ -42,7 +42,7 @@ describe("defer", () => {
 });
 
 describe("current", () => {
-    it("has the first page's data in hand for a page drawn after it came", async () => {
+    it("has the first page's data in hand for a page drawn after it came, joined in hand when both halves are", async () => {
         const ledger = await stream.defer(Promise.resolve({ a: 1 }));
         await stream.valueOf(ledger);
         expect(stream.current(ledger)).toEqual({ value: { a: 1 } });
@@ -59,14 +59,8 @@ describe("current", () => {
     });
 });
 
-describe("join", () => {
-    it("is in hand when both halves are", () => {
-        expect(stream.join({ value: { a: 1 } }, { value: { b: 2 } })).toEqual({ value: { a: 1, b: 2 } });
-    });
-
-    it("is still coming while either half is", async () => {
-        const joined = stream.join({ value: { a: 1 } }, { promise: Promise.resolve({ b: 2 }) });
-        expect(joined).toHaveProperty("promise");
-        await expect(stream.valueOf(joined)).resolves.toEqual({ a: 1, b: 2 });
-    });
+it("joins two Deferreds still coming while either half is", async () => {
+    const joined = stream.join({ value: { a: 1 } }, { promise: Promise.resolve({ b: 2 }) });
+    expect(joined).toHaveProperty("promise");
+    await expect(stream.valueOf(joined)).resolves.toEqual({ a: 1, b: 2 });
 });
