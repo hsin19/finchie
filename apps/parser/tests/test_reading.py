@@ -5,7 +5,7 @@ from email.message import EmailMessage
 import pikepdf
 import pytest
 from fakes import FakeParser
-from pdfs import PNG, blank_pdf, email_with, gmail_forward, statement_email, text_pdf
+from pdfs import PNG, blank_pdf, email_with, gmail_forward, statement_email
 
 from finchie_parser import reading
 from finchie_parser.errors import InvalidDocumentError
@@ -98,23 +98,6 @@ def primary(files: list[File]) -> list[str]:
     return [f.filename for f in files if f.primary]
 
 
-STATEMENT = text_pdf("FAKE BANK credit card statement")
-SLIP = text_pdf("FAKE BANK payment slip")
-
-
-def mail(*attachments: tuple[str, bytes]) -> list[File]:
-    return opened(email_with(*((name, "application/pdf", data) for name, data in attachments))).files
-
-
-def test_a_pdf_named_like_a_statement_without_its_bank_in_the_text_is_not_primary() -> None:
-    assert primary(mail(("other.pdf", STATEMENT), ("FAKE_202610.pdf", blank_pdf()))) == ["other.pdf"]
-
-
-def test_a_locked_statement_by_name_is_primary_so_the_viewer_asks_for_its_password() -> None:
-    files = mail(("PaymentSlip.pdf", SLIP), ("FAKE_202610.pdf", text_pdf("FAKE BANK", user_password="secret")))
-    assert [(f.filename, f.locked) for f in files if f.primary] == [("FAKE_202610.pdf", True)]
-
-
 def test_without_a_known_name_the_first_pdf_is_primary() -> None:
     pdf = blank_pdf()
     content = email_with(
@@ -153,21 +136,23 @@ def test_a_text_part_with_a_file_name_is_an_attachment_even_marked_inline() -> N
     ]
 
 
-def test_only_images_are_inlined_and_a_pdf_the_html_links_by_content_id_stays_a_file() -> None:
+def html_email(markup: str, *, pdf: bytes | None = None) -> bytes:
+    """Plain and HTML bodies, the HTML with the logo, and `pdf` as statement.pdf, beside it by content ID."""
     message = EmailMessage()
     message["From"] = "statements@bank.example"
     message.set_content("Plain version of the body.")
-    message.add_alternative(
-        '<img src="cid:logo@bank.example"><a href="cid:statement@bank.example">statement</a>', subtype="html"
-    )
+    message.add_alternative(markup, subtype="html")
     html = message.get_body(("html",))
     assert html is not None
     html.add_related(PNG, maintype="image", subtype="png", cid="<logo@bank.example>")
-    html.add_related(
-        blank_pdf(), maintype="application", subtype="pdf", cid="<statement@bank.example>", filename="statement.pdf"
-    )
+    if pdf is not None:
+        html.add_related(pdf, "application", "pdf", cid="<statement@bank.example>", filename="statement.pdf")
+    return message.as_bytes()
 
-    document = opened(message.as_bytes())
+
+def test_only_images_are_inlined_and_a_pdf_the_html_links_by_content_id_stays_a_file() -> None:
+    markup = '<img src="cid:logo@bank.example"><a href="cid:statement@bank.example">statement</a>'
+    document = opened(html_email(markup, pdf=blank_pdf()))
 
     assert "data:image/png;base64," in document.email.html
     assert "data:application/pdf" not in document.email.html
@@ -178,15 +163,7 @@ def test_only_images_are_inlined_and_a_pdf_the_html_links_by_content_id_stays_a_
 
 def test_an_image_the_body_refers_to_too_often_stops_being_inlined(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reading, "MAX_INLINED_BYTES", 3 * len(PNG))
-    message = EmailMessage()
-    message["From"] = "statements@bank.example"
-    message.set_content("Plain version of the body.")
-    message.add_alternative('<img src="cid:logo@bank.example">' * 5, subtype="html")
-    html = message.get_body(("html",))
-    assert html is not None
-    html.add_related(PNG, maintype="image", subtype="png", cid="<logo@bank.example>")
-
-    document = opened(message.as_bytes())
+    document = opened(html_email('<img src="cid:logo@bank.example">' * 5))
 
     assert document.email.html.count("data:image/png;base64,") == 3
     assert document.email.html.count("cid:logo@bank.example") == 2

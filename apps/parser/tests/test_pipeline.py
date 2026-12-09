@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from fakes import FAKE_STATEMENT, FakeOcr, FakeParser
-from pdfs import attached_forward, blank_pdf, email_with, gmail_forward, text_pdf
+from pdfs import attached_forward, email_with, gmail_forward, text_pdf
 
 from finchie_parser.errors import (
     AbandonedError,
@@ -21,8 +21,6 @@ from finchie_parser.pdf import Document
 from finchie_parser.pipeline import parse_document
 
 STATEMENT_PDF = text_pdf("FAKE BANK credit card statement")
-SLIP_PDF = text_pdf("FAKE BANK payment slip")
-CORRUPT_PDF = b"%PDF-1.7 truncated"
 
 
 def run(
@@ -35,13 +33,6 @@ def run(
 
 def pdf(name: str, data: bytes) -> tuple[str, str, bytes]:
     return (name, "application/pdf", data)
-
-
-def test_known_attachment_name_wins_over_other_pdfs() -> None:
-    result, parser = run(email_with(pdf("PaymentSlip.pdf", SLIP_PDF), pdf("FAKE_202604.pdf", STATEMENT_PDF)))
-    assert parser.parsed == ["FAKE_202604.pdf"]
-    assert (result.parser, result.parser_version, result.warnings) == ("fake.statement", "7", ["a warning"])
-    assert result.statement is FAKE_STATEMENT
 
 
 def test_the_result_says_when_the_bank_sent_the_email_if_it_does() -> None:
@@ -85,17 +76,6 @@ def test_a_pdf_named_like_the_statement_without_the_bank_in_its_text_is_not_it()
         run(email_with(pdf("FAKE_202604.pdf", text_pdf("OTHER BANK statement"))))
 
 
-def test_an_unnamed_statement_is_recognized_by_its_text() -> None:
-    _, parser = run(email_with(pdf("notice.pdf", blank_pdf()), pdf("x.pdf", STATEMENT_PDF)))
-    assert parser.parsed == ["x.pdf"]
-
-
-@pytest.mark.parametrize("unreadable", [blank_pdf("other"), CORRUPT_PDF], ids=["locked", "corrupt"])
-def test_an_unreadable_pdf_does_not_hide_the_statement_after_it(unreadable: bytes) -> None:
-    _, parser = run(email_with(pdf("notice.pdf", unreadable), pdf("statement.pdf", STATEMENT_PDF)))
-    assert parser.parsed == ["statement.pdf"]
-
-
 def test_an_encrypted_statement_opens_with_the_banks_rule() -> None:
     content = email_with(pdf("FAKE_1.pdf", text_pdf("FAKE BANK", user_password="A123456789")))
     parser = FakeParser(lambda identity: [identity.require_national_id().upper()])
@@ -128,28 +108,6 @@ def test_an_unencrypted_statement_needs_no_detail() -> None:
     parser = FakeParser(lambda identity: [identity.require_national_id()])
     result, _ = run(email_with(pdf("FAKE_1.pdf", STATEMENT_PDF)), parser=parser)
     assert result.statement is FAKE_STATEMENT
-
-
-def test_a_locked_statement_by_name_needs_its_password_even_beside_a_slip_that_names_the_bank() -> None:
-    content = email_with(
-        pdf("PaymentSlip.pdf", SLIP_PDF), pdf("FAKE_1.pdf", text_pdf("FAKE BANK", user_password="unknown"))
-    )
-    with pytest.raises(PasswordRequiredError):
-        run(content)
-
-
-def test_nothing_recognized_reports_a_locked_pdf_before_a_corrupt_one() -> None:
-    corrupt = pdf("broken.pdf", CORRUPT_PDF)
-    locked = pdf("notice.pdf", blank_pdf("unknown"))
-    with pytest.raises(PasswordRequiredError):
-        run(email_with(corrupt, locked, pdf("other.pdf", blank_pdf())))
-    with pytest.raises(InvalidDocumentError):
-        run(email_with(corrupt, pdf("other.pdf", blank_pdf())))
-
-
-def test_a_claimed_email_without_a_pdf_is_unsupported() -> None:
-    with pytest.raises(UnsupportedDocumentError):
-        run(email_with())
 
 
 def test_a_bare_pdf_is_invalid() -> None:

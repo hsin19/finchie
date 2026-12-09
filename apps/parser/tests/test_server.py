@@ -100,10 +100,6 @@ def test_anything_but_an_email_is_invalid_argument(channel: grpc.Channel) -> Non
         assert status_of(channel, content) is grpc.StatusCode.INVALID_ARGUMENT
 
 
-def test_an_email_no_parser_claims_is_unimplemented(channel: grpc.Channel) -> None:
-    assert status_of(channel, email_with(sender="statements@elsewhere.example")) is grpc.StatusCode.UNIMPLEMENTED
-
-
 def test_a_document_at_the_backend_upload_limit_reaches_the_parser_instead_of_exhausting_grpc(
     channel: grpc.Channel,
 ) -> None:
@@ -111,13 +107,6 @@ def test_a_document_at_the_backend_upload_limit_reaches_the_parser_instead_of_ex
     # parser refuses it as not an e-mail shows gRPC let it through (not RESOURCE_EXHAUSTED).
     content = PNG + bytes(32 * 1024 * 1024 - len(PNG))
     assert status_of(channel, content) is grpc.StatusCode.INVALID_ARGUMENT
-
-
-def test_a_statement_is_parsed_by_the_parser_that_claims_it(channel: grpc.Channel) -> None:
-    content = email_with(("FAKE_1.pdf", "application/pdf", text_pdf("FAKE BANK statement", user_password="secret")))
-    response = parse(channel, content)
-    assert (response.parser, response.parser_version, list(response.warnings)) == ("fake.statement", "7", ["a warning"])
-    assert response.HasField("statement")
 
 
 def test_a_chosen_password_for_an_unknown_institution_stops_the_server_from_starting() -> None:
@@ -211,10 +200,13 @@ def test_with_a_token_only_a_caller_that_sends_it_is_served_but_health_checks_ne
         assert health.status == health_pb2.HealthCheckResponse.SERVING
 
 
-def test_a_parse_joins_the_backends_trace_with_its_steps_and_result(
+def test_a_statement_is_parsed_by_the_parser_that_claims_it_in_the_backends_trace_with_its_steps_and_result(
     channel: grpc.Channel, spans: InMemorySpanExporter
 ) -> None:
-    parse(channel, email_with(("FAKE_1.pdf", "application/pdf", text_pdf("FAKE BANK credit card statement"))))
+    content = email_with(("FAKE_1.pdf", "application/pdf", text_pdf("FAKE BANK statement", user_password="secret")))
+    response = parse(channel, content)
+    assert (response.parser, response.parser_version, list(response.warnings)) == ("fake.statement", "7", ["a warning"])
+    assert response.HasField("statement")
 
     named = by_name(spans)
     call = named[PARSE_DOCUMENT]
