@@ -82,8 +82,10 @@ jobs:
           # Every commit since the baseline, which a shallow clone leaves out.
           fetch-depth: 0
 
-      # A PR's commits against the main it started from; a push to main's against the commit before it. A
-      # release tag's commits, and a run by hand, were checked when they reached main.
+      # A PR's commits against the main it merges into: the first parent of the merge commit checked out, which
+      # is main as GitHub merged it, however far main moved after the event. A push to main's against the
+      # commit before it, fetched if a force push left it out of the clone. A release tag's commits, and a run
+      # by hand, were checked when they reached main.
       - name: Find the baseline
         id: baseline
         env:
@@ -92,12 +94,18 @@ jobs:
         run: |
           case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
             pull_request:*)
-              echo "ref=$PR_BASE" >> "$GITHUB_OUTPUT" ;;
+              if git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+                echo "ref=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+              else
+                echo "ref=$PR_BASE" >> "$GITHUB_OUTPUT"
+              fi ;;
             push:refs/heads/main)
               if [[ "$BEFORE" =~ ^0+$ ]]; then
                 echo "New branch: no baseline"
-              else
+              elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --no-tags origin "$BEFORE"; then
                 echo "ref=$BEFORE" >> "$GITHUB_OUTPUT"
+              else
+                echo "::warning::$BEFORE is gone from the remote (a force push): commits and migrations not checked"
               fi ;;
             *)
               echo "No baseline" ;;

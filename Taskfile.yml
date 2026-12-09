@@ -63,14 +63,18 @@ tasks:
   history:
     desc: Fail on commit subjects that are not Conventional Commits with this repository's scopes, and on changes to migrations already on BASE (default the upstream branch, else origin/main)
     vars:
-      BASE:
-        sh: git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main
+      # A var of the task's own would override BASE=<ref> given on the command line, as CI gives it.
+      BASE: '{{.BASE | default ""}}'
     cmds:
       # Both, so one run reports every failure.
       - |
+        base="{{.BASE}}"
+        if [ -z "$base" ]; then
+          base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)
+        fi
         status=0
-        .github/scripts/commits.sh "{{.BASE}}" || status=1
-        .github/scripts/migrations.sh "{{.BASE}}" || status=1
+        .github/scripts/commits.sh "$base" || status=1
+        .github/scripts/migrations.sh "$base" || status=1
         exit $status
 
   adrs:
