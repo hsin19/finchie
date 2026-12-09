@@ -6,14 +6,18 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 snapshot() {
-  # Regular files only: a link has no content of its own.
+  # Regular files only: a link has no content of its own, and a file deleted in the tree has none at all.
   git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' file; do
-    [[ -f $file && ! -L $file ]] && printf '%s\0' "$file"
+    if [[ -f $file && ! -L $file ]]; then
+      printf '%s\0' "$file"
+    fi
   done | xargs -0 shasum | sort -k2
 }
 before=$(snapshot)
 task "$@"
-changed=$(diff <(echo "$before") <(snapshot) | sed -n 's/^> [0-9a-f]*  //p' | sort -u || true)
+after=$(snapshot)
+# Changed, added, or removed by regenerating.
+changed=$(diff <(echo "$before") <(echo "$after") | sed -n 's/^[<>] [0-9a-f]*  //p' | sort -u || true)
 
 if [[ -n $changed ]]; then
   echo "$changed"
