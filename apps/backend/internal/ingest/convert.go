@@ -140,7 +140,7 @@ func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse)
 				errs = append(errs, fmt.Errorf("%s lapse rule %d: %w", where, j, err))
 				continue
 			}
-			account.lapseRules = append(account.lapseRules, storedLapseRule{unit: r.GetUnit(), rule: rule})
+			account.lapseRules = append(account.lapseRules, storedLapseRule{unit: r.GetUnit(), SetLapseRuleParams: rule})
 		}
 		result.accounts = append(result.accounts, account)
 	}
@@ -245,25 +245,25 @@ func convertLine(at string, account domain.AccountKind, lineNo int32, l *parserv
 	return line, traded, errs
 }
 
-// lapseRule reads how a program's points lapse (ADR 0019): months after a bill's closing, or a yearly
-// purge, each within its range.
-func lapseRule(r *parserv2.LapseRule) (domain.LapseRule, error) {
+// lapseRule reads how a program's points lapse (ADR 0019), as its unit keeps it: months after a bill's
+// closing, or a yearly purge, each within its range.
+func lapseRule(r *parserv2.LapseRule) (dbq.SetLapseRuleParams, error) {
 	if r.GetUnit() == "" {
-		return domain.LapseRule{}, errors.New("unit is missing")
+		return dbq.SetLapseRuleParams{}, errors.New("unit is missing")
 	}
 	switch rule := r.GetRule().(type) {
 	case *parserv2.LapseRule_MonthsAfterClosing:
 		if rule.MonthsAfterClosing <= 0 || rule.MonthsAfterClosing > 1200 {
-			return domain.LapseRule{}, fmt.Errorf("%d months after closing", rule.MonthsAfterClosing)
+			return dbq.SetLapseRuleParams{}, fmt.Errorf("%d months after closing", rule.MonthsAfterClosing)
 		}
-		return domain.LapseRule{MonthsAfterClosing: int(rule.MonthsAfterClosing)}, nil
+		return dbq.SetLapseRuleParams{Months: new(int16(rule.MonthsAfterClosing))}, nil //nolint:gosec // within range
 	case *parserv2.LapseRule_YearlyPurge:
 		last, years := rule.YearlyPurge.GetLastMonth(), rule.YearlyPurge.GetYears()
 		if last < 1 || last > 12 || years <= 0 || years > 100 {
-			return domain.LapseRule{}, fmt.Errorf("a yearly purge after month %d, %d years on", last, years)
+			return dbq.SetLapseRuleParams{}, fmt.Errorf("a yearly purge after month %d, %d years on", last, years)
 		}
-		return domain.LapseRule{PurgeLastMonth: int(last), PurgeYears: int(years)}, nil
+		return dbq.SetLapseRuleParams{PurgeMonth: new(int16(last)), PurgeYears: new(int16(years))}, nil //nolint:gosec // within range
 	default:
-		return domain.LapseRule{}, errors.New("no rule")
+		return dbq.SetLapseRuleParams{}, errors.New("no rule")
 	}
 }

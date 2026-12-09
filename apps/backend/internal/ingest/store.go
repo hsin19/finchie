@@ -59,23 +59,9 @@ type (
 	}
 	storedLapseRule struct {
 		unit string
-		rule domain.LapseRule
+		dbq.SetLapseRuleParams
 	}
 )
-
-// params are the rule as its unit keeps it.
-func (r storedLapseRule) params(unitID int64) dbq.SetLapseRuleParams {
-	short := func(n int) *int16 {
-		if n == 0 {
-			return nil
-		}
-		v := int16(n) //nolint:gosec // within range: lapseRule checks it
-		return &v
-	}
-	return dbq.SetLapseRuleParams{
-		ID: unitID, Months: short(r.rule.MonthsAfterClosing), PurgeMonth: short(r.rule.PurgeLastMonth), PurgeYears: short(r.rule.PurgeYears),
-	}
-}
 
 // unitIDs finds, or creates, the units of everything an account reports (ADR 0020).
 func (a storedAccount) unitIDs(ctx context.Context, queries *dbq.Queries) (map[string]int64, error) {
@@ -265,7 +251,8 @@ func insert(ctx context.Context, queries *dbq.Queries, result stored) error {
 			}
 		}
 		for _, lapse := range reported.lapseRules {
-			if err := queries.SetLapseRule(ctx, lapse.params(reported.unitID(units, lapse.unit))); err != nil {
+			lapse.ID = reported.unitID(units, lapse.unit)
+			if err := queries.SetLapseRule(ctx, lapse.SetLapseRuleParams); err != nil {
 				return fmt.Errorf("record lapse rule: %w", err)
 			}
 		}
