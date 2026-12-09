@@ -83,16 +83,19 @@ def _refuse_the_network(event: str, args: tuple[object, ...]) -> None:
     raise NetworkCallError(f"{event} to {host!r}, past this machine. {STATELESS}")
 
 
-_SOURCE = os.path.dirname(os.path.realpath(finchie_parser.__file__)) + os.sep
+# As imported and as resolved: a frame's file name is the path the module was imported by, through any link.
+_SOURCES = tuple(
+    {os.path.dirname(resolve(finchie_parser.__file__)) + os.sep for resolve in (os.path.abspath, os.path.realpath)}
+)
 _TEMP = os.path.realpath(tempfile.gettempdir()) + os.sep
 _WRITING = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT
 _BYTECODE = re.compile(r"\.pyc(\.\d+)?$")
 
 
 def _from_the_parser() -> bool:
-    frame: FrameType | None = sys._getframe(2)
+    frame: FrameType | None = sys._getframe(1).f_back
     while frame is not None:
-        if frame.f_code.co_filename.startswith(_SOURCE):
+        if frame.f_code.co_filename.startswith(_SOURCES):
             return True
         frame = frame.f_back
     return False
