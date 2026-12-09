@@ -38,5 +38,5 @@ Investment providers (exchange APIs) become backend jobs. They need the homelab'
 
 ## Consequences
 
-- The backend is the only thing that needs authentication: Cloudflare Access in front of it.
+- The backend is the only thing that needs authentication: Cloudflare Access in front of it. (The parser can also require a token, `PARSER_TOKEN`, behind the private network: `auth.py`.)
 - Local development needs Postgres (Docker) plus both services; the parser can be developed and tested on its own.

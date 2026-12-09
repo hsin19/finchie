@@ -31,7 +31,7 @@ The exchanges leave much of this undocumented: which fields make a coin's total,
 ### Storage
 
 - **Balances.** A snapshot's holdings are balances (ADR 0013) without a statement: `balances.statement_id` becomes nullable. A statement's balances stay unique per statement, account, unit, and day; a snapshot's are unique per account, unit, and day. A snapshot is the whole account: a unit whose newest balance is not 0 and that the snapshot does not list is at 0 on its day, and a unit at 0 is one the account no longer holds, as with securities (ADR 0017).
-- **Valuations.** `valuations (account_id, as_of, unit, amount)`, one per account and day: what a source says the whole account is worth, in the unit it says it in. Any source may report one; for now only exchanges do.
+- **Valuations.** `valuations (account_id, as_of, unit, amount)` (`unit_id` since migration 00011, ADR 0020), one per account and day: what a source says the whole account is worth, in the unit it says it in. Any source may report one; for now only exchanges do.
 
 ### Worth
 

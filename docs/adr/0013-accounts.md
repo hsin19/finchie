@@ -22,7 +22,7 @@ An account outlives every report of it: re-parsing or deleting a document never 
 - **Lines.** `transactions` gains `account_id`, `unit`, and `status`; a line keeps its statement as where it came from. Deposit lines also carry `balance`, the running balance where the bank prints one, and `memo`. Their kind is `interest` or `fee` when the bank's own wording says so, else `other`. Telling card payments and transfers between the owner's accounts apart is for the transfer links to come, derived from the lines like ADR 0009's. (They came with ADR 0016.)
 - **Balances.** `balances` holds what an account held in one unit at the end of a day, and which source said so: a statement's closing balance, its opening balance (as the end of the day before its period), an exchange's snapshot.
 
-Balances are seen from the owner's side: money held is positive, money owed negative. Deposit lines follow that (money in is positive). Card lines keep the sign card bills print, a purchase positive, which the bill's arithmetic and ADR 0009 rely on; anything that adds card and deposit lines together, such as cash flow, flips the card lines.
+Balances are seen from the owner's side: money held is positive, money owed negative. (Since ADR 0022 a liability's balance is kept positive, as its source prints it, and its kind makes it count against the owner.) Deposit lines follow that (money in is positive). Card lines keep the sign card bills print, a purchase positive, which the bill's arithmetic and ADR 0009 rely on; anything that adds card and deposit lines together, such as cash flow, flips the card lines.
 
 ### Units: money, and values that are not
 
@@ -43,7 +43,7 @@ A line's `status` is `active`, or `expired` when a value it brought lapsed, so e
 
 ### Continuity: a gap is reported only when money moved unseen
 
-Sources skip: a combined statement can be missing for a month without activity, and Shin Kong Securities sends a monthly statement only for months with trades. A missing report is therefore normal and never reported by itself. What is checked is that an account's balances join up: two consecutive balances of an account and unit join when the lines between them account for the difference. For statements that comes down to a statement's opening balance equalling the previous statement's closing balance, since a statement's own lines are its reconciliation. Other sources join the same way once they report movements (InTheGreenYet's ADR). (That became ADR 0018; an exchange reports no trades, so its continuity is `unknown`.)
+Sources skip: a combined statement can be missing for a month without activity, and Shin Kong Securities sends a monthly statement only for months with trades. A missing report is therefore normal and never reported by itself. (Later, an account whose newest balance is older than its source allows, 50 days or 1 for an exchange, shows as overdue: `FreshFor` in `internal/domain/attention.go`.) What is checked is that an account's balances join up: two consecutive balances of an account and unit join when the lines between them account for the difference. For statements that comes down to a statement's opening balance equalling the previous statement's closing balance, since a statement's own lines are its reconciliation. Other sources join the same way once they report movements (InTheGreenYet's ADR). (That became ADR 0018; an exchange reports no trades, so its continuity is `unknown`.)
 
 | Result | Meaning | Shown |
 |---|---|---|
