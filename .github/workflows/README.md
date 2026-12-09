@@ -22,7 +22,7 @@ release.yml  v* tag       → check.yml → build each image on x64 + arm64 runn
 | Backend | build, golangci-lint, then tests. Integration tests start Postgres with testcontainers on the runner's Docker, and fail rather than skip without it |
 | Web | API types match `openapi.yaml`, dprint, ESLint, svelte-check, Vitest, then the production build |
 | Mailbox | dprint, ESLint, tsc, Vitest, then a bundle with `wrangler deploy --dry-run`. Deploys stay by hand (ADR 0010) |
-| Shell scripts | shellcheck on `.github/scripts/` and `apps/parser/scripts/` |
+| Shell scripts and private data | shellcheck on `.github/scripts/` and `apps/parser/scripts/`; `task private`: no statement file (`.eml`, `.pdf`, images, spreadsheets) and no national ID but the tests' synthetic one (ADR 0006) |
 
 Within a job, each check is its own step gated on `!cancelled()`, so one run shows every failure instead of stopping at the first.
 
