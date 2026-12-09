@@ -8,9 +8,10 @@ synthetic=A123456789
 
 statements=$(git ls-files --cached --others --exclude-standard |
   grep -iE '\.(eml|pdf|png|jpe?g|gif|webp|heic|tiff?|zip|xlsx?|csv)$' || true)
-# The synthetic ID taken out of each line, not the line: one beside it is still found.
+# The synthetic ID taken out of each line, not the line: one beside it is still found. Only where it is, never
+# the line: the log of a public repository's CI is public too.
 ids=$(git grep --untracked -nIwE '[A-Z][12][0-9]{8}' -- . ':!*.lock' ':!*lock.yaml' |
-  sed "s/$synthetic//g" | grep -wE '[A-Z][12][0-9]{8}' || true)
+  sed "s/$synthetic//g" | grep -wE '[A-Z][12][0-9]{8}' | cut -d: -f1,2 || true)
 
 if [[ -n $statements || -n $ids ]]; then
   [[ -z $statements ]] || echo "$statements"
