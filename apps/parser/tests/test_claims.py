@@ -52,25 +52,32 @@ def by_name(name: str) -> StatementParser:
     return next(parser for parser in PARSERS if parser.name == name)
 
 
-@pytest.mark.parametrize(
-    ("parser", "passwords"),
-    [
-        ("esun.credit_card", []),
-        ("esun.deposit", ["A123456789"]),
-        ("taishin.credit_card", ["890102", "A123456789"]),
-        ("taishin.deposit", ["A123456789"]),
-        ("cathay.credit_card", ["A123456789"]),
-        ("cathay.deposit", ["A123456789"]),
-        ("hsbc.credit_card", ["A123456789"]),
-        ("fubon.deposit", ["A123456789"]),
-        ("nextbank.deposit", ["A123456789"]),
-        ("ctbc.deposit", ["A123456789"]),
-        ("skis.securities", ["A123456789"]),
-        ("skis.daily", ["A123456789"]),
-    ],
-)
-def test_each_banks_password_rule(parser: str, passwords: list[str]) -> None:
+# Each parser's password rule, and its statement as the bank names the attachment.
+RULES = [
+    ("esun.credit_card", [], "ESUN_Estatement_202609.pdf"),
+    ("esun.deposit", ["A123456789"], "玉山銀行綜合對帳單.pdf"),
+    ("taishin.credit_card", ["890102", "A123456789"], "TSB_Creditcard_Estatement_11510.pdf"),
+    ("taishin.deposit", ["A123456789"], "電子對帳單.pdf"),
+    ("cathay.credit_card", ["A123456789"], "信用卡電子帳單消費明細_11511.pdf"),
+    ("cathay.deposit", ["A123456789"], "國泰世華電子存摺.pdf"),
+    ("hsbc.credit_card", ["A123456789"], "eStatement_202610.pdf"),
+    ("fubon.deposit", ["A123456789"], "銀行對帳單.pdf"),
+    ("nextbank.deposit", ["A123456789"], "NEXTBANK_綜合對帳單_2026_9.pdf"),
+    ("ctbc.deposit", ["A123456789"], "CTBC_Bank_Estatement_11510.pdf"),
+    ("skis.securities", ["A123456789"], "新光證券115年07月證券月對帳單.pdf"),
+    ("skis.daily", ["A123456789"], "RKDSTXBILL20261120.pdf"),
+]
+
+
+@pytest.mark.parametrize(("parser", "passwords", "filename"), RULES)
+def test_each_banks_password_rule_and_statement_name(parser: str, passwords: list[str], filename: str) -> None:
     assert by_name(parser).passwords(IDENTITY) == passwords
+    assert by_name(parser).matches_filename(filename)
+    assert not by_name(parser).matches_filename("PaymentSlip.pdf")
+
+
+def test_every_parser_is_tested_for_its_password_rule_and_statement_name() -> None:
+    assert {parser for parser, _, _ in RULES} == {parser.name for parser in PARSERS}
 
 
 def test_a_rule_without_its_detail_names_the_variable() -> None:
@@ -97,33 +104,6 @@ def test_the_gmail_filter_searches_a_claims_domain_with_its_subject_terms_togeth
         gmail_query(PARSERS[:2])
         == '(from:(esunbank.com) subject:("信用卡電子帳單")) OR (from:(esunbank.com) subject:("綜合對帳單"))'
     )
-
-
-# Each parser's statement as the bank names the attachment.
-STATEMENT_NAMES = [
-    ("esun.credit_card", "ESUN_Estatement_202609.pdf"),
-    ("esun.deposit", "玉山銀行綜合對帳單.pdf"),
-    ("taishin.credit_card", "TSB_Creditcard_Estatement_11510.pdf"),
-    ("taishin.deposit", "電子對帳單.pdf"),
-    ("cathay.credit_card", "信用卡電子帳單消費明細_11511.pdf"),
-    ("cathay.deposit", "國泰世華電子存摺.pdf"),
-    ("hsbc.credit_card", "eStatement_202610.pdf"),
-    ("fubon.deposit", "銀行對帳單.pdf"),
-    ("nextbank.deposit", "NEXTBANK_綜合對帳單_2026_9.pdf"),
-    ("ctbc.deposit", "CTBC_Bank_Estatement_11510.pdf"),
-    ("skis.securities", "新光證券115年07月證券月對帳單.pdf"),
-    ("skis.daily", "RKDSTXBILL20261120.pdf"),
-]
-
-
-@pytest.mark.parametrize(("parser", "filename"), STATEMENT_NAMES)
-def test_each_parser_knows_its_statement_by_the_name_the_bank_gives_it(parser: str, filename: str) -> None:
-    assert by_name(parser).matches_filename(filename)
-    assert not by_name(parser).matches_filename("PaymentSlip.pdf")
-
-
-def test_every_parser_is_tested_for_its_statements_name() -> None:
-    assert {parser for parser, _ in STATEMENT_NAMES} == {parser.name for parser in PARSERS}
 
 
 def test_the_registry_refuses_two_parsers_of_one_name() -> None:

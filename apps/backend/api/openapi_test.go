@@ -25,17 +25,8 @@ func TestJSONIsTheContractWithItsKeysInOrder(t *testing.T) {
 	if spec.OpenAPI == "" || spec.Paths["/api/openapi.json"] == nil {
 		t.Fatalf("openapi = %q, %d paths, /api/openapi.json missing or not", spec.OpenAPI, len(spec.Paths))
 	}
-
-	// The top level as openapi.yaml writes it, not sorted.
-	var top yaml.Node
-	if err := yaml.Unmarshal(document, &top); err != nil {
-		t.Fatal(err)
-	}
-	var want []string
-	for i := 0; i < len(top.Content[0].Content); i += 2 {
-		want = append(want, top.Content[0].Content[i].Value)
-	}
-	if got := keys(t, asJSON); !slices.Equal(got, want) {
+	// The top level as openapi.yaml writes it, not sorted. JSON is YAML, which keeps the order.
+	if got, want := topKeys(t, asJSON), topKeys(t, document); !slices.Equal(got, want) {
 		t.Fatalf("top-level keys = %v, want %v", got, want)
 	}
 }
@@ -64,23 +55,15 @@ none: ~
 	}
 }
 
-func keys(t *testing.T, object []byte) []string {
+func topKeys(t *testing.T, document []byte) []string {
 	t.Helper()
-	decoder := json.NewDecoder(bytes.NewReader(object))
-	if _, err := decoder.Token(); err != nil {
+	var root yaml.Node
+	if err := yaml.Unmarshal(document, &root); err != nil {
 		t.Fatal(err)
 	}
-	var names []string
-	for decoder.More() {
-		name, err := decoder.Token()
-		if err != nil {
-			t.Fatal(err)
-		}
-		names = append(names, name.(string))
-		var skip json.RawMessage
-		if err := decoder.Decode(&skip); err != nil {
-			t.Fatal(err)
-		}
+	var keys []string
+	for i := 0; i < len(root.Content[0].Content); i += 2 {
+		keys = append(keys, root.Content[0].Content[i].Value)
 	}
-	return names
+	return keys
 }

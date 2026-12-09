@@ -1,8 +1,5 @@
-"""The Gmail filter that forwards statement e-mails to Finchie, generated from the parsers' claims (ADR 0014).
-
-`task parser:generate` writes it where the backend embeds it; the backend's download puts in the mailbox
-address. Run as `python -m finchie_parser.mail_filter OUTPUT`.
-"""
+"""`python -m finchie_parser.mail_filter OUTPUT` (`task parser:generate`): the Gmail filter that forwards statement
+e-mails to Finchie, from the parsers' claims (ADR 0014), where the backend embeds it."""
 
 import sys
 from collections.abc import Sequence
@@ -11,15 +8,14 @@ from xml.sax.saxutils import quoteattr
 
 from finchie_parser.parsers import PARSERS, StatementParser
 
-# The backend replaces it with BACKEND_MAILBOX_ADDRESS, which stays out of the repository (ADR 0010).
+# The backend's download replaces it with BACKEND_MAILBOX_ADDRESS, which stays out of the repository (ADR 0010).
 MAILBOX_PLACEHOLDER = "finchie@mailbox.invalid"
 LABEL = "Finchie"
 
 
 def gmail_query(parsers: Sequence[StatementParser] = PARSERS) -> str:
-    """What the filter searches for: each forwarded parser's claim, its domains and subject terms. Banks
-    send their notices (sign-ins, card applications, campaigns) from the same domains, so a domain is not
-    enough."""
+    """Each forwarded parser's claim, its domains with its subject terms: banks send their notices (sign-ins,
+    card applications, campaigns) from the same domains."""
     claims = sorted(
         {(tuple(sorted(parser.sender_domains)), parser.subject_terms) for parser in parsers if parser.forwarded},
     )

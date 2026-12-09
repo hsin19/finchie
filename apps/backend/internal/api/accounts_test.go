@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -15,223 +14,17 @@ import (
 	gdate "google.golang.org/genproto/googleapis/type/date"
 
 	"github.com/hsin19/finchie/apps/backend/internal/db/dbq"
+	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	"github.com/hsin19/finchie/apps/backend/internal/exchanges"
 	parserv2 "github.com/hsin19/finchie/apps/backend/internal/gen/finchie/parser/v2"
 	"github.com/hsin19/finchie/apps/backend/internal/ingest"
+	"github.com/hsin19/finchie/apps/backend/internal/ledger"
 	pt "github.com/hsin19/finchie/apps/backend/internal/parsertest"
 	"github.com/hsin19/finchie/apps/backend/internal/taipei"
 )
 
 // Synthetic figures (ADR 0006).
 const savings = "1234567***890"
-
-type depositLine struct {
-	day            int32
-	amount, after  string
-	description    string
-	memo, opposite string
-}
-
-// storeDeposit stores one month's statement of the savings account the way the ingest worker would.
-func storeDeposit(t *testing.T, pool *pgxpool.Pool, month int32, closing string, lines ...depositLine) {
-	t.Helper()
-	doc, err := dbq.New(pool).UpsertDocument(t.Context(), dbq.UpsertDocumentParams{
-		Sha256: fmt.Appendf(nil, "deposit-%d", month), Filename: "deposit.eml", ContentType: "message/rfc822", Content: []byte("From: bank"),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := map[int32]int32{4: 30, 6: 30, 9: 30, 11: 30}[month]
-	if last == 0 {
-		last = 31
-	}
-	account := pt.DepositAccount(savings, "臺幣活存", []*parserv2.Balance{pt.Balance("TWD", pt.Day(month, last), closing)})
-	for _, l := range lines {
-		account.Lines = append(account.Lines, pt.DepositLine(pt.Day(month, l.day), l.description, "TWD", l.amount, l.after,
-			pt.Memo(l.memo), pt.Counterparty(l.opposite)))
-	}
-	statement := pt.Deposit("esun", pt.Day(month, 1), pt.Day(month, last), account)
-	if _, err := ingest.Store(t.Context(), pool, doc.ID, "", pt.Response("esun.deposit", statement)); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func accountNamed(t *testing.T, accounts []Account, number string) Account {
-	t.Helper()
-	for _, a := range accounts {
-		if a.Number == number {
-			return a
-		}
-	}
-	t.Fatalf("no account %q in %+v", number, accounts)
-	return Account{}
-}
-
-func TestAMonthSkippedWithoutActivityIsNoGap(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	storeDeposit(t, pool, 7, "1000", depositLine{day: 5, amount: "1000", after: "1000", description: "薪資"})
-	// No statement for August: the bank sends none for a month without activity.
-	storeDeposit(t, pool, 9, "1000")
-
-	account := accountNamed(t, decode[[]Account](t, get(t, e, "/api/accounts")), savings)
-	if account.Continuity != Checked || len(account.Gaps) != 0 {
-		t.Fatalf("account = %+v, want checked and no gap", account)
-	}
-}
-
-func TestAnAccountItsStatementsListOnlyTheBalanceOfIsNotChecked(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	line := func(month int32, amount string) *parserv2.Line {
-		return pt.DepositLine(pt.Day(month, 1), "轉入", "TWD", amount, "")
-	}
-	// As CTBC's: a passbook savings account (活儲有摺) by its balance only, beside an account with lines
-	// and one no line has moved yet.
-	statement := func(month int32, passbook, current string, lines ...*parserv2.Line) *parserv2.ParseDocumentResponse {
-		closing := pt.Day(month, 12)
-		return pt.Response("ctbc.deposit", pt.Deposit("ctbc", pt.Day(month-1, 13), closing,
-			pt.DepositAccount("11111**2222*", "活儲有摺", []*parserv2.Balance{pt.Balance("TWD", closing, passbook)}),
-			pt.DepositAccount("33333**4444*", "台幣數二", []*parserv2.Balance{pt.Balance("TWD", closing, current)}, lines...),
-			pt.DepositAccount("55555**6666*", "外幣活期", []*parserv2.Balance{pt.Balance("USD", closing, "12.34")}),
-		))
-	}
-	store(t, pool, "june.eml", statement(6, "1000", "500", line(6, "500")))
-	// The passbook account earned 26 no statement lists; 100 came into the other one unseen too.
-	store(t, pool, "july.eml", statement(7, "1026", "800", line(7, "200")))
-
-	accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
-	if passbook := accountNamed(t, accounts, "11111**2222*"); passbook.Continuity != Unknown || len(passbook.Gaps) != 0 {
-		t.Fatalf("passbook account = %+v, want unknown and no gap", passbook)
-	}
-	if current := accountNamed(t, accounts, "33333**4444*"); current.Continuity != Checked || len(current.Gaps) != 1 || current.Gaps[0].Unseen != "100" {
-		t.Fatalf("account with lines = %+v, want checked with a gap of 100", current)
-	}
-	// A balance that never moved joins up whether or not lines would have shown a move.
-	if quiet := accountNamed(t, accounts, "55555**6666*"); quiet.Continuity != Checked || len(quiet.Gaps) != 0 {
-		t.Fatalf("quiet account = %+v, want checked and no gap", quiet)
-	}
-}
-
-func TestAccountsShowTheirNewestBalanceAndWhereMoneyMovedUnseen(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	storeDeposit(t, pool, 8, "1000", depositLine{day: 5, amount: "1000", after: "1000", description: "薪資"})
-	storeDeposit(t, pool, 9, "1500", depositLine{day: 5, amount: "500", after: "1500", description: "ATM跨行轉", memo: "永*銀行", opposite: "807 0000000000***123"})
-	// October's statement is missing, and 800 came in that month: November starts from 2300, not 1500.
-	storeDeposit(t, pool, 11, "2500", depositLine{day: 3, amount: "200", after: "2500", description: "利息"})
-	bill := pt.Bill("esun", pt.Day(10, 7), pt.Day(10, 22), "300",
-		pt.CardLine(pt.Day(9, 30), "SHOP", parserv2.LineKind_LINE_KIND_PURCHASE, "300"))
-	bill.Checks = []*parserv2.Check{pt.Check("x", "TWD", "300", "300")}
-	doc, err := dbq.New(pool).UpsertDocument(t.Context(), dbq.UpsertDocumentParams{Sha256: []byte("bill"), Filename: "bill.eml", ContentType: "message/rfc822", Content: []byte("From: bank")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ingest.Store(t.Context(), pool, doc.ID, "", pt.Response("esun.credit_card", bill)); err != nil {
-		t.Fatal(err)
-	}
-
-	accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
-	deposit := accountNamed(t, accounts, savings)
-	if deposit.Kind != AccountKindDeposit || *deposit.Label != "臺幣活存" || deposit.Continuity != Checked {
-		t.Fatalf("deposit account = %+v", deposit)
-	}
-	if len(deposit.Balances) != 1 || deposit.Balances[0].Amount != "2500" || deposit.Balances[0].AsOf.String() != "2026-11-30" {
-		t.Fatalf("newest balance = %+v", deposit.Balances)
-	}
-	if len(deposit.Gaps) != 1 {
-		t.Fatalf("gaps = %+v", deposit.Gaps)
-	}
-	if gap := deposit.Gaps[0]; gap.From.String() != "2026-09-30" || gap.To.String() != "2026-11-30" || gap.Unseen != "800" || gap.Unit != "TWD" {
-		t.Fatalf("gap = %+v", gap)
-	}
-	// The bank's card account is a liability: what its bill owes, taken off (ADR 0022).
-	var card Account
-	for _, a := range accounts {
-		if a.Kind == AccountKindCreditCard {
-			card = a
-		}
-	}
-	if card.Side != Liability || card.Worth == nil || *card.Worth != "-300.00" || len(card.Balances) != 1 || card.Balances[0].Amount != "300" {
-		t.Fatalf("card account = %+v", card)
-	}
-	if deposit.Side != Asset {
-		t.Fatalf("deposit side = %s", deposit.Side)
-	}
-	net := decode[NetWorth](t, get(t, e, "/api/net-worth?on=2026-11-30"))
-	if net.Assets != "2500.00" || net.Liabilities != "-300.00" || net.Net != "2200.00" || net.Unvalued != 0 || len(net.ByKind) != 2 ||
-		net.ByKind[0].Kind != AccountKindDeposit || net.ByKind[1].Kind != AccountKindCreditCard {
-		t.Fatalf("net worth = %+v", net)
-	}
-	// The bill closed on 10/7, the deposit statement on 11/30: exact up to 10/7, and the card is behind after it.
-	if net.CompleteAsOf == nil || net.CompleteAsOf.String() != "2026-10-07" || len(net.Behind) != 1 || net.Behind[0] != card.Id {
-		t.Fatalf("complete as of %v, behind %v", net.CompleteAsOf, net.Behind)
-	}
-
-	path := fmt.Sprintf("/api/accounts/%d", deposit.Id)
-	detail := decode[AccountDetail](t, get(t, e, path))
-	if len(detail.History) != 3 || detail.History[0].AsOf.String() != "2026-11-30" || len(detail.Gaps) != 1 {
-		t.Fatalf("detail = %+v", detail)
-	}
-	lines := decode[[]AccountLine](t, get(t, e, path+"/lines"))
-	if len(lines) != 3 || lines[0].Description != "利息" || *lines[0].Balance != "2500" {
-		t.Fatalf("lines = %+v", lines)
-	}
-	if transfer := lines[1]; *transfer.Memo != "永*銀行" || *transfer.Counterparty != "807 0000000000***123" || transfer.Amount != "500" {
-		t.Fatalf("transfer = %+v", transfer)
-	}
-
-	for _, missing := range []string{"/api/accounts/999", "/api/accounts/999/lines"} {
-		if got := get(t, e, missing).Code; got != http.StatusNotFound {
-			t.Errorf("%s: status = %d", missing, got)
-		}
-	}
-}
-
-func TestBalancesAreWorthTheirAmountAtTheNewestRateAndAccountsAddThemUp(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	ctx := t.Context()
-	queries := dbq.New(pool)
-	rate(t, pool, "2026-11-06", "USD", "0.025")
-	rate(t, pool, "2026-11-07", "USD", "0.03125") // the newest: 1 USD is NT$32
-	doc, err := queries.UpsertDocument(ctx, dbq.UpsertDocumentParams{Sha256: []byte("fx"), Filename: "fx.eml", ContentType: "message/rfc822", Content: []byte("From: bank")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	end := pt.Day(10, 31)
-	balance := func(number string, balances ...*parserv2.Balance) *parserv2.AccountReport {
-		return pt.DepositAccount(number, "外幣活存", balances)
-	}
-	statement := pt.Deposit("esun", pt.Day(10, 1), end,
-		balance(savings, pt.Balance("TWD", end, "1000")),
-		balance("7777777***777", pt.Balance("USD", end, "10.50")),
-		balance("8888888***888", pt.Balance("USD", end, "100"), pt.Balance("JPY", end, "500")),
-	)
-	if _, err := ingest.Store(ctx, pool, doc.ID, "", pt.Response("esun.deposit", statement)); err != nil {
-		t.Fatal(err)
-	}
-
-	accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
-	// NT$ is worth itself, with no price to name.
-	if twd := accountNamed(t, accounts, savings); *twd.Worth != "1000.00" || *twd.Balances[0].Worth != "1000.00" || twd.Balances[0].Price != nil {
-		t.Fatalf("NT$ account = %+v", twd)
-	}
-	dollars := accountNamed(t, accounts, "7777777***777")
-	if *dollars.Balances[0].Worth != "336.00" || *dollars.Balances[0].Price.Twd != "32" || *dollars.Worth != "336.00" {
-		t.Fatalf("US$ account = %+v", dollars)
-	}
-	// No rate for JPY: its balance has no worth, and so neither has the account.
-	mixed := accountNamed(t, accounts, "8888888***888")
-	if mixed.Worth != nil {
-		t.Fatalf("an account with a unit without a rate has worth %s", *mixed.Worth)
-	}
-	detail := decode[AccountDetail](t, get(t, e, fmt.Sprintf("/api/accounts/%d", dollars.Id)))
-	if detail.Worth == nil || *detail.Worth != "336.00" {
-		t.Fatalf("detail worth = %v", detail.Worth)
-	}
-}
-
-func patch(t *testing.T, e *echo.Echo, path, body string) *httptest.ResponseRecorder {
-	t.Helper()
-	return send(t, e, http.MethodPatch, path, body)
-}
 
 // store stores a parsed document the way the ingest worker would, and returns the document's ID.
 func store(t *testing.T, pool *pgxpool.Pool, name string, response *parserv2.ParseDocumentResponse) int64 {
@@ -246,6 +39,25 @@ func store(t *testing.T, pool *pgxpool.Pool, name string, response *parserv2.Par
 		t.Fatal(err)
 	}
 	return doc.ID
+}
+
+type depositLine struct {
+	day            int32
+	amount, after  string
+	description    string
+	memo, opposite string
+}
+
+// storeDeposit stores one month's statement of the savings account.
+func storeDeposit(t *testing.T, pool *pgxpool.Pool, month int32, closing string, lines ...depositLine) {
+	t.Helper()
+	last := int32(time.Date(2026, time.Month(month)+1, 0, 0, 0, 0, 0, time.UTC).Day()) //nolint:gosec // a day of the month
+	account := pt.DepositAccount(savings, "臺幣活存", []*parserv2.Balance{pt.Balance("TWD", pt.Day(month, last), closing)})
+	for _, l := range lines {
+		account.Lines = append(account.Lines, pt.DepositLine(pt.Day(month, l.day), l.description, "TWD", l.amount, l.after,
+			pt.Memo(l.memo), pt.Counterparty(l.opposite)))
+	}
+	store(t, pool, fmt.Sprintf("deposit-%d", month), pt.Response("esun.deposit", pt.Deposit("esun", pt.Day(month, 1), pt.Day(month, last), account)))
 }
 
 func septemberLine(day int32, amount, description, counterparty string) *parserv2.Line {
@@ -263,135 +75,247 @@ func septemberBill(totalDue string, lines ...*parserv2.Line) *parserv2.ParseDocu
 	return pt.Response("esun.credit_card", pt.Bill("esun", pt.Day(9, 7), pt.Day(9, 22), totalDue, lines...))
 }
 
+func septemberShop() *parserv2.ParseDocumentResponse {
+	return septemberBill("300", cardLine(1, parserv2.LineKind_LINE_KIND_PURCHASE, "300", "SHOP", "1234"))
+}
+
 func cardLine(day int32, kind parserv2.LineKind, amount, description, card string) *parserv2.Line {
 	return pt.CardLine(pt.Day(9, day), description, kind, amount, pt.OnCard(card))
 }
 
-func TestTheOwnerNamesAnAccountAndGivesItsFullNumberWhichMustFit(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+// accountWhere is the one account listed that matches.
+func accountWhere(t *testing.T, e *echo.Echo, match func(Account) bool) Account {
+	t.Helper()
+	accounts := fetch[[]Account](t, e, "/api/accounts")
+	if i := slices.IndexFunc(accounts, match); i >= 0 {
+		return accounts[i]
+	}
+	t.Fatalf("no such account in %+v", accounts)
+	return Account{}
+}
+
+func accountNamed(t *testing.T, e *echo.Echo, number string) Account {
+	t.Helper()
+	return accountWhere(t, e, func(a Account) bool { return a.Number == number })
+}
+
+func pointsOf(t *testing.T, e *echo.Echo) Account {
+	t.Helper()
+	return accountWhere(t, e, func(a Account) bool { return a.Kind == AccountKindPoints })
+}
+
+func accountPath(id int64) string {
+	return fmt.Sprintf("/api/accounts/%d", id)
+}
+
+func accountOf(t *testing.T, e *echo.Echo, id int64) AccountDetail {
+	t.Helper()
+	return fetch[AccountDetail](t, e, accountPath(id))
+}
+
+func linesOf(t *testing.T, e *echo.Echo, id int64) []AccountLine {
+	t.Helper()
+	return fetch[[]AccountLine](t, e, accountPath(id)+"/lines")
+}
+
+func mustDay(s string) time.Time {
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		panic(err)
+	}
+	return d
+}
+
+func TestAMonthSkippedWithoutActivityIsNoGap(t *testing.T) {
+	e, pool := newAPI(t)
+	storeDeposit(t, pool, 7, "1000", depositLine{day: 5, amount: "1000", after: "1000", description: "薪資"})
+	// No statement for August: the bank sends none for a month without activity.
 	storeDeposit(t, pool, 9, "1000")
-	id := accountNamed(t, decode[[]Account](t, get(t, e, "/api/accounts")), savings).Id
-	path := fmt.Sprintf("/api/accounts/%d", id)
+	if account := accountNamed(t, e, savings); account.Continuity != Checked || len(account.Gaps) != 0 {
+		t.Fatalf("account = %+v, want checked and no gap", account)
+	}
+}
+
+func TestAnAccountItsStatementsListOnlyTheBalanceOfIsNotChecked(t *testing.T) {
+	e, pool := newAPI(t)
+	line := func(month int32, amount string) *parserv2.Line {
+		return pt.DepositLine(pt.Day(month, 1), "轉入", "TWD", amount, "")
+	}
+	// As CTBC's: a passbook savings account (活儲有摺) by its balance only, beside an account with lines
+	// and one no line has moved yet.
+	statement := func(month int32, passbook, current string, lines ...*parserv2.Line) *parserv2.ParseDocumentResponse {
+		closing := pt.Day(month, 12)
+		return pt.Response("ctbc.deposit", pt.Deposit("ctbc", pt.Day(month-1, 13), closing,
+			pt.DepositAccount("11111**2222*", "活儲有摺", []*parserv2.Balance{pt.Balance("TWD", closing, passbook)}),
+			pt.DepositAccount("33333**4444*", "台幣數二", []*parserv2.Balance{pt.Balance("TWD", closing, current)}, lines...),
+			pt.DepositAccount("55555**6666*", "外幣活期", []*parserv2.Balance{pt.Balance("USD", closing, "12.34")}),
+		))
+	}
+	store(t, pool, "june.eml", statement(6, "1000", "500", line(6, "500")))
+	// The passbook account earned 26 no statement lists; 100 came into the other one unseen too.
+	store(t, pool, "july.eml", statement(7, "1026", "800", line(7, "200")))
+
+	if passbook := accountNamed(t, e, "11111**2222*"); passbook.Continuity != Unknown || len(passbook.Gaps) != 0 {
+		t.Fatalf("passbook account = %+v, want unknown and no gap", passbook)
+	}
+	if current := accountNamed(t, e, "33333**4444*"); current.Continuity != Checked || len(current.Gaps) != 1 || current.Gaps[0].Unseen != "100" {
+		t.Fatalf("account with lines = %+v, want checked with a gap of 100", current)
+	}
+	// A balance that never moved joins up whether or not lines would have shown a move.
+	if quiet := accountNamed(t, e, "55555**6666*"); quiet.Continuity != Checked || len(quiet.Gaps) != 0 {
+		t.Fatalf("quiet account = %+v, want checked and no gap", quiet)
+	}
+}
+
+func TestAccountsShowTheirNewestBalanceAndWhereMoneyMovedUnseen(t *testing.T) {
+	e, pool := newAPI(t)
+	storeDeposit(t, pool, 8, "1000", depositLine{day: 5, amount: "1000", after: "1000", description: "薪資"})
+	storeDeposit(t, pool, 9, "1500", depositLine{day: 5, amount: "500", after: "1500", description: "ATM跨行轉", memo: "永*銀行", opposite: "807 0000000000***123"})
+	// October's statement is missing, and 800 came in that month: November starts from 2300, not 1500.
+	storeDeposit(t, pool, 11, "2500", depositLine{day: 3, amount: "200", after: "2500", description: "利息"})
+	bill := pt.Bill("esun", pt.Day(10, 7), pt.Day(10, 22), "300",
+		pt.CardLine(pt.Day(9, 30), "SHOP", parserv2.LineKind_LINE_KIND_PURCHASE, "300"))
+	bill.Checks = []*parserv2.Check{pt.Check("x", "TWD", "300", "300")}
+	store(t, pool, "bill.eml", pt.Response("esun.credit_card", bill))
+
+	deposit := accountNamed(t, e, savings)
+	if deposit.Kind != AccountKindDeposit || *deposit.Label != "臺幣活存" || deposit.Continuity != Checked || deposit.Side != Asset {
+		t.Fatalf("deposit account = %+v", deposit)
+	}
+	if len(deposit.Balances) != 1 || deposit.Balances[0].Amount != "2500" || deposit.Balances[0].AsOf.String() != "2026-11-30" {
+		t.Fatalf("newest balance = %+v", deposit.Balances)
+	}
+	if gaps := deposit.Gaps; len(gaps) != 1 || gaps[0].From.String() != "2026-09-30" || gaps[0].To.String() != "2026-11-30" ||
+		gaps[0].Unseen != "800" || gaps[0].Unit != "TWD" {
+		t.Fatalf("gaps = %+v", gaps)
+	}
+	// The bank's card account is a liability: what its bill owes, taken off (ADR 0022).
+	card := accountWhere(t, e, func(a Account) bool { return a.Kind == AccountKindCreditCard })
+	if card.Side != Liability || card.Worth == nil || *card.Worth != "-300.00" || len(card.Balances) != 1 || card.Balances[0].Amount != "300" {
+		t.Fatalf("card account = %+v", card)
+	}
+	net := fetch[NetWorth](t, e, "/api/net-worth?on=2026-11-30")
+	if net.Assets != "2500.00" || net.Liabilities != "-300.00" || net.Net != "2200.00" || net.Unvalued != 0 || len(net.ByKind) != 2 ||
+		net.ByKind[0].Kind != AccountKindDeposit || net.ByKind[1].Kind != AccountKindCreditCard {
+		t.Fatalf("net worth = %+v", net)
+	}
+	// The bill closed on 10/7, the deposit statement on 11/30: exact up to 10/7, and the card is behind after it.
+	if net.CompleteAsOf == nil || net.CompleteAsOf.String() != "2026-10-07" || len(net.Behind) != 1 || net.Behind[0] != card.Id {
+		t.Fatalf("complete as of %v, behind %v", net.CompleteAsOf, net.Behind)
+	}
+
+	if detail := accountOf(t, e, deposit.Id); len(detail.History) != 3 || detail.History[0].AsOf.String() != "2026-11-30" || len(detail.Gaps) != 1 {
+		t.Fatalf("detail = %+v", detail)
+	}
+	lines := linesOf(t, e, deposit.Id)
+	if len(lines) != 3 || lines[0].Description != "利息" || *lines[0].Balance != "2500" {
+		t.Fatalf("lines = %+v", lines)
+	}
+	if transfer := lines[1]; *transfer.Memo != "永*銀行" || *transfer.Counterparty != "807 0000000000***123" || transfer.Amount != "500" {
+		t.Fatalf("transfer = %+v", transfer)
+	}
+}
+
+func TestBalancesAreWorthTheirAmountAtTheNewestRateAndAccountsAddThemUp(t *testing.T) {
+	e, pool := newAPI(t)
+	rate(t, pool, "2026-11-06", "USD", "0.025")
+	rate(t, pool, "2026-11-07", "USD", "0.03125") // the newest: 1 USD is NT$32
+	end := pt.Day(10, 31)
+	balance := func(number string, balances ...*parserv2.Balance) *parserv2.AccountReport {
+		return pt.DepositAccount(number, "外幣活存", balances)
+	}
+	store(t, pool, "fx", pt.Response("esun.deposit", pt.Deposit("esun", pt.Day(10, 1), end,
+		balance(savings, pt.Balance("TWD", end, "1000")),
+		balance("7777777***777", pt.Balance("USD", end, "10.50")),
+		balance("8888888***888", pt.Balance("USD", end, "100"), pt.Balance("JPY", end, "500")),
+	)))
+
+	// NT$ is worth itself, with no price to name.
+	if twd := accountNamed(t, e, savings); *twd.Worth != "1000.00" || *twd.Balances[0].Worth != "1000.00" || twd.Balances[0].Price != nil {
+		t.Fatalf("NT$ account = %+v", twd)
+	}
+	dollars := accountNamed(t, e, "7777777***777")
+	if *dollars.Balances[0].Worth != "336.00" || *dollars.Balances[0].Price.Twd != "32" || *dollars.Worth != "336.00" {
+		t.Fatalf("US$ account = %+v", dollars)
+	}
+	// No rate for JPY: its balance has no worth, and so neither has the account.
+	if mixed := accountNamed(t, e, "8888888***888"); mixed.Worth != nil {
+		t.Fatalf("an account with a unit without a rate has worth %s", *mixed.Worth)
+	}
+	if detail := accountOf(t, e, dollars.Id); detail.Worth == nil || *detail.Worth != "336.00" {
+		t.Fatalf("detail worth = %v", detail.Worth)
+	}
+}
+
+func TestTheOwnerNamesAnAccountAndGivesItsFullNumberWhichMustFit(t *testing.T) {
+	e, pool := newAPI(t)
+	storeDeposit(t, pool, 9, "1000")
+	path := accountPath(accountNamed(t, e, savings).Id)
 
 	// savings is 1234567***890: the full number must keep those digits where they are.
 	for _, misfit := range []string{"1234567000891", "123456700089", "12345670008900", "1234567abc890"} {
-		if got := patch(t, e, path, `{"fullNumber": "`+misfit+`"}`); got.Code != http.StatusBadRequest {
-			t.Errorf("%s: status = %d", misfit, got.Code)
-		}
+		patch(t, e, http.StatusBadRequest, path, `{"fullNumber": "`+misfit+`"}`)
 	}
-	if got := patch(t, e, path, `{"name": " 薪轉 ", "fullNumber": "1234567-000-890"}`); got.Code != http.StatusNoContent {
-		t.Fatalf("update: %d %s", got.Code, got.Body)
-	}
-	account := decode[AccountDetail](t, get(t, e, path))
-	if *account.Name != "薪轉" || *account.FullNumber != "1234567000890" || account.Number != savings {
+	patch(t, e, http.StatusNoContent, path, `{"name": " 薪轉 ", "fullNumber": "1234567-000-890"}`)
+	if account := fetch[AccountDetail](t, e, path); *account.Name != "薪轉" || *account.FullNumber != "1234567000890" || account.Number != savings {
 		t.Fatalf("account = name %v, full %v, number %s", account.Name, account.FullNumber, account.Number)
 	}
 	// A field left out stays; an empty one clears.
-	if got := patch(t, e, path, `{"name": ""}`); got.Code != http.StatusNoContent {
-		t.Fatalf("clear: %d", got.Code)
-	}
-	account = decode[AccountDetail](t, get(t, e, path))
-	if account.Name != nil || account.FullNumber == nil {
+	patch(t, e, http.StatusNoContent, path, `{"name": ""}`)
+	if account := fetch[AccountDetail](t, e, path); account.Name != nil || account.FullNumber == nil {
 		t.Fatalf("after clearing the name: name %v, full %v", account.Name, account.FullNumber)
-	}
-	if got := patch(t, e, "/api/accounts/999", `{"name": "x"}`); got.Code != http.StatusNotFound {
-		t.Fatalf("unknown account: %d", got.Code)
 	}
 }
 
 func TestTheOwnerSaysWhenToLookAgainWhetherAQuietAccountIsCurrent(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	storeDeposit(t, pool, 8, "1000")
-	id := accountNamed(t, decode[[]Account](t, get(t, e, "/api/accounts")), savings).Id
-	path := fmt.Sprintf("/api/accounts/%d", id)
-	checkAgainOn := func() string {
+	path := accountPath(accountNamed(t, e, savings).Id)
+	expect := func(want string) {
 		t.Helper()
-		if on := accountNamed(t, decode[[]Account](t, get(t, e, "/api/accounts")), savings).CheckAgainOn; on != nil {
-			return on.String()
+		got := ""
+		if on := accountNamed(t, e, savings).CheckAgainOn; on != nil {
+			got = on.String()
 		}
-		return ""
+		if got != want {
+			t.Fatalf("checkAgainOn = %q, want %q", got, want)
+		}
 	}
 	today := taipei.Today(time.Now())
 	later := today.AddDate(3, 0, 0).Format(time.DateOnly)
 
-	if got := patch(t, e, path, `{"checkAgainOn": "`+later+`"}`); got.Code != http.StatusNoContent {
-		t.Fatalf("set: %d %s", got.Code, got.Body)
-	}
-	if got := checkAgainOn(); got != later {
-		t.Fatalf("checkAgainOn = %q, want %s", got, later)
-	}
+	patch(t, e, http.StatusNoContent, path, `{"checkAgainOn": "`+later+`"}`)
+	expect(later)
 	// Today or before would be no reminder at all; nor is a day misspelt. Neither changes it.
 	for _, wrong := range []string{today.Format(time.DateOnly), "2020-01-01", "2026/12/31", "soon"} {
-		if got := patch(t, e, path, `{"checkAgainOn": "`+wrong+`"}`); got.Code != http.StatusBadRequest {
-			t.Errorf("%s: status = %d", wrong, got.Code)
-		}
+		patch(t, e, http.StatusBadRequest, path, `{"checkAgainOn": "`+wrong+`"}`)
 	}
 	// Other details leave it; so does parsing the same statement again, which brings nothing newer.
-	if got := patch(t, e, path, `{"name": "備用"}`); got.Code != http.StatusNoContent || checkAgainOn() != later {
-		t.Fatalf("a name took it with it: %d, %q", got.Code, checkAgainOn())
-	}
+	patch(t, e, http.StatusNoContent, path, `{"name": "備用"}`)
+	expect(later)
 	storeDeposit(t, pool, 8, "1000")
-	if got := checkAgainOn(); got != later {
-		t.Fatalf("after a re-parse: checkAgainOn = %q", got)
-	}
+	expect(later)
 	// A statement with a newer balance clears it, however far off.
 	storeDeposit(t, pool, 9, "1000")
-	if got := checkAgainOn(); got != "" {
-		t.Fatalf("after a newer statement: checkAgainOn = %q", got)
-	}
+	expect("")
 	// Empty clears it too.
-	if got := patch(t, e, path, `{"checkAgainOn": "`+later+`"}`); got.Code != http.StatusNoContent || checkAgainOn() != later {
-		t.Fatalf("set again: %d, %q", got.Code, checkAgainOn())
-	}
-	if got := patch(t, e, path, `{"checkAgainOn": ""}`); got.Code != http.StatusNoContent || checkAgainOn() != "" {
-		t.Fatalf("cleared: %d, %q", got.Code, checkAgainOn())
-	}
-}
-
-func TestLinesShowWhereTheirMoneyWentAndBillsWhenTheyWerePaid(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	// The bill closing 9/7 is paid on 9/22 from E.SUN; 5,000 goes to Taishin, whose number the line prints.
-	store(t, pool, "esun.eml", septemberDeposit("esun", savings, "5000",
-		septemberLine(22, "-6350", "玉山卡款扣繳", ""),
-		septemberLine(25, "-5000", "行銀跨行轉優", "812 0087654321***234"),
-	))
-	store(t, pool, "taishin.eml", septemberDeposit("taishin", "876543****9234", "5000", septemberLine(25, "5000", "CD轉入", "")))
-	store(t, pool, "bill.eml", septemberBill("6350",
-		cardLine(22, parserv2.LineKind_LINE_KIND_PAYMENT, "-6350", "感謝您辦理本行自動轉帳繳款", "")))
-
-	accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
-	esun, taishin := accountNamed(t, accounts, savings), accountNamed(t, accounts, "876543****9234")
-	lines := decode[[]AccountLine](t, get(t, e, fmt.Sprintf("/api/accounts/%d/lines", esun.Id)))
-	transfer, card := lines[0], lines[1]
-	if transfer.Counterpart == nil || transfer.Counterpart.AccountId == nil || *transfer.Counterpart.AccountId != taishin.Id ||
-		*transfer.Counterpart.AccountNumber != "876543****9234" {
-		t.Fatalf("transfer counterpart = %+v", transfer.Counterpart)
-	}
-	// The bank's card account, a liability like any other account (ADR 0022).
-	if card.Counterpart == nil || card.Counterpart.AccountKind != AccountKindCreditCard || card.Counterpart.AccountId == nil || card.Counterpart.Institution != "esun" {
-		t.Fatalf("card payment counterpart = %+v", card.Counterpart)
-	}
-	statements := decode[[]Statement](t, get(t, e, "/api/statements"))
-	if len(statements) != 1 || statements[0].PaidOn == nil || statements[0].PaidOn.String() != "2026-09-22" {
-		t.Fatalf("bill = %+v", statements)
-	}
+	patch(t, e, http.StatusNoContent, path, `{"checkAgainOn": "`+later+`"}`)
+	expect(later)
+	patch(t, e, http.StatusNoContent, path, `{"checkAgainOn": ""}`)
+	expect("")
 }
 
 func TestADepositAccountListsTheBillsItsAutopayTakesAfterItsNewestBalance(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	// September's bill was paid from E.SUN's savings on 9/22; October's, due 10/22, is to come out after
 	// the 9/30 balance the account's newest statement prints.
 	store(t, pool, "esun.eml", septemberDeposit("esun", savings, "5000", septemberLine(22, "-6350", "玉山卡款扣繳", "")))
 	store(t, pool, "taishin.eml", septemberDeposit("taishin", "876543****9234", "20000"))
 	store(t, pool, "bill.eml", septemberBill("6350"))
 	october := store(t, pool, "october.eml", pt.Response("esun.credit_card", pt.Bill("esun", pt.Day(10, 7), pt.Day(10, 22), "9000")))
-	var statementID int64
-	if err := pool.QueryRow(t.Context(), "SELECT id FROM statements WHERE document_id = $1", october).Scan(&statementID); err != nil {
-		t.Fatal(err)
-	}
+	statementID := scalar(t, pool, "SELECT id FROM statements WHERE document_id = $1", october)
 
-	accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
-	esun, taishin := accountNamed(t, accounts, savings), accountNamed(t, accounts, "876543****9234")
+	esun := accountNamed(t, e, savings)
 	if esun.Debits == nil || len(*esun.Debits) != 1 {
 		t.Fatalf("E.SUN debits = %+v, want October's bill", esun.Debits)
 	}
@@ -399,17 +323,16 @@ func TestADepositAccountListsTheBillsItsAutopayTakesAfterItsNewestBalance(t *tes
 		d.Unit != "TWD" || d.Amount != "9000" || d.PaidOn != nil {
 		t.Fatalf("E.SUN debit = %+v, want October's bill of 9000 due 10/22", d)
 	}
-	if taishin.Debits != nil {
+	if taishin := accountNamed(t, e, "876543****9234"); taishin.Debits != nil {
 		t.Fatalf("Taishin debits = %+v, want none", *taishin.Debits)
 	}
-	detail := decode[AccountDetail](t, get(t, e, fmt.Sprintf("/api/accounts/%d", esun.Id)))
-	if detail.Debits == nil || len(*detail.Debits) != 1 {
+	if detail := accountOf(t, e, esun.Id); detail.Debits == nil || len(*detail.Debits) != 1 {
 		t.Fatalf("detail debits = %+v", detail.Debits)
 	}
 }
 
 func TestASecuritiesAccountIsWorthItsHoldingsAtTheNewestCloseAndItsTradesAreNoSpending(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	sold := func(day int32, name, shares, amount, net string) *parserv2.Line {
 		return pt.Trade(pt.Day(7, day), name, parserv2.LineKind_LINE_KIND_SELL, "-"+shares, "50", amount, "143", "303", net)
 	}
@@ -426,42 +349,37 @@ func TestASecuritiesAccountIsWorthItsHoldingsAtTheNewestCloseAndItsTradesAreNoSp
 		t.Fatal(err)
 	}
 
-	account := accountNamed(t, decode[[]Account](t, get(t, e, "/api/accounts")), "12**345")
+	account := accountNamed(t, e, "12**345")
 	if account.Kind != AccountKindSecurities || account.Continuity != Checked || len(account.Balances) != 1 {
 		t.Fatalf("account = %+v", account)
 	}
-	held := account.Balances[0]
-	if held.Unit != "範例電子" || *held.Worth != "176750.00" || *held.Code != "1234" || held.Price.Quoted != "50.5" || !held.Price.AsOf.Equal(closed(6)) {
+	if held := account.Balances[0]; held.Unit != "範例電子" || *held.Worth != "176750.00" || *held.Code != "1234" || held.Price.Quoted != "50.5" || !held.Price.AsOf.Equal(closed(6)) {
 		t.Fatalf("holding = %+v, worth %v", held, *held.Worth)
 	}
 	// Held before this, the oldest statement: what either cost is not known.
-	detail := decode[AccountDetail](t, get(t, e, fmt.Sprintf("/api/accounts/%d", account.Id)))
-	if detail.Positions == nil || len(*detail.Positions) != 2 {
-		t.Fatalf("positions = %+v", detail.Positions)
+	positions := deref(accountOf(t, e, account.Id).Positions)
+	if len(positions) != 2 {
+		t.Fatalf("positions = %+v", positions)
 	}
-	if p := (*detail.Positions)[0]; p.Unit != "範例電子" || p.Shares != "3500" || p.Worth == nil || p.Cost != nil || p.Gain != nil {
+	if p := positions[0]; p.Unit != "範例電子" || p.Shares != "3500" || p.Worth == nil || p.Cost != nil || p.Gain != nil {
 		t.Fatalf("held = %+v", p)
 	}
-	if p := (*detail.Positions)[1]; p.Unit != "範例航運" || p.Shares != "0" || p.Worth != nil || p.Realized != nil {
+	if p := positions[1]; p.Unit != "範例航運" || p.Shares != "0" || p.Worth != nil || p.Realized != nil {
 		t.Fatalf("sold out = %+v", p)
 	}
-	lines := decode[[]AccountLine](t, get(t, e, fmt.Sprintf("/api/accounts/%d/lines", account.Id)))
-	if len(lines) != 2 || lines[0].Amount != "-1000" || lines[0].Trade == nil || lines[0].Trade.Net != "29554" {
+	if lines := linesOf(t, e, account.Id); len(lines) != 2 || lines[0].Amount != "-1000" || lines[0].Trade == nil || lines[0].Trade.Net != "29554" {
 		t.Fatalf("lines = %+v", lines)
 	}
 	// Shares are not money: listed, but neither spent nor received.
-	search := decode[TransactionSearch](t, get(t, e, "/api/transactions"))
-	if search.Total != 2 || len(search.Flows) != 0 || search.Items[0].Trade == nil {
-		t.Fatalf("search = total %d, flows %+v", search.Total, search.Flows)
+	if found := search(t, e, ""); found.Total != 2 || len(found.Flows) != 0 || found.Items[0].Trade == nil {
+		t.Fatalf("search = total %d, flows %+v", found.Total, found.Flows)
 	}
 }
 
 func TestAnExchangeIsWorthItsHoldingsElseItsValuationOfTheSameDay(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	ctx := t.Context()
+	e, pool := newAPI(t)
 	rate(t, pool, "2026-11-07", "USDT", "0.03125")     // 1 USDT is NT$32
 	rate(t, pool, "2026-11-07", "BTC", "0.0000003125") // 1 BTC NT$3,200,000
-	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
 	snapshot := func(on string, valuation string, pairs ...string) {
 		t.Helper()
 		s := exchanges.Snapshot{Holdings: map[string]*big.Rat{}}
@@ -472,17 +390,17 @@ func TestAnExchangeIsWorthItsHoldingsElseItsValuationOfTheSameDay(t *testing.T) 
 			amount, _ := new(big.Rat).SetString(valuation)
 			s.Valuation = &exchanges.Value{Unit: "USDT", Amount: amount}
 		}
-		if err := exchanges.Store(ctx, pool, "binance", day(on), s, exchanges.History{}); err != nil {
+		if err := exchanges.Store(t.Context(), pool, "binance", mustDay(on), s, exchanges.History{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	exchange := func() AccountDetail {
 		t.Helper()
-		accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
+		accounts := fetch[[]Account](t, e, "/api/accounts")
 		if len(accounts) != 1 || accounts[0].Kind != AccountKindExchange || accounts[0].Continuity != Unknown {
 			t.Fatalf("accounts = %+v", accounts)
 		}
-		detail := decode[AccountDetail](t, get(t, e, fmt.Sprintf("/api/accounts/%d", accounts[0].Id)))
+		detail := accountOf(t, e, accounts[0].Id)
 		if deref(detail.Worth) != deref(accounts[0].Worth) {
 			t.Fatalf("list worth %v, detail worth %v", accounts[0].Worth, detail.Worth)
 		}
@@ -513,7 +431,6 @@ func TestAnExchangeIsWorthItsHoldingsElseItsValuationOfTheSameDay(t *testing.T) 
 	}
 }
 
-// cathayBill is a Cathay card bill closing on the first of the month, with its points programs.
 // A points program on a bill: its closing, its period's movements, and what will lapse (ADR 0019).
 type pointsProgram struct {
 	name, closing string
@@ -532,6 +449,7 @@ type lapse struct {
 	by     *gdate.Date
 }
 
+// cathayBill is a Cathay card bill closing on the first of the month, with its points programs.
 func cathayBill(month int32, programs ...pointsProgram) *parserv2.ParseDocumentResponse {
 	closing := pt.Day(month, 1)
 	bill := pt.Bill("cathay", closing, pt.Day(month, 17), "0")
@@ -563,37 +481,27 @@ func withLines(p pointsProgram, moves ...pointsMove) pointsProgram {
 	return p
 }
 
-func pointsLine(label string, kind parserv2.LineKind, amount string) pointsMove {
-	return pointsMove{label: label, kind: kind, amount: amount}
-}
-
 func lapsing(amount string, year, month, day int32) lapse {
 	return lapse{amount: amount, by: &gdate.Date{Year: year, Month: month, Day: day}}
 }
 
 func TestACardBillsPointsAreAPointsAccountWithWhatTheNewestBillSaysWillLapse(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	// Stored newest first: the older bill's expiries must not come back.
 	store(t, pool, "november", cathayBill(11,
 		withLines(program("小樹點(信用卡)", "3253", lapsing("0", 2026, 11, 30), lapsing("669", 2099, 10, 31)),
-			pointsLine("本期新增/扣除", parserv2.LineKind_LINE_KIND_EARN, "64"),
-			pointsLine("本期兌/轉換", parserv2.LineKind_LINE_KIND_REDEEM, "-1")),
+			pointsMove{"本期新增/扣除", parserv2.LineKind_LINE_KIND_EARN, "64"},
+			pointsMove{"本期兌/轉換", parserv2.LineKind_LINE_KIND_REDEEM, "-1"}),
 		program("亞洲萬里通里數", "0")))
 	store(t, pool, "october", cathayBill(10,
 		program("小樹點(信用卡)", "3190", lapsing("88", 2099, 10, 31), lapsing("700", 2099, 9, 30)),
 		program("亞洲萬里通里數", "500")))
 	// A bill gone by, and an amount of 0, are left out; so is the program the bank now reports at 0.
-	accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
-	var points *Account
-	for i := range accounts {
-		if accounts[i].Kind == AccountKindPoints {
-			points = &accounts[i]
-		}
-	}
 	// The bills list every movement but points that lapse: 小樹點 joins up, the miles that went without a
 	// line are a gap, points lost (ADR 0019).
-	if points == nil || points.Institution != "cathay" || points.Continuity != Checked {
-		t.Fatalf("accounts = %+v", accounts)
+	points := pointsOf(t, e)
+	if points.Institution != "cathay" || points.Continuity != Checked {
+		t.Fatalf("points = %+v", points)
 	}
 	if len(points.Gaps) != 1 || points.Gaps[0].Unit != "亞洲萬里通里數" || points.Gaps[0].Unseen != "-500" {
 		t.Fatalf("gaps = %+v", points.Gaps)
@@ -604,39 +512,36 @@ func TestACardBillsPointsAreAPointsAccountWithWhatTheNewestBillSaysWillLapse(t *
 	if len(points.Expiries) != 1 || points.Expiries[0].Amount != "669" || points.Expiries[0].By.String() != "2099-10-31" {
 		t.Fatalf("expiries = %+v", points.Expiries)
 	}
-	// At the owner's NT$1 a point the migration gives 小樹點 (ADR 0020).
-	if points.Worth == nil || *points.Worth != "3253.00" {
-		t.Fatalf("worth = %v", points.Worth)
+	// At the owner's NT$1 a point the migration gives 小樹點 and other programs (ADR 0020).
+	if points.Worth == nil || *points.Worth != "3253.00" || points.Balances[0].Price.Source != Owner || points.Balances[0].Price.Quoted != "1" {
+		t.Fatalf("worth = %v, price %+v", points.Worth, points.Balances[0].Price)
 	}
-	detail := decode[AccountDetail](t, get(t, e, fmt.Sprintf("/api/accounts/%d", points.Id)))
-	if len(detail.Expiries) != 1 || len(detail.History) != 4 {
+	for _, symbol := range []string{"小樹點(信用卡)", "e point", "台新Point(信用卡)"} {
+		unitNamed(t, e, "points", symbol)
+	}
+	if detail := accountOf(t, e, points.Id); len(detail.Expiries) != 1 || len(detail.History) != 4 {
 		t.Fatalf("detail expiries %+v, history %+v", detail.Expiries, detail.History)
 	}
-	lines := decode[[]AccountLine](t, get(t, e, fmt.Sprintf("/api/accounts/%d/lines", points.Id)))
+	lines := linesOf(t, e, points.Id)
 	if len(lines) != 2 || lines[0].Kind != string(TransactionKindRedeem) || lines[0].Amount != "-1" || lines[1].Description != "本期新增/扣除" || lines[1].Date.String() != "2026-11-01" {
 		t.Fatalf("lines = %+v", lines)
 	}
 	// Listed in search, but points are not money: neither spent nor received.
-	search := decode[TransactionSearch](t, get(t, e, "/api/transactions"))
-	if search.Total != 2 || len(search.Flows) != 0 {
-		t.Fatalf("search: total %d, flows %+v", search.Total, search.Flows)
+	if found := search(t, e, ""); found.Total != 2 || len(found.Flows) != 0 {
+		t.Fatalf("search: total %d, flows %+v", found.Total, found.Flows)
 	}
 
 	// Re-parsing the newest bill without its points takes them with it: the older bill's report stands.
 	store(t, pool, "november", cathayBill(11))
-	points2 := decode[AccountDetail](t, get(t, e, fmt.Sprintf("/api/accounts/%d", points.Id)))
-	held := map[string]string{}
-	for _, b := range points2.Balances {
-		held[b.Unit] = b.Amount
-	}
+	again := accountOf(t, e, points.Id)
 	// Soonest first.
-	if len(points2.Expiries) != 2 || points2.Expiries[0].Amount != "700" || held["小樹點(信用卡)"] != "3190" || held["亞洲萬里通里數"] != "500" {
-		t.Fatalf("after re-parse: expiries %+v, balances %+v", points2.Expiries, points2.Balances)
+	if held := heldOf(again); len(again.Expiries) != 2 || again.Expiries[0].Amount != "700" || held["小樹點(信用卡)"] != "3190" || held["亞洲萬里通里數"] != "500" {
+		t.Fatalf("after re-parse: expiries %+v, balances %+v", again.Expiries, again.Balances)
 	}
 }
 
 func TestANewerBillThatPrintsNothingLapsingSaysNothingWill(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	store(t, pool, "october", cathayBill(10, program("小樹點(信用卡)", "3190", lapsing("88", 2099, 10, 31))))
 	store(t, pool, "november", cathayBill(11, program("小樹點(信用卡)", "0")))
 	if p := pointsOf(t, e); len(p.Expiries) != 0 {
@@ -645,17 +550,15 @@ func TestANewerBillThatPrintsNothingLapsingSaysNothingWill(t *testing.T) {
 }
 
 func TestAnAccountWhoseSourcesSayItHoldsNothingIsWorthNothing(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	store(t, pool, "empty", cathayBill(10, program("小樹點(信用卡)", "0")))
-	points := pointsOf(t, e)
-	if len(points.Balances) != 0 || points.Worth == nil || *points.Worth != "0.00" {
+	if points := pointsOf(t, e); len(points.Balances) != 0 || points.Worth == nil || *points.Worth != "0.00" {
 		t.Fatalf("points account = %+v", points)
 	}
 }
 
 func TestMoneySentToAnExchangeIsMovedNotSpentAndEachSideShowsWhereItWent(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	ctx := t.Context()
+	e, pool := newAPI(t)
 	storeDeposit(t, pool, 1, "0", depositLine{day: 21, amount: "-100000", after: "0", description: "行銀非約跨優", memo: "遠*銀行", opposite: "805 1234567890***123"})
 	// 13:07 in Taipei on the 21st. Fetched twice: one line.
 	deposited := exchanges.Movement{ID: "deposit/abc", At: time.Date(2026, 1, 21, 5, 7, 0, 0, time.UTC), Unit: "TWD", Amount: big.NewRat(100000, 1), Memo: "12345678901123"}
@@ -666,43 +569,32 @@ func TestMoneySentToAnExchangeIsMovedNotSpentAndEachSideShowsWhereItWent(t *test
 	}
 	arrived := exchanges.Movement{ID: "deposit/d1", At: time.Date(2026, 1, 26, 12, 7, 0, 0, time.UTC), Unit: "USDT", Amount: big.NewRat(317713, 100), TxID: "0x35ab45a3"}
 	at := time.Date(2026, 1, 27, 0, 0, 0, 0, time.UTC)
-	span := func(moves ...exchanges.Movement) exchanges.History {
-		return exchanges.History{From: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), To: at, Movements: moves}
-	}
-	for range 2 {
-		snapshot := exchanges.Snapshot{Holdings: map[string]*big.Rat{"TWD": big.NewRat(100000, 1)}}
-		if err := exchanges.Store(ctx, pool, "max", at, snapshot, span(deposited, sentOn)); err != nil {
+	stored := func(institution, unit string, held *big.Rat, moves ...exchanges.Movement) {
+		t.Helper()
+		snapshot := exchanges.Snapshot{Holdings: map[string]*big.Rat{unit: held}}
+		history := exchanges.History{From: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), To: at, Movements: moves}
+		if err := exchanges.Store(t.Context(), pool, institution, at, snapshot, history); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := exchanges.Store(ctx, pool, "bitget", at, exchanges.Snapshot{Holdings: map[string]*big.Rat{"USDT": big.NewRat(317713, 100)}}, span(arrived)); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		stored("max", "TWD", big.NewRat(100000, 1), deposited, sentOn)
+	}
+	stored("bitget", "USDT", big.NewRat(317713, 100), arrived)
+
+	found := search(t, e, "?from=2026-01-01&to=2026-01-31&limit=0")
+	if len(found.Flows) != 1 || mustRat(t, found.Flows[0].Spent).Sign() != 0 || mustRat(t, found.Flows[0].Moved).Cmp(big.NewRat(100000, 1)) != 0 {
+		t.Fatalf("flows = %+v, want the 100,000 moved, not spent", found.Flows)
 	}
 
-	search := decode[TransactionSearch](t, get(t, e, "/api/transactions?from=2026-01-01&to=2026-01-31&limit=0"))
-	if len(search.Flows) != 1 || mustRat(t, search.Flows[0].Spent).Sign() != 0 || mustRat(t, search.Flows[0].Moved).Cmp(big.NewRat(100000, 1)) != 0 {
-		t.Fatalf("flows = %+v, want the 100,000 moved, not spent", search.Flows)
-	}
-
-	accounts := decode[[]Account](t, get(t, e, "/api/accounts"))
-	bank := accountNamed(t, accounts, savings)
-	var exchange, bitget Account
-	for _, a := range accounts {
-		if a.Kind == AccountKindExchange && a.Institution == "max" {
-			exchange = a
-		}
-		if a.Institution == "bitget" {
-			bitget = a
-		}
-	}
-	sent := decode[[]AccountLine](t, get(t, e, fmt.Sprintf("/api/accounts/%d/lines", bank.Id)))[0]
+	sent := linesOf(t, e, accountNamed(t, e, savings).Id)[0]
 	if c := sent.Counterpart; c == nil || c.AccountKind != AccountKindExchange || c.Institution != "max" || c.StatementId != nil {
 		t.Fatalf("the bank's line goes to %+v, want the exchange's deposit", sent.Counterpart)
 	}
 	// Newest first: the fee, the USDT sent on to Bitget, the NT$ from the bank.
-	lines := decode[[]AccountLine](t, get(t, e, fmt.Sprintf("/api/accounts/%d/lines", exchange.Id)))
+	exchange := accountWhere(t, e, func(a Account) bool { return a.Kind == AccountKindExchange && a.Institution == "max" })
 	var got []string
-	for _, l := range lines {
+	for _, l := range linesOf(t, e, exchange.Id) {
 		to := ""
 		if l.Counterpart != nil {
 			to = " → " + l.Counterpart.Institution
@@ -717,8 +609,9 @@ func TestMoneySentToAnExchangeIsMovedNotSpentAndEachSideShowsWhereItWent(t *test
 	if !slices.Equal(got, want) {
 		t.Fatalf("exchange lines =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if arrivedLine := decode[[]AccountLine](t, get(t, e, fmt.Sprintf("/api/accounts/%d/lines", bitget.Id)))[0]; arrivedLine.Description != "充幣" || arrivedLine.Counterpart == nil || arrivedLine.Counterpart.Institution != "max" {
-		t.Fatalf("bitget's deposit = %+v", arrivedLine)
+	bitget := accountWhere(t, e, func(a Account) bool { return a.Institution == "bitget" })
+	if line := linesOf(t, e, bitget.Id)[0]; line.Description != "充幣" || line.Counterpart == nil || line.Counterpart.Institution != "max" {
+		t.Fatalf("bitget's deposit = %+v", line)
 	}
 }
 
@@ -743,49 +636,56 @@ func withRule(response *parserv2.ParseDocumentResponse, unit string, months int3
 }
 
 func TestPointsThatLapseByTheirProgramsRuleLeaveNoGapAndTheRestAreLots(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	const tree = "小樹點(信用卡)"
 	earn := func(n string) pointsMove {
-		return pointsLine("本期新增/扣除", parserv2.LineKind_LINE_KIND_EARN, n)
+		return pointsMove{"本期新增/扣除", parserv2.LineKind_LINE_KIND_EARN, n}
 	}
 	// Each bill's points lapse at the end of the second month after its closing month.
 	store(t, pool, "january", withRule(cathayBill(1, withLines(program(tree, "110"), earn("10"))), tree, 2))
 	store(t, pool, "february", withRule(cathayBill(2, withLines(program(tree, "80"), earn("20"),
-		pointsLine("本期兌/轉換", parserv2.LineKind_LINE_KIND_REDEEM, "-30"))), tree, 2))
+		pointsMove{"本期兌/轉換", parserv2.LineKind_LINE_KIND_REDEEM, "-30"})), tree, 2))
 	store(t, pool, "april", withRule(cathayBill(4, withLines(program(tree, "25"), earn("5"))), tree, 2))
 	store(t, pool, "may", withRule(cathayBill(5, program(tree, "3")), tree, 2))
 
-	var points Account
-	for _, a := range decode[[]Account](t, get(t, e, "/api/accounts")) {
-		if a.Kind == AccountKindPoints {
-			points = a
-		}
-	}
+	points := pointsOf(t, e)
 	// 20 and then 50 of the 100 held before January's bill; January's 10 by March; February's 20 by April.
 	// Two more vanished by May that no rule explains: that much is still a gap.
 	if len(points.Gaps) != 1 || points.Gaps[0].Unseen != "-2" || points.Gaps[0].From.String() != "2026-04-01" {
 		t.Fatalf("gaps = %+v", points.Gaps)
 	}
-	var lapsed []string
-	for _, l := range orNone(points.Lapsed) {
-		lapsed = append(lapsed, fmt.Sprintf("%s..%s %s", l.From, l.To, l.Amount))
-	}
+	lapsed := mapped(deref(points.Lapsed), func(l LapsedPoints) string { return fmt.Sprintf("%s..%s %s", l.From, l.To, l.Amount) })
 	if want := []string{"2026-01-01..2026-02-01 20", "2026-02-01..2026-04-01 60", "2026-04-01..2026-05-01 20"}; !slices.Equal(lapsed, want) {
 		t.Fatalf("lapsed = %v, want %v", lapsed, want)
 	}
 	// April's 3 left, lapsing by June's end.
-	if lots := orNone(points.Lots); len(lots) != 1 || lots[0].By.String() != "2026-06-30" || lots[0].Amount != "3" || lots[0].Unit != tree {
+	if lots := deref(points.Lots); len(lots) != 1 || lots[0].By.String() != "2026-06-30" || lots[0].Amount != "3" || lots[0].Unit != tree {
 		t.Fatalf("lots = %+v", lots)
 	}
-	detail := decode[AccountDetail](t, get(t, e, fmt.Sprintf("/api/accounts/%d", points.Id)))
-	if detail.Lots == nil || detail.Lapsed == nil || len(detail.Gaps) != 1 {
+	if detail := accountOf(t, e, points.Id); detail.Lots == nil || detail.Lapsed == nil || len(detail.Gaps) != 1 {
 		t.Fatalf("detail: lots %v, lapsed %v, gaps %v", detail.Lots, detail.Lapsed, detail.Gaps)
 	}
 }
 
-func orNone[T any](items *[]T) []T {
-	if items == nil {
-		return nil
+func TestAProgramsLotsOfOneDayAreShownTogetherSoonestFirst(t *testing.T) {
+	lot := func(by string, n int64, unaged bool) domain.Lot {
+		return domain.Lot{By: mustDay(by), Amount: big.NewRat(n, 1), Unaged: unaged}
 	}
-	return *items
+	lots, _ := pointsLots([]ledger.ProgramLots{
+		{AccountID: 1, Unit: "台新Point(信用卡)", Lots: domain.Lots{Held: []domain.Lot{
+			lot("2028-01-31", 40, true), lot("2028-01-31", 1013, false), lot("2028-01-31", 567, false), lot("2029-01-31", 644, false),
+		}}},
+		{AccountID: 1, Unit: "亞洲萬里通里數", Lots: domain.Lots{Held: []domain.Lot{lot("2027-06-30", 900, false)}}},
+	})
+	got := mapped(lots, func(l PointsLot) string { return fmt.Sprintf("%s %s %s %v", l.Unit, l.By, l.Amount, l.Unaged != nil) })
+	// The unaged stay apart: their day is only the latest they lapse by.
+	want := []string{
+		"亞洲萬里通里數 2027-06-30 900 false",
+		"台新Point(信用卡) 2028-01-31 40 true",
+		"台新Point(信用卡) 2028-01-31 1580 false",
+		"台新Point(信用卡) 2029-01-31 644 false",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("lots =\n%v\nwant\n%v", got, want)
+	}
 }

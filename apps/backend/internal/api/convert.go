@@ -32,15 +32,13 @@ func toDocument(row dbq.GetDocumentRow) Document {
 		LineCount:     int(row.LineCount),
 		AccountCount:  int(row.AccountCount),
 		Deletable:     row.Status.Deletable(),
+		ParsedAt:      optionalTime(row.ParsedAt),
 	}
 	if row.StatementKind != "" {
 		doc.StatementKind = ptr(AccountKind(row.StatementKind))
 	}
 	if doc.Warnings == nil {
 		doc.Warnings = []string{}
-	}
-	if row.ParsedAt.Valid {
-		doc.ParsedAt = &row.ParsedAt.Time
 	}
 	return doc
 }
@@ -95,36 +93,41 @@ func toTransaction(row dbq.ListTransactionsRow) (Transaction, error) {
 		Counterpart: lineCounterpart(row.CounterpartID, row.CounterpartStatementID, row.CounterpartDate, row.CounterpartAccountID,
 			row.CounterpartAccountKind, row.CounterpartInstitution, row.CounterpartAccountName,
 			cmp.Or(row.CounterpartFullNumber, row.CounterpartAccountNumber)),
-		Trade:         tradeOf(row.TradeCategory, row.TradePrice, row.TradeAmount, row.TradeFee, row.TradeTax, row.TradeNet, row.TradePrepaid),
-		AccountId:     &row.AccountID,
-		AccountNumber: &row.AccountNumber,
+		Trade:          tradeOf(row.TradeCategory, row.TradePrice, row.TradeAmount, row.TradeFee, row.TradeTax, row.TradeNet, row.TradePrepaid),
+		AccountId:      &row.AccountID,
+		AccountNumber:  &row.AccountNumber,
+		Balance:        optionalNumeric(row.Balance),
+		PostingDate:    optionalDate(row.PostingDate),
+		OriginalAmount: optionalNumeric(row.OriginalAmount),
 	}
-	if row.Balance.Valid {
-		balance := numeric.String(row.Balance)
-		tx.Balance = &balance
+	var err error
+	if tx.Parent, err = decoded[TransactionLink](row.Parent, "parent", row.ID); err != nil {
+		return Transaction{}, err
 	}
-	if row.PostingDate.Valid {
-		tx.PostingDate = &openapi_types.Date{Time: row.PostingDate.Time}
-	}
-	if row.OriginalAmount.Valid {
-		original := numeric.String(row.OriginalAmount)
-		tx.OriginalAmount = &original
-	}
-	if row.Parent != nil {
-		var parent TransactionLink
-		if err := json.Unmarshal(row.Parent, &parent); err != nil {
-			return Transaction{}, fmt.Errorf("parent of transaction %d: %w", row.ID, err)
-		}
-		tx.Parent = &parent
-	}
-	if row.Children != nil {
-		var children []TransactionLink
-		if err := json.Unmarshal(row.Children, &children); err != nil {
-			return Transaction{}, fmt.Errorf("children of transaction %d: %w", row.ID, err)
-		}
-		tx.Children = &children
+	if tx.Children, err = decoded[[]TransactionLink](row.Children, "children", row.ID); err != nil {
+		return Transaction{}, err
 	}
 	return tx, nil
+}
+
+// decoded reads a transaction's JSON column; nil when it is null.
+func decoded[T any](column []byte, what string, id int64) (*T, error) {
+	if column == nil {
+		return nil, nil
+	}
+	var value T
+	if err := json.Unmarshal(column, &value); err != nil {
+		return nil, fmt.Errorf("%s of transaction %d: %w", what, id, err)
+	}
+	return &value, nil
+}
+
+// optionalNumeric is a nullable column's amount; nil when it is null.
+func optionalNumeric(n pgtype.Numeric) *string {
+	if !n.Valid {
+		return nil
+	}
+	return ptr(numeric.String(n))
 }
 
 // tradeOf is a trade's money from the trade columns a line query selects (ADR 0017); nil for any other line.
@@ -132,15 +135,10 @@ func tradeOf(category *string, price, amount, fee, tax, net, prepaid pgtype.Nume
 	if category == nil {
 		return nil
 	}
-	trade := Trade{
+	return &Trade{
 		Category: *category, Price: numeric.String(price), Amount: numeric.String(amount), Fee: numeric.String(fee),
-		Tax: numeric.String(tax), Net: numeric.String(net),
+		Tax: numeric.String(tax), Net: numeric.String(net), Prepaid: optionalNumeric(prepaid),
 	}
-	if prepaid.Valid {
-		value := numeric.String(prepaid)
-		trade.Prepaid = &value
-	}
-	return &trade
 }
 
 // lineCounterpart is the other line of a link (ADR 0016), from the counterpart columns a line query
@@ -149,17 +147,9 @@ func lineCounterpart(id, statementID *int64, date pgtype.Date, accountID *int64,
 	if id == nil {
 		return nil
 	}
-	counterpart := LineCounterpart{
+	return &LineCounterpart{
 		Id: *id, StatementId: statementID, Date: openapi_types.Date{Time: date.Time},
 		AccountKind: AccountKind(kind), Institution: *institution, AccountName: name,
 		AccountId: accountID, AccountNumber: number,
 	}
-	return &counterpart
-}
-
-func deref(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

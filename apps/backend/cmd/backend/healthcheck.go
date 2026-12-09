@@ -5,12 +5,17 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 )
 
 // healthcheck backs the container's HEALTHCHECK: the distroless image has no curl.
-func healthcheck(addr string) error {
+func healthcheck([]string) error {
+	addr := os.Getenv("BACKEND_HTTP_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
 	_, portText, err := net.SplitHostPort(addr)
 	if err != nil {
 		return fmt.Errorf("parse address %q: %w", addr, err)
@@ -22,8 +27,7 @@ func healthcheck(addr string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	// Always the local loopback; only the port comes from the environment.
-	url := fmt.Sprintf("http://127.0.0.1:%d/healthz", port)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) //nolint:gosec // loopback only
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/healthz", port), nil) //nolint:gosec // loopback only
 	if err != nil {
 		return fmt.Errorf("build request: %w", err)
 	}

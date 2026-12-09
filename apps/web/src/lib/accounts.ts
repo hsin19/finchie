@@ -44,14 +44,9 @@ export function isOwned(account: Pick<Account, "institution">): boolean {
 
 export type AccountSort = "bank" | "balance";
 
-/** By worth unless the URL asks for the bank order. */
-export function accountSort(value: string | null): AccountSort {
-    return value === "bank" ? "bank" : "balance";
-}
-
-/** /accounts: in which order (?sort=bank), and whether small accounts and balances are listed (?all). */
+/** /accounts: by worth unless in the bank order (?sort=bank), and whether small accounts and balances are listed (?all). */
 export function readAccountsView(params: Pick<URLSearchParams, "get" | "has">): { sort: AccountSort; all: boolean; } {
-    return { sort: accountSort(params.get("sort")), all: params.has("all") };
+    return { sort: params.get("sort") === "bank" ? "bank" : "balance", all: params.has("all") };
 }
 
 export function accountsHref({ sort, all }: { sort: AccountSort; all: boolean; }): ResolvedPathname {
@@ -60,23 +55,25 @@ export function accountsHref({ sort, all }: { sort: AccountSort; all: boolean; }
 }
 
 /**
- * By worth in NT$ either way, largest first (ADR 0015): the largest debt first among liabilities, whose
- * worth is negative (ADR 0022). Or by bank, as the API lists them. An account without a worth, holding
- * a unit with no rate, goes last; ties keep the bank order.
+ * By worth in NT$ either way, largest first (ADR 0015), so the largest debt leads the liabilities (ADR 0022);
+ * or as the API lists them, by bank. One without a worth (a unit with no rate) goes last; ties keep the bank order.
  */
 export function sortAccounts(accounts: Account[], by: AccountSort): Account[] {
-    if (by === "bank") return accounts;
-    return [...accounts].sort((a, b) => {
-        if (a.worth === undefined || b.worth === undefined) return a.worth === undefined ? (b.worth === undefined ? 0 : 1) : -1;
-        return sign(subtract(magnitude(b.worth), magnitude(a.worth)));
-    });
+    const worth = (a: Account) => a.worth === undefined ? undefined : magnitude(a.worth);
+    return by === "bank" ? accounts : [...accounts].sort((a, b) => byWorth(worth(a), worth(b)));
 }
 
 function magnitude(value: string): string {
     return sign(value) < 0 ? negate(value) : value;
 }
 
-/** Below this worth in NT$, either way, an account or a balance is small: the accounts page leaves it out unless ?all. */
+/** The larger worth first, an unknown one last. */
+function byWorth(a: string | undefined, b: string | undefined): number {
+    if (a === undefined || b === undefined) return Number(a === undefined) - Number(b === undefined);
+    return sign(subtract(b, a));
+}
+
+/** Below this worth in NT$, either way, an account or a balance is small: /accounts leaves it out unless ?all. */
 const SMALL_WORTH = "1000";
 
 /** How many balances an account lists while small ones are hidden. */
@@ -86,10 +83,7 @@ function small(worth: string): boolean {
     return sign(subtract(magnitude(worth), SMALL_WORTH)) < 0;
 }
 
-/**
- * An account worth less than NT$1,000 either way; one whose worth is not known is not. Gaps do not keep one
- * listed: the page names every account with gaps above the list.
- */
+/** Gaps do not keep a small account listed: the page names every account with gaps above the list. */
 export function isSmallAccount(account: Account): boolean {
     return account.worth !== undefined && small(account.worth);
 }
@@ -105,9 +99,8 @@ export interface ListedBalances {
 
 /**
  * The balances an account lists, largest worth first; one at 0 is none at all. Hiding small ones keeps the
- * three largest known to be worth NT$1,000 or more, and tells what it leaves out: how many others, the
- * most any of them is worth, and how many have no rate. A balance worth nothing once rounded is not
- * counted either.
+ * three largest known to be worth NT$1,000 or more, and counts what it leaves out, but not a balance worth
+ * nothing once rounded.
  */
 export function listedBalances(account: Account, hideSmall: boolean): ListedBalances {
     const sorted = holdingsByWorth(account.balances.filter(b => sign(b.amount) !== 0));
@@ -131,11 +124,7 @@ export function leftOut({ others, othersAtMost, unpriced }: ListedBalances): str
     return parts.length > 0 ? `另 ${parts.join("、")}` : "";
 }
 
-/**
- * "另 9 個 ≤ NT$874": the small accounts a kind's list leaves out, as leftOut says of an account's balances:
- * how many, and the most any of them is worth either way. One worth nothing is none at all; "" when that
- * leaves none.
- */
+/** "另 9 個 ≤ NT$874": the small accounts a kind's list leaves out, as leftOut says it; one worth nothing is none at all. */
 export function leftOutAccounts(hidden: readonly Account[]): string {
     const worths = hidden.flatMap(a => a.worth !== undefined && sign(a.worth) !== 0 ? [magnitude(a.worth)] : []);
     if (worths.length === 0) return "";
@@ -145,23 +134,12 @@ export function leftOutAccounts(hidden: readonly Account[]): string {
 
 /** Holdings by worth in NT$, largest first; those without a rate go last, by unit. */
 export function holdingsByWorth(balances: Balance[]): Balance[] {
-    return [...balances].sort((a, b) => {
-        if (a.worth === undefined || b.worth === undefined) {
-            if (a.worth !== b.worth) return a.worth === undefined ? 1 : -1;
-            return a.unit.localeCompare(b.unit);
-        }
-        return sign(subtract(b.worth, a.worth)) || a.unit.localeCompare(b.unit);
-    });
+    return [...balances].sort((a, b) => byWorth(a.worth, b.worth) || a.unit.localeCompare(b.unit));
 }
 
-/**
- * A snapshot history by day, newest first, each day's units in the order the API lists them (ADR 0018).
- * A unit at 0 is one sold out that day.
- */
+/** A snapshot history by day, newest first, each day's units as the API lists them (ADR 0018); one at 0 sold out that day. */
 export function historyByDay(history: Balance[]): { asOf: string; balances: Balance[]; }[] {
-    const days = new Map<string, Balance[]>();
-    for (const b of history) days.set(b.asOf, [...(days.get(b.asOf) ?? []), b]);
-    return [...days].sort(([a], [b]) => b.localeCompare(a)).map(([asOf, balances]) => ({ asOf, balances }));
+    return [...Map.groupBy(history, b => b.asOf)].sort(([a], [b]) => b.localeCompare(a)).map(([asOf, balances]) => ({ asOf, balances }));
 }
 
 /** Where a price came from (ADR 0020). */
@@ -175,14 +153,7 @@ const priceSources: Record<PriceSource, string> = {
     owner: "自訂",
 };
 
-const taipei = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Taipei",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-});
+const taipei = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei", dateStyle: "short", timeStyle: "short" });
 
 /** When a price held, in Taipei: its day, and its time unless it is the start of the day (a rate's). */
 function pricedAt(price: Price): string {
@@ -199,18 +170,12 @@ export function describePrice(unit: string, price: Price, base: string): string 
     return `1 ${unit} ${quoted}${twd} · ${priceSources[price.source]} ${pricedAt(price)}`;
 }
 
-/**
- * The number an account shows: the owner's full one where they gave it, else the one its source prints; ""
- * for neither, as for an account the owner keeps until they give it one.
- */
+/** The owner's full number where they gave one, else the one its source prints, which may be "". */
 export function shownNumber(account: Pick<Account, "number" | "fullNumber">): string {
     return account.fullNumber ?? account.number;
 }
 
-/**
- * Whether points lapse within `days` (the deployment's `lapseSoonDays`) of `today`, YYYY-MM-DD: soon
- * enough to stand out.
- */
+/** Whether points lapse within `days` (the deployment's `lapseSoonDays`) of `today`: soon enough to stand out. */
 export function lapsesSoon(by: string, today: string, days: number): boolean {
     return by <= addDays(today, days);
 }
@@ -220,9 +185,8 @@ export interface AccountStatus {
     asOf?: string;
     days?: number;
     /**
-     * Nothing new for longer than its source takes, and no day still ahead that the owner said to look again
-     * on (the backend's `overdue`). Why is not said: a bank sends nothing for a month without a line, which
-     * is what that day is for.
+     * The backend's `overdue`. Why is not said: a bank sends nothing for a month without a line, which is
+     * what `checkAgainOn` is for.
      */
     stale: boolean;
     /** It would be overdue, but the owner said to look again on a day still ahead (`checkAgainOn`). */
@@ -236,17 +200,14 @@ export interface AccountStatus {
 }
 
 /**
- * The day to look again that confirming an account is current gives: as long from today as its source
- * may take (`freshFor`). The owner can give a later one, far off for an account that never moves.
+ * The day to look again that confirming an account is current gives, as long from today as its source may
+ * take. The owner can give a later one, far off for an account that never moves.
  */
 export function checkAgainDefault(account: Pick<Account, "freshFor">, today: string): string {
     return addDays(today, account.freshFor);
 }
 
-/**
- * How current an account is and whether it joins up, as the backend works it out. One the owner keeps is
- * as old as they leave it.
- */
+/** How current an account is and whether it joins up, as the backend works it out; one kept by hand is as old as it is left. */
 export function accountStatus(account: Account, today: string): AccountStatus {
     const status: AccountStatus = { stale: account.overdue, excused: account.excused, gaps: account.gaps.length, checked: account.continuity === "checked" };
     const asOf = account.balances.map(b => b.asOf).sort().at(-1);
@@ -293,84 +254,56 @@ const MISSING_STATEMENT = "這兩個日期之間有錢進出、卻沒有任何�
 const BALANCE_ONLY = "這個帳戶還沒有明細：對帳單只印了它的餘額。";
 const NO_LINES = "來源只給餘額、沒有明細，接不起來";
 
+/** What a kind has unless it says otherwise: balances by statement, and lines that do not join up without them. */
+const plain: Omit<AccountPage, "form" | "lines"> = {
+    headline: "balances",
+    noWorth: "",
+    holdings: false,
+    positions: false,
+    invested: false,
+    expiring: false,
+    history: "statements",
+    gaps: MISSING_STATEMENT,
+    unchecked: NO_LINES,
+};
+
 const pages: Record<AccountKind, Omit<AccountPage, "form">> = {
-    deposit: {
-        headline: "balances",
-        noWorth: "",
-        holdings: false,
-        positions: false,
-        invested: false,
-        expiring: false,
-        lines: { note: "存入是正數", trade: false, empty: BALANCE_ONLY },
-        history: "statements",
-        gaps: MISSING_STATEMENT,
-        unchecked: NO_LINES,
-    },
-    // A liability (ADR 0022): what each bill says is owed, on its closing date; its lines are the bills'.
+    deposit: { ...plain, lines: { note: "存入是正數", trade: false, empty: BALANCE_ONLY } },
+    // A liability (ADR 0022): what each bill says is owed, on its closing date; its lines are the bills'. A bill
+    // dates its lines by purchase, which can fall before the bill before it closed (ADR 0022).
     credit_card: {
-        headline: "balances",
-        noWorth: "",
-        holdings: false,
-        positions: false,
-        invested: false,
-        expiring: false,
+        ...plain,
         lines: { note: "照帳單印的：消費是正數，繳款與退款是負數", trade: false, empty: BALANCE_ONLY },
-        history: "statements",
-        gaps: MISSING_STATEMENT,
-        // A bill dates its lines by purchase, which can fall before the bill before it closed (ADR 0022).
         unchecked: "每期帳單自己對帳，不接前後期的餘額",
     },
     // A liability (ADR 0022): the principal outstanding, as the owner says, until a loan statement is parsed.
-    loan: {
-        headline: "balances",
-        noWorth: "",
-        holdings: false,
-        positions: false,
-        invested: false,
-        expiring: false,
-        lines: { note: "照對帳單印的", trade: false, empty: BALANCE_ONLY },
-        history: "statements",
-        gaps: MISSING_STATEMENT,
-        unchecked: NO_LINES,
-    },
+    loan: { ...plain, lines: { note: "照對帳單印的", trade: false, empty: BALANCE_ONLY } },
     // Shares, one unit per security; its lines are trades (ADR 0017).
     securities: {
+        ...plain,
         headline: "worth",
         noWorth: "有證券沒有收盤價",
-        holdings: false,
         positions: true,
         invested: true,
-        expiring: false,
         lines: { note: "買進的股數是正數", trade: true, empty: BALANCE_ONLY },
-        history: "statements",
-        gaps: MISSING_STATEMENT,
-        unchecked: NO_LINES,
     },
     // Coins, as snapshots; its lines are the money it took from a bank or gave one (ADR 0018).
     exchange: {
+        ...plain,
         headline: "worth",
         noWorth: "有幣種沒有價格",
         holdings: true,
-        positions: false,
         invested: true,
-        expiring: false,
         lines: { note: "入金、出金與充幣、提幣，不含買賣：進來是正數", trade: false, empty: "還沒有入金、出金、充幣或提幣。" },
         history: "days",
-        gaps: MISSING_STATEMENT,
         unchecked: "只讀得到進出，沒有買賣明細，接不起來",
     },
     // Its bills print its programs' balances, their totals as lines, and what will lapse (ADR 0019).
     points: {
-        headline: "balances",
-        noWorth: "",
-        holdings: false,
-        positions: false,
-        invested: false,
+        ...plain,
         expiring: true,
         lines: { note: "帳單上每一期的合計，獲得是正數", trade: false, empty: BALANCE_ONLY },
-        history: "statements",
         gaps: "這兩期之間少了點數，帳單卻沒列出，照效期規則也不該過期：可能是少了一期帳單、效期規則不對，或是沒有規則的點數過期了（過期的點數不會出現在任何欄位）。",
-        unchecked: NO_LINES,
     },
 };
 

@@ -251,12 +251,6 @@ JOIN units u ON u.id = t.unit_id
 WHERE (t.statement_id IS NOT NULL AND (a.kind = 'deposit' OR t.kind = 'payment')) OR t.external_id IS NOT NULL
 ORDER BY t.id;
 
--- name: CardBills :many
-SELECT id, institution, closing_date, due_date, currency, total_due
-FROM statements
-WHERE kind = 'credit_card'
-ORDER BY institution, closing_date;
-
 -- name: SetCounterparts :exec
 -- Each line's counterpart as worked out, none for a line not listed; written only where it changes, as
 -- SetParents.

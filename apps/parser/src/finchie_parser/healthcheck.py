@@ -1,7 +1,5 @@
-"""`python -m finchie_parser.healthcheck`: exit 0 when the local server reports SERVING.
-
-The image has no shell tools, so the container healthcheck needs its own client.
-"""
+"""`python -m finchie_parser.healthcheck`: exit 0 when the local server reports SERVING. The image has no shell
+tools, so the container healthcheck needs its own client."""
 
 import sys
 

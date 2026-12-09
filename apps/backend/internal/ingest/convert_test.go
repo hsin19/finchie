@@ -63,7 +63,7 @@ func TestAStatementIsBalancedOnlyWhenEveryCheckIs(t *testing.T) {
 
 func TestConvertRejectsResponsesThatBreakTheContract(t *testing.T) {
 	first := func(s *parserv2.Statement) *parserv2.Line { return s.Accounts[0].Lines[0] }
-	cases := map[string]func(*parserv2.Statement){
+	rejects(t, "hsbc.credit_card", func() *parserv2.Statement { return sampleStatement(true) }, map[string]func(*parserv2.Statement){
 		"missing closing date": func(s *parserv2.Statement) { s.ClosingDate = nil },
 		"unparsable amount":    func(s *parserv2.Statement) { first(s).Amount = pt.Dec("12,000") },
 		"unspecified kind":     func(s *parserv2.Statement) { first(s).Kind = parserv2.LineKind_LINE_KIND_UNSPECIFIED },
@@ -109,12 +109,16 @@ func TestConvertRejectsResponsesThatBreakTheContract(t *testing.T) {
 		"a period ending before it starts": func(s *parserv2.Statement) {
 			s.PeriodStart, s.PeriodEnd = pt.Day(9, 22), pt.Day(9, 21)
 		},
-	}
+	})
+}
+
+// rejects checks that each way of breaking the sample makes the parser's response invalid.
+func rejects(t *testing.T, parser string, sample func() *parserv2.Statement, cases map[string]func(*parserv2.Statement)) {
 	for name, breakIt := range cases {
 		t.Run(name, func(t *testing.T) {
-			s := sampleStatement(true)
+			s := sample()
 			breakIt(s)
-			if _, err := convertResponse(1, pt.Response("hsbc.credit_card", s)); !errors.Is(err, ErrInvalidResponse) {
+			if _, err := convertResponse(1, pt.Response(parser, s)); !errors.Is(err, ErrInvalidResponse) {
 				t.Fatalf("err = %v, want ErrInvalidResponse", err)
 			}
 		})

@@ -5,8 +5,6 @@ import urllib.parse
 import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from email.message import Message
-from typing import IO
 
 from finchie_cli.config import Settings
 from finchie_cli.contract import json_media
@@ -40,9 +38,7 @@ class ApiError(Exception):
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
     # Access answers a refused service token with a redirect to its sign-in page; followed, it would
     # look like a page of HTML from the API.
-    def redirect_request(
-        self, req: urllib.request.Request, fp: IO[bytes], code: int, msg: str, headers: Message, newurl: str
-    ) -> None:
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
         return None
 
 
@@ -60,7 +56,7 @@ class Client:
     ) -> Reply:
         url = self._settings.url + path
         if query:
-            url += "?" + urllib.parse.urlencode([(k, v) for k, values in query.items() for v in values])
+            url += "?" + urllib.parse.urlencode(query, doseq=True)
         headers = {"User-Agent": "finchie-cli", "Accept": "application/json, */*;q=0.5"}
         if body is not None:
             headers["Content-Type"] = "application/json"
@@ -80,5 +76,4 @@ class Client:
                 ) from e
             raise ApiError(Reply(e.code, e.headers.get("Content-Type", ""), e.read())) from e
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-            reason = e.reason if isinstance(e, urllib.error.URLError) else e
-            raise CallError(f"cannot reach {self._settings.url}: {reason}") from e
+            raise CallError(f"cannot reach {self._settings.url}: {getattr(e, 'reason', e)}") from e

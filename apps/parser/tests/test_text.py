@@ -11,28 +11,23 @@ def test_roc_date_converts_minguo_years() -> None:
     assert roc_date("115/09/07") == date(2026, 9, 7)
 
 
-def test_month_day_uses_the_closing_year() -> None:
-    assert month_day("09/04", date(2026, 9, 7)) == date(2026, 9, 4)
-
-
-def test_month_day_puts_december_lines_on_a_january_statement_in_the_previous_year() -> None:
-    assert month_day("12/28", date(2027, 1, 7)) == date(2026, 12, 28)
-
-
-def test_month_day_puts_january_lines_on_a_december_statement_in_the_next_year() -> None:
-    assert month_day("01/03", date(2026, 12, 28)) == date(2027, 1, 3)
-
-
-def test_month_day_allows_lines_dated_shortly_after_closing() -> None:
-    assert month_day("10/20", date(2026, 10, 1)) == date(2026, 10, 20)
-
-
-def test_month_day_keeps_a_line_from_months_before_closing_in_the_past() -> None:
-    assert month_day("03/15", date(2026, 11, 7)) == date(2026, 3, 15)
-
-
-def test_month_day_reads_february_29_on_a_leap_year_statement() -> None:
-    assert month_day("02/29", date(2028, 3, 7)) == date(2028, 2, 29)
+@pytest.mark.parametrize(
+    ("text", "closing", "expected"),
+    [
+        ("09/04", date(2026, 9, 7), date(2026, 9, 4)),
+        # December lines on a January statement, January lines on a December one.
+        ("12/28", date(2027, 1, 7), date(2026, 12, 28)),
+        ("01/03", date(2026, 12, 28), date(2027, 1, 3)),
+        # Shortly after closing, and months before it.
+        ("10/20", date(2026, 10, 1), date(2026, 10, 20)),
+        ("03/15", date(2026, 11, 7), date(2026, 3, 15)),
+        ("02/29", date(2028, 3, 7), date(2028, 2, 29)),
+    ],
+)
+def test_month_day_is_the_latest_such_date_at_most_a_month_after_closing(
+    text: str, closing: date, expected: date
+) -> None:
+    assert month_day(text, closing) == expected
 
 
 @pytest.mark.parametrize("text", ["02/29", "02/30", "13/01"])

@@ -8,11 +8,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"maps"
-	"math/big"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,11 +17,11 @@ import (
 
 // fakeMAX serves the spot wallet, the tickers, and the NT$ deposits and withdrawals (none unless given);
 // it refuses a request not signed with the secret, or whose signed payload and query disagree.
-func fakeMAX(t *testing.T, accounts string, movements ...string) *MAX {
+func fakeMAX(t *testing.T, accounts string, history ...string) *MAX {
 	t.Helper()
 	deposits, withdrawals := "[]", "[]"
-	if len(movements) == 2 {
-		deposits, withdrawals = movements[0], movements[1]
+	if len(history) == 2 {
+		deposits, withdrawals = history[0], history[1]
 	}
 	private := map[string]string{"/api/v3/wallet/spot/accounts": accounts, "/api/v3/deposits": deposits, "/api/v3/withdrawals": withdrawals}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -83,34 +80,10 @@ func TestMAXHoldsItsSpotWalletWorthItsOwnMarketsInNTD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"TWD": "1000", "BTC": "0.15", "MAX": "15", "USDT": "100"}
-	if len(snapshot.Holdings) != len(want) {
-		t.Fatalf("holdings = %v", snapshot.Holdings)
-	}
-	for unit, amount := range want {
-		if got := snapshot.Holdings[unit]; got == nil || got.FloatString(2) != mustRat(amount).FloatString(2) {
-			t.Fatalf("%s = %v, want %s", unit, got, amount)
-		}
-	}
 	// 1000 + 0.15 × 3,000,000 + 15 × 0.5 × 32 + 100 × 32.
-	if v := snapshot.Valuation; v == nil || v.Unit != "TWD" || v.Amount.FloatString(2) != "454440.00" {
-		t.Fatalf("valuation = %+v", v)
-	}
+	assertSnapshot(t, snapshot, map[string]string{"TWD": "1000", "BTC": "0.15", "MAX": "15", "USDT": "100"}, "454440 TWD")
 	// Each coin's price in NT$, at its TWD market or its USDT one; NT$ has none.
 	assertPrices(t, snapshot, map[string]string{"BTC": "3000000 TWD", "MAX": "16 TWD", "USDT": "32 TWD"})
-}
-
-// movementRows shows movements as "id time unit amount (fee unit) txid memo pending".
-func movementRows(moves []Movement) []string {
-	var rows []string
-	for _, m := range moves {
-		fee := ""
-		if m.Fee != nil && m.Fee.Sign() != 0 {
-			fee = " fee " + m.Fee.RatString() + " " + m.FeeUnit
-		}
-		rows = append(rows, fmt.Sprintf("%s %s %s %s%s tx=%s memo=%s pending=%v", m.ID, m.At.UTC().Format("2006-01-02 15:04"), m.Unit, m.Amount.RatString(), fee, m.TxID, m.Memo, m.Pending))
-	}
-	return rows
 }
 
 func TestMAXReadsItsDepositsAndWithdrawalsOfEveryCurrencyWithinASpan(t *testing.T) {
@@ -127,56 +100,26 @@ func TestMAXReadsItsDepositsAndWithdrawalsOfEveryCurrencyWithinASpan(t *testing.
 	]`)
 	// January 2026 in UTC: d0 the moment before it, w4 the first of February.
 	moves, err := m.Movements(t.Context(), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
+	assertMovements(t, moves, err,
 		"deposit/d1 2026-01-21 05:07 TWD 100000 tx= memo=12345678901123 pending=false",
 		"deposit/d2 2026-01-21 05:08 TWD 5000 tx= memo=12345678901123 pending=true",
 		"deposit/d3 2026-01-21 05:08 USDT 10 tx=0xaaa memo= pending=false",
 		"withdrawal/w1 2026-01-21 12:53 TWD -30000 fee 15 TWD tx= memo= pending=false",
 		"withdrawal/w3 2026-01-26 12:06 USDT -317713/100 tx=0x35ab45a3 memo= pending=false",
-	}
-	if got := movementRows(moves); !slices.Equal(got, want) {
-		t.Fatalf("movements =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-}
-
-func assertPrices(t *testing.T, snapshot Snapshot, want map[string]string) {
-	t.Helper()
-	got := map[string]string{}
-	for coin, p := range snapshot.Prices {
-		got[coin] = p.Amount.RatString() + " " + p.Unit
-	}
-	if !maps.Equal(got, want) {
-		t.Fatalf("prices = %v, want %v", got, want)
-	}
+	)
 }
 
 func TestMAXGivesNoValuationWhenACoinHasNoMarketToPriceIt(t *testing.T) {
 	m := fakeMAX(t, `[{"currency": "twd", "balance": "1000", "locked": "0"}, {"currency": "old", "balance": "3", "locked": "0"}]`)
-	snapshot, err := m.Fetch(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if snapshot.Valuation != nil || snapshot.Holdings["OLD"] == nil {
-		t.Fatalf("snapshot = %+v", snapshot)
+	if snapshot, err := m.Fetch(t.Context()); err != nil || snapshot.Valuation != nil || snapshot.Holdings["OLD"] == nil {
+		t.Fatalf("snapshot = %+v, %v", snapshot, err)
 	}
 }
 
 func TestMAXRefusingTheKeyIsAnErrorThatSaysWhy(t *testing.T) {
 	m := fakeMAX(t, `[]`)
 	m.secretKey = "wrong"
-	_, err := m.Fetch(t.Context())
-	if err == nil || !strings.Contains(err.Error(), "wrong signature") {
+	if _, err := m.Fetch(t.Context()); err == nil || !strings.Contains(err.Error(), "wrong signature") {
 		t.Fatalf("err = %v", err)
 	}
-}
-
-func mustRat(s string) *big.Rat {
-	r, err := quantity(s)
-	if err != nil {
-		panic(err)
-	}
-	return r
 }

@@ -34,20 +34,16 @@ var Client = &http.Client{Timeout: 15 * time.Second}
 // Keys returns the VAPID key pair, made on first use and kept from then on.
 func Keys(ctx context.Context, queries *dbq.Queries) (dbq.PushKeysRow, error) {
 	keys, err := queries.PushKeys(ctx)
-	if !errors.Is(err, pgx.ErrNoRows) {
-		if err != nil {
-			return keys, fmt.Errorf("push keys: %w", err)
+	if errors.Is(err, pgx.ErrNoRows) {
+		private, public, makeErr := webpush.GenerateVAPIDKeys()
+		if makeErr != nil {
+			return keys, fmt.Errorf("make push keys: %w", makeErr)
 		}
-		return keys, nil
+		if err := queries.CreatePushKeys(ctx, dbq.CreatePushKeysParams{PublicKey: public, PrivateKey: private}); err != nil {
+			return keys, fmt.Errorf("store push keys: %w", err)
+		}
+		keys, err = queries.PushKeys(ctx)
 	}
-	private, public, err := webpush.GenerateVAPIDKeys()
-	if err != nil {
-		return keys, fmt.Errorf("make push keys: %w", err)
-	}
-	if err := queries.CreatePushKeys(ctx, dbq.CreatePushKeysParams{PublicKey: public, PrivateKey: private}); err != nil {
-		return keys, fmt.Errorf("store push keys: %w", err)
-	}
-	keys, err = queries.PushKeys(ctx)
 	if err != nil {
 		return keys, fmt.Errorf("push keys: %w", err)
 	}
@@ -74,10 +70,10 @@ func Subscribe(ctx context.Context, queries *dbq.Queries, endpoint, p256dh, auth
 func Send(ctx context.Context, pool *pgxpool.Pool, messages ...[]byte) (int, error) {
 	queries := dbq.New(pool)
 	subscriptions, err := queries.PushSubscriptions(ctx)
-	if err != nil || len(subscriptions) == 0 || len(messages) == 0 {
-		if err != nil {
-			return 0, fmt.Errorf("push subscriptions: %w", err)
-		}
+	if err != nil {
+		return 0, fmt.Errorf("push subscriptions: %w", err)
+	}
+	if len(subscriptions) == 0 || len(messages) == 0 {
 		return 0, nil
 	}
 	keys, err := Keys(ctx, queries)

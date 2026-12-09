@@ -3,19 +3,11 @@
 // and the next is scheduled whatever it brought, an error included. The wait grows while nothing
 // changes, since a parser that is down is retried for minutes, and a hidden tab does not poll at all.
 
-export interface Poll {
-    /** What is waited for now ("" for nothing), whenever the page learns it: starts or stops the loop. */
-    update(waitingFor: string): void;
-    /** Call when the tab is hidden or shown. */
-    visible(visible: boolean): void;
-    stop(): void;
-}
-
 /**
  * `check` looks again and resolves to what is still waited for. It may reject: a failed look changes
  * nothing, and the next comes after a longer wait.
  */
-export function poll(check: () => Promise<string>, { first = 1500, max = 15_000, hidden = false } = {}): Poll {
+export function poll(check: () => Promise<string>, { first = 1500, max = 15_000, hidden = false } = {}) {
     let waitingFor = "";
     let wait = first;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -28,6 +20,17 @@ export function poll(check: () => Promise<string>, { first = 1500, max = 15_000,
         timer = setTimeout(() => void look(), wait);
     }
 
+    /** Something else to wait for starts over at the first wait; the same again after a look waits longer. */
+    function waitFor(next: string, looked: boolean) {
+        if (next !== waitingFor) {
+            waitingFor = next;
+            wait = first;
+        } else if (looked) {
+            wait = Math.min(wait * 2, max);
+        }
+        schedule();
+    }
+
     async function look() {
         checking = true;
         let next = waitingFor;
@@ -37,24 +40,14 @@ export function poll(check: () => Promise<string>, { first = 1500, max = 15_000,
             // No answer: as if nothing changed.
         }
         checking = false;
-        if (next !== waitingFor) {
-            waitingFor = next;
-            wait = first;
-        } else {
-            wait = Math.min(wait * 2, max);
-        }
-        schedule();
+        waitFor(next, true);
     }
 
     return {
-        update(next) {
-            if (next !== waitingFor) {
-                waitingFor = next;
-                wait = first;
-            }
-            schedule();
-        },
-        visible(visible) {
+        /** What is waited for now ("" for nothing), whenever the page learns it: starts or stops the loop. */
+        update: (next: string) => waitFor(next, false),
+        /** Call when the tab is hidden or shown. */
+        visible(visible: boolean) {
             hidden = !visible;
             // Back in the tab: look again soon, the parser may have finished meanwhile.
             if (visible) wait = first;

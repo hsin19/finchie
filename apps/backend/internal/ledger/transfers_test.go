@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"maps"
 	"testing"
 	"time"
 
@@ -74,6 +75,23 @@ func inUnit(l transferLine, unit, memo string) transferLine {
 	return l
 }
 
+// linkCase is lines 1 and 2, and whether they link.
+type linkCase struct {
+	lines []transferLine
+	want  bool
+}
+
+func checkLinked(t *testing.T, cases map[string]linkCase) {
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			pairs := matchTransfers(tc.lines)
+			if linked := pairs[1] == 2 && pairs[2] == 1; linked != tc.want {
+				t.Fatalf("linked = %v, want %v (pairs %v)", linked, tc.want, pairs)
+			}
+		})
+	}
+}
+
 func TestACardPaymentLinksToTheDepositOutflowOfTheSameAmountWithinThreeDays(t *testing.T) {
 	pairs := matchTransfers([]transferLine{
 		depositLine(t, 1, esunSavings, "2026-09-22", "-6350", ""),
@@ -86,22 +104,13 @@ func TestACardPaymentLinksToTheDepositOutflowOfTheSameAmountWithinThreeDays(t *t
 		paymentLine(t, 6, "taishin", 70, "2026-09-10", "-500"),
 		paymentLine(t, 7, "taishin", 70, "2026-09-02", "-501"),
 	})
-	want := map[int64]int64{1: 2, 2: 1, 3: 4, 4: 3}
-	if len(pairs) != len(want) {
+	if want := map[int64]int64{1: 2, 2: 1, 3: 4, 4: 3}; !maps.Equal(pairs, want) {
 		t.Fatalf("pairs = %v, want %v", pairs, want)
-	}
-	for a, b := range want {
-		if pairs[a] != b {
-			t.Fatalf("pairs = %v, want %v", pairs, want)
-		}
 	}
 }
 
 func TestAnOwnTransferLinksOnlyWhenACounterpartyFitsTheOtherAccount(t *testing.T) {
-	cases := map[string]struct {
-		lines []transferLine
-		want  bool
-	}{
+	checkLinked(t, map[string]linkCase{
 		"the outflow names the account, masked as banks print it": {[]transferLine{
 			depositLine(t, 1, esunSavings, "2026-07-21", "-30000", "812 0087654321***234"),
 			depositLine(t, 2, taishinRichart, "2026-07-21", "30000", ""),
@@ -134,15 +143,7 @@ func TestAnOwnTransferLinksOnlyWhenACounterpartyFitsTheOtherAccount(t *testing.T
 			depositLine(t, 1, fubonSavings, "2026-07-21", "-30000", "73520004123466"),
 			depositLine(t, 2, deposit{account: 4, institution: "fubon", number: "73520004****66", statement: 40}, "2026-07-21", "30000", ""),
 		}, true},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			pairs := matchTransfers(tc.lines)
-			if linked := pairs[1] == 2 && pairs[2] == 1; linked != tc.want {
-				t.Fatalf("linked = %v, want %v (pairs %v)", linked, tc.want, pairs)
-			}
-		})
-	}
+	})
 }
 
 func TestAFullNumberLetsACounterpartyFitWithEveryDigit(t *testing.T) {
@@ -173,24 +174,13 @@ func TestAnExchangeLinksTheTwoLegsTheBankPrintsOneReferenceOn(t *testing.T) {
 	in := func(at deposit, on, memo string) transferLine {
 		return inUnit(depositLine(t, 2, at, on, "9523.81", ""), "USD", memo)
 	}
-	cases := map[string]struct {
-		lines []transferLine
-		want  bool
-	}{
+	checkLinked(t, map[string]linkCase{
 		"the same reference on both, the same day":        {[]transferLine{out(reference), in(fx, "2026-02-23", reference)}, true},
 		"another reference":                               {[]transferLine{out(reference), in(fx, "2026-02-23", "新臺幣換美元;@31.5000;FT0000002BBB")}, false},
 		"no memo: two amounts in two units prove nothing": {[]transferLine{out(""), in(fx, "2026-02-23", "")}, false},
 		"another day":                                     {[]transferLine{out(reference), in(fx, "2026-02-24", reference)}, false},
 		"another bank":                                    {[]transferLine{out(reference), in(taishinRichart, "2026-02-23", reference)}, false},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			pairs := matchTransfers(tc.lines)
-			if linked := pairs[1] == 2 && pairs[2] == 1; linked != tc.want {
-				t.Fatalf("linked = %v, want %v (pairs %v)", linked, tc.want, pairs)
-			}
-		})
-	}
+	})
 }
 
 // exchangeLine is a deposit (positive) or withdrawal (negative) an exchange reports: no statement.
@@ -203,10 +193,7 @@ func exchangeLine(t *testing.T, id int64, on, amount, unit string) transferLine 
 }
 
 func TestMoneySentToAnExchangeLinksToTheDepositTheExchangeReports(t *testing.T) {
-	cases := map[string]struct {
-		lines []transferLine
-		want  bool
-	}{
+	checkLinked(t, map[string]linkCase{
 		"a bank's outflow and the exchange's deposit, whatever the bank prints of it": {[]transferLine{
 			depositLine(t, 1, esunSavings, "2026-01-21", "-100000", "805 1234567890***123"),
 			exchangeLine(t, 2, "2026-01-21", "100000", "TWD"),
@@ -231,15 +218,7 @@ func TestMoneySentToAnExchangeLinksToTheDepositTheExchangeReports(t *testing.T) 
 			depositLine(t, 1, esunSavings, "2026-01-21", "100000", ""),
 			exchangeLine(t, 2, "2026-01-21", "100000", "TWD"),
 		}, false},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			pairs := matchTransfers(tc.lines)
-			if linked := pairs[1] == 2 && pairs[2] == 1; linked != tc.want {
-				t.Fatalf("linked = %v, want %v (pairs %v)", linked, tc.want, pairs)
-			}
-		})
-	}
+	})
 }
 
 // coinLine is a deposit (positive) or withdrawal of coins an exchange reports, with the chain's transaction.
@@ -252,10 +231,7 @@ func coinLine(t *testing.T, id, account int64, institution, amount, unit, txid s
 }
 
 func TestCoinsSentBetweenExchangesLinkByTheChainsTransaction(t *testing.T) {
-	cases := map[string]struct {
-		lines []transferLine
-		want  bool
-	}{
+	checkLinked(t, map[string]linkCase{
 		"the same transaction, whatever the fee took": {[]transferLine{
 			coinLine(t, 1, 9, "max", "-3177.13", "USDT", "0x35ab45a3"),
 			coinLine(t, 2, 11, "bitget", "3177.00", "USDT", "0x35ab45a3"),
@@ -276,15 +252,7 @@ func TestCoinsSentBetweenExchangesLinkByTheChainsTransaction(t *testing.T) {
 			coinLine(t, 1, 9, "max", "-10", "USDT", ""),
 			coinLine(t, 2, 11, "bitget", "10", "USDT", ""),
 		}, false},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			pairs := matchTransfers(tc.lines)
-			if linked := pairs[1] == 2 && pairs[2] == 1; linked != tc.want {
-				t.Fatalf("linked = %v, want %v (pairs %v)", linked, tc.want, pairs)
-			}
-		})
-	}
+	})
 }
 
 func TestAnExchangesFeeLinksToNothing(t *testing.T) {
@@ -306,7 +274,7 @@ func TestATransferOrPaymentIsInOneUnit(t *testing.T) {
 		t.Fatalf("pairs = %v, want none across units", pairs)
 	}
 	usd := "USD"
-	bills := []dbq.CardBillsRow{{ID: 50, Institution: "esun", ClosingDate: day(t, "2026-09-07"), DueDate: day(t, "2026-09-22"), Currency: &usd, TotalDue: money(t, "6350")}}
+	bills := []dbq.CardBillPaymentsRow{{ID: 50, Institution: "esun", ClosingDate: day(t, "2026-09-07"), DueDate: day(t, "2026-09-22"), Currency: &usd, TotalDue: money(t, "6350")}}
 	if paid := matchPaid(bills, []transferLine{depositLine(t, 3, esunSavings, "2026-09-22", "-6350", "")}); len(paid) != 0 {
 		t.Fatalf("a US$ bill paid in NT$: %v", paid)
 	}
@@ -323,13 +291,13 @@ func TestEachLineIsInOneLinkAndNearerDaysPairFirst(t *testing.T) {
 	}
 }
 
-func bill(t *testing.T, id int64, institution, closing, due, total string) dbq.CardBillsRow {
+func bill(t *testing.T, id int64, institution, closing, due, total string) dbq.CardBillPaymentsRow {
 	t.Helper()
-	return dbq.CardBillsRow{ID: id, Institution: institution, ClosingDate: day(t, closing), DueDate: day(t, due), TotalDue: money(t, total)}
+	return dbq.CardBillPaymentsRow{ID: id, Institution: institution, ClosingDate: day(t, closing), DueDate: day(t, due), TotalDue: money(t, total)}
 }
 
 func TestABillIsPaidByADepositOutflowElseALaterBillsPaymentLineOfItsTotalDue(t *testing.T) {
-	bills := []dbq.CardBillsRow{
+	bills := []dbq.CardBillPaymentsRow{
 		bill(t, 50, "esun", "2026-09-07", "2026-09-22", "6350"),
 		bill(t, 51, "esun", "2026-10-07", "2026-10-22", "780"),
 		bill(t, 60, "cathay", "2026-10-01", "2026-10-17", "1046"),

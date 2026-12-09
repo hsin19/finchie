@@ -71,42 +71,35 @@ export function needs({ notifications, accounts, today, base }: {
     const ids = (ns: readonly Notification[]) => ns.map(n => n.id);
     const each = (ns: readonly Notification[]): NeedName[] => ns.map(n => ({ text: `${named(n.account!)} ${describe(n, today, base)}`, href: accountHref(n.account!), ids: [n.id] }));
     const accountsOf = (ns: readonly Notification[]) => [...new Map(ns.map(n => [n.account!.id, n.account!])).values()];
-    const found: Need[] = [];
-
-    const short = of("shortfall");
-    if (short.length > 0) {
-        found.push({
+    const [short, documents, gaps, overdue, lapsing] = (["shortfall", "document", "gap", "overdue", "lapsing"] as const).map(of);
+    const review = documents.filter(n => n.document?.status === "needs_review").length;
+    const failed = documents.length - review;
+    const trouble = [review ? `${review} 份對不起來` : "", failed ? `${failed} 份解析失敗` : ""].filter(Boolean).join("、");
+    const gapped = accountsOf(gaps);
+    // Every kind, in that order; one with nothing open is left out.
+    const found: Need[] = [
+        {
             kind: "shortfall",
             text: `${accountsOf(short).length} 個帳戶可能不夠扣卡費：照最新對帳單的餘額算，之後轉進來的還看不到`,
             href: resolve("/accounts"),
             ids: ids(short),
             names: each(short),
-        });
-    }
-
-    const documents = of("document");
-    if (documents.length > 0) {
-        const review = documents.filter(n => n.document?.status === "needs_review").length;
-        const failed = documents.length - review;
-        const parts = [review ? `${review} 份對不起來` : "", failed ? `${failed} 份解析失敗` : ""].filter(Boolean);
-        found.push({ kind: "document", text: `${documents.length} 份文件要處理：${parts.join("、")}`, href: documentsQueryHref("show=todo"), ids: ids(documents), names: [] });
-    }
-
-    const gaps = of("gap");
-    if (gaps.length > 0) {
-        const gapped = accountsOf(gaps);
-        found.push({
+        },
+        {
+            kind: "document",
+            text: `${documents.length} 份文件要處理：${trouble}`,
+            href: documentsQueryHref("show=todo"),
+            ids: ids(documents),
+            names: [],
+        },
+        {
             kind: "gap",
             text: `${gapped.length} 個帳戶的餘額接不起來：多半是少了一期對帳單`,
             href: resolve("/accounts"),
             ids: ids(gaps),
             names: gapped.map(a => ({ text: named(a), href: accountHref(a), ids: ids(gaps.filter(n => n.account!.id === a.id)) })),
-        });
-    }
-
-    const overdue = of("overdue");
-    if (overdue.length > 0) {
-        found.push({
+        },
+        {
             kind: "overdue",
             text: `${overdue.length} 個帳戶太久沒更新`,
             href: resolve("/accounts"),
@@ -121,12 +114,8 @@ export function needs({ notifications, accounts, today, base }: {
                     confirm: account ? { id: account.id, checkAgainOn: checkAgainDefault(account, today) } : undefined,
                 };
             }),
-        });
-    }
-
-    const lapsing = of("lapsing");
-    if (lapsing.length > 0) {
-        found.push({ kind: "lapsing", text: "點數快到期", href: resolve("/accounts"), ids: ids(lapsing), names: each(lapsing) });
-    }
-    return found;
+        },
+        { kind: "lapsing", text: "點數快到期", href: resolve("/accounts"), ids: ids(lapsing), names: each(lapsing) },
+    ];
+    return found.filter(need => need.ids.length > 0);
 }

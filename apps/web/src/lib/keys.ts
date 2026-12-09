@@ -18,8 +18,6 @@ export function composing(event: KeyboardEvent): boolean {
     return event.isComposing || event.keyCode === 229;
 }
 
-export type KeyHandlers = Record<string, (event: KeyboardEvent) => void>;
-
 /**
  * Listens on `target` (the window) for single-key shortcuts; returns the function that stops. Page
  * shortcuts listen in the capture phase and global ones (the layout's) in the bubble phase, so a page
@@ -27,7 +25,7 @@ export type KeyHandlers = Record<string, (event: KeyboardEvent) => void>;
  * has been listening longer than the page that just mounted. While `active` says no, the keys are
  * left alone, for the layout to take.
  */
-export function listen(target: EventTarget, handlers: KeyHandlers, { global = false, active = (): boolean => true }: { global?: boolean; active?: () => boolean; } = {}): () => void {
+export function listen(target: EventTarget, handlers: Record<string, (event: KeyboardEvent) => void>, { global = false, active = (): boolean => true }: { global?: boolean; active?: () => boolean; } = {}): () => void {
     const options = { capture: !global };
     const listener = (event: Event) => {
         const key = event as KeyboardEvent;

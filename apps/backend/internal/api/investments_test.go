@@ -18,7 +18,7 @@ import (
 // Synthetic figures (ADR 0006).
 
 func TestInvestmentsCountWhatTheyWereWorthWhenFirstValuedAndTheMoneyThatCrossedInOrOutSince(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+	e, pool := newAPI(t)
 	ctx := t.Context()
 	november := func(day, hour int) time.Time {
 		return taipei.At(time.Date(2026, 11, day, 0, 0, 0, 0, time.UTC), hour, 0)
@@ -79,14 +79,9 @@ func TestInvestmentsCountWhatTheyWereWorthWhenFirstValuedAndTheMoneyThatCrossedI
 	// Binance first reports on 11/6, holding the 50 from MAX.
 	stored("binance", november(6, 10), holding(held{"USDT": 50}), moved("deposit/x", november(6, 9), "USDT", 50, "0x456"))
 
-	var got []string
-	for _, p := range decode[[]InvestmentPoint](t, get(t, e, "/api/investments/history?from=2026-11-01&to=2026-11-06&step=day")) {
-		ret := "-"
-		if p.ReturnPercent != nil {
-			ret = *p.ReturnPercent
-		}
-		got = append(got, fmt.Sprintf("%s worth %s in %s gain %s %s%%", p.On, p.Worth, p.Invested, p.Gain, ret))
-	}
+	got := mapped(fetch[[]InvestmentPoint](t, e, "/api/investments/history?from=2026-11-01&to=2026-11-06&step=day"), func(p InvestmentPoint) string {
+		return fmt.Sprintf("%s worth %s in %s gain %s %s%%", p.On, p.Worth, p.Invested, p.Gain, deref(p.ReturnPercent))
+	})
 	want := []string{
 		// The brokerage first has a worth: 1,000 shares at 100.
 		"2026-11-03 worth 100000.00 in 100000.00 gain 0.00 0.00%",
@@ -107,9 +102,9 @@ func TestInvestmentsCountWhatTheyWereWorthWhenFirstValuedAndTheMoneyThatCrossedI
 	// it; MAX lost the fee; Bitget the 90 USDT. A bank's account is none.
 	var accounts []string
 	ids := map[string]int64{}
-	for _, a := range decode[[]Account](t, get(t, e, "/api/accounts")) {
+	for _, a := range fetch[[]Account](t, e, "/api/accounts") {
 		ids[a.Institution] = a.Id
-		points := decode[[]InvestmentPoint](t, get(t, e, fmt.Sprintf("/api/investments/history?account=%d&from=2026-11-01&to=2026-11-06&step=day", a.Id)))
+		points := fetch[[]InvestmentPoint](t, e, fmt.Sprintf("/api/investments/history?account=%d&from=2026-11-01&to=2026-11-06&step=day", a.Id))
 		if len(points) == 0 {
 			accounts = append(accounts, a.Institution+" none")
 			continue
@@ -130,28 +125,25 @@ func TestInvestmentsCountWhatTheyWereWorthWhenFirstValuedAndTheMoneyThatCrossedI
 	}
 
 	// An exchange counts everything that ever went into it, whatever day the series starts on.
-	bitget := decode[[]InvestmentPoint](t, get(t, e, fmt.Sprintf("/api/investments/history?account=%d&from=2026-11-06&to=2026-11-06", ids["bitget"])))
+	bitget := fetch[[]InvestmentPoint](t, e, fmt.Sprintf("/api/investments/history?account=%d&from=2026-11-06&to=2026-11-06", ids["bitget"]))
 	if len(bitget) != 1 || bitget[0].Invested != "8000.00" {
 		t.Fatalf("bitget from 11/06 = %+v, want 8,000 in", bitget)
 	}
-
-	if got := get(t, e, "/api/investments/history?from=2026-11-06&to=2026-11-01").Code; got != http.StatusBadRequest {
-		t.Errorf("to before from: status = %d", got)
-	}
+	send(t, e, http.StatusBadRequest, http.MethodGet, "/api/investments/history?from=2026-11-06&to=2026-11-01", "")
 	// Years of days asked for, of which only those since the first price are worked out: within the limit
 	// on points, and the same series.
-	long := decode[[]InvestmentPoint](t, get(t, e, "/api/investments/history?from=2020-01-01&to=2026-11-06&step=day"))
+	long := fetch[[]InvestmentPoint](t, e, "/api/investments/history?from=2020-01-01&to=2026-11-06&step=day")
 	if len(long) != len(want) || long[0].On.String() != "2026-11-03" {
 		t.Fatalf("from 2020: %d points from %v, want the same %d from 2026-11-03", len(long), long[0].On, len(want))
 	}
 	// Before any of it had a price: nothing yet.
-	if early := decode[[]InvestmentPoint](t, get(t, e, "/api/investments/history?from=2026-01-01&to=2026-10-31")); len(early) != 0 {
+	if early := fetch[[]InvestmentPoint](t, e, "/api/investments/history?from=2026-01-01&to=2026-10-31"); len(early) != 0 {
 		t.Fatalf("before any price: %+v", early)
 	}
 }
 
-func TestAnExchangeIsAnInvestmentFromTheDayARateStoredAtMidnightFirstPricesIt(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
+func TestAnExchangeCountsFromTheDayAMidnightRateFirstPricesItAndIsBehindPastItsNewestReport(t *testing.T) {
+	e, pool := newAPI(t)
 	// USDT's first rate is stored at midnight starting 11/7, so it prices the end of 11/6, Bitget's first day.
 	rate(t, pool, "2026-11-07", "USDT", "0.03125")
 	at := taipei.At(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC), 10, 0)
@@ -159,27 +151,13 @@ func TestAnExchangeIsAnInvestmentFromTheDayARateStoredAtMidnightFirstPricesIt(t 
 	if err := exchanges.Store(t.Context(), pool, "bitget", at, snapshot, exchanges.History{}); err != nil {
 		t.Fatal(err)
 	}
-	points := decode[[]InvestmentPoint](t, get(t, e, "/api/investments/history?from=2026-11-01&to=2026-11-07&step=day"))
-	if len(points) == 0 || points[0].On.String() != "2026-11-06" || points[0].Worth != "320.00" {
-		t.Fatalf("points = %+v, want from 11/06 worth 320", points)
+	points := fetch[[]InvestmentPoint](t, e, "/api/investments/history?from=2026-11-01&to=2026-11-07&step=day")
+	if len(points) != 2 || points[0].On.String() != "2026-11-06" || points[0].Worth != "320.00" {
+		t.Fatalf("points = %+v, want 11/06 worth 320 and 11/07", points)
 	}
-}
-
-func TestAnInvestmentsPointPastAnAccountsNewestReportNamesItAsBehind(t *testing.T) {
-	e, pool := newAPI(t, 1<<20)
-	rate(t, pool, "2026-11-01", "USDT", "0.03125")
-	at := taipei.At(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC), 10, 0)
-	snapshot := exchanges.Snapshot{Holdings: map[string]*big.Rat{"USDT": big.NewRat(10, 1)}}
-	if err := exchanges.Store(t.Context(), pool, "bitget", at, snapshot, exchanges.History{}); err != nil {
-		t.Fatal(err)
-	}
-	bitget := decode[[]Account](t, get(t, e, "/api/accounts"))[0]
-
-	points := decode[[]InvestmentPoint](t, get(t, e, "/api/investments/history?from=2026-11-06&to=2026-11-07&step=day"))
-	if len(points) != 2 {
-		t.Fatalf("points = %+v, want 11/06 and 11/07", points)
-	}
-	// Behind is [] when none is, never null: the web reads its length.
+	// Past an account's newest report, a point names it as behind. Behind is [] when none is, never null:
+	// the web reads its length.
+	bitget := fetch[[]Account](t, e, "/api/accounts")[0]
 	if !points[0].Complete || points[0].Behind == nil || len(points[0].Behind) != 0 {
 		t.Fatalf("11/06 = %+v, want exact with behind []", points[0])
 	}

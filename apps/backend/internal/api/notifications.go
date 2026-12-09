@@ -17,8 +17,7 @@ import (
 
 func (s *Server) ListNotifications(ctx context.Context, request ListNotificationsRequestObject) (ListNotificationsResponseObject, error) {
 	queries := dbq.New(s.pool)
-	open := request.Params.Open != nil && *request.Params.Open
-	rows, err := queries.ListNotifications(ctx, dbq.ListNotificationsParams{Open: open, RowLimit: limit(request.Params.Limit)})
+	rows, err := queries.ListNotifications(ctx, dbq.ListNotificationsParams{Open: deref(request.Params.Open), RowLimit: limit(request.Params.Limit)})
 	if err != nil {
 		return nil, fmt.Errorf("list notifications: %w", err)
 	}
@@ -26,15 +25,11 @@ func (s *Server) ListNotifications(ctx context.Context, request ListNotification
 	if err != nil {
 		return nil, fmt.Errorf("count unread notifications: %w", err)
 	}
-	list := NotificationList{Items: make([]Notification, 0, len(rows)), Unread: int(unread)}
-	for _, row := range rows {
-		n, err := toNotification(row)
-		if err != nil {
-			return nil, err
-		}
-		list.Items = append(list.Items, n)
+	items, err := mappedErr(rows, toNotification)
+	if err != nil {
+		return nil, err
 	}
-	return ListNotifications200JSONResponse(list), nil
+	return ListNotifications200JSONResponse{Items: items, Unread: int(unread)}, nil
 }
 
 // toNotification shows a notification: its facts are stored as the API shows them (notify.Facts).

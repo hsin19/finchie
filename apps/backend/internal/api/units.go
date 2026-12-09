@@ -22,11 +22,9 @@ func (s *Server) ListUnits(ctx context.Context, request ListUnitsRequestObject) 
 	if err != nil {
 		return nil, fmt.Errorf("list units: %w", err)
 	}
-	units := make(ListUnits200JSONResponse, 0, len(rows))
-	for _, r := range rows {
-		units = append(units, Unit{Id: r.ID, Kind: UnitKind(r.Kind), Symbol: r.Symbol, Code: r.Code})
-	}
-	return units, nil
+	return ListUnits200JSONResponse(mapped(rows, func(r dbq.ListUnitsRow) Unit {
+		return Unit{Id: r.ID, Kind: UnitKind(r.Kind), Symbol: r.Symbol, Code: r.Code}
+	})), nil
 }
 
 func (s *Server) SetUnitPrice(ctx context.Context, request SetUnitPriceRequestObject) (SetUnitPriceResponseObject, error) {

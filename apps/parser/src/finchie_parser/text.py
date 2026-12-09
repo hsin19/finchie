@@ -1,17 +1,13 @@
-"""What statements print, as text: the tokens the bank parsers' patterns are built from, each beside the
-function that reads it, and searching a statement's text for a field.
-
-Patterns are strings, to be composed into a parser's own (`rf"^(?P<date>{MONTH_DAY}) …"`). A reader raises
-LayoutError for text that is not its token, never a bare ValueError: a parser only reads what its pattern
-matched, so anything else means the layout changed (ADR 0005).
-"""
+"""The tokens statements print, as patterns for the bank parsers' own (`rf"^(?P<date>{MONTH_DAY}) …"`), and their
+readers. A reader raises LayoutError, never ValueError: a parser reads only what its pattern matched, so text
+that is not the token means the layout changed (ADR 0005)."""
 
 import calendar
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from finchie_parser.errors import LayoutError
 
@@ -42,10 +38,7 @@ def amount(text: str) -> Decimal:
     """`-6,552.97` -> Decimal('-6552.97')."""
     if not re.fullmatch(AMOUNT, text, re.ASCII):
         raise LayoutError(f"not an amount: {text!r}")
-    try:
-        return Decimal(text.replace(",", ""))
-    except InvalidOperation:
-        raise LayoutError(f"not an amount: {text!r}") from None
+    return Decimal(text.replace(",", ""))
 
 
 def roc_year(year: int) -> int:
@@ -87,28 +80,16 @@ def month_day(text: str, closing: date) -> date:
     Lines fall on both sides of a year end (a December purchase on a January statement, a January posting
     on a December one), and an older line, such as an instalment's original purchase, stays in the past.
     """
-    month, day = _parts(text, 2)
     latest = closing + timedelta(days=31)
-    for year in (latest.year, latest.year - 1):
-        try:
-            candidate = date(year, month, day)
-        except ValueError:
-            continue
-        if candidate <= latest:
-            return candidate
+    if found := next((d for d in _dates(text, (latest.year, latest.year - 1)) if d <= latest), None):
+        return found
     raise LayoutError(f"no date {text} in the year up to {latest}")
 
 
 def day_in_period(text: str, start: date, end: date) -> date:
     """`9/21` on a statement of a period: the day within it, which may span a year end."""
-    month, day = _parts(text, 2)
-    for year in range(start.year, end.year + 1):
-        try:
-            candidate = date(year, month, day)
-        except ValueError:
-            continue
-        if start <= candidate <= end:
-            return candidate
+    if found := next((d for d in _dates(text, range(start.year, end.year + 1)) if start <= d <= end), None):
+        return found
     raise LayoutError(f"{text} is outside the statement period {start}..{end}")
 
 
@@ -124,6 +105,17 @@ def find(pattern: re.Pattern[str], texts: Iterable[str], what: str) -> re.Match[
             if match := pattern.search(line):
                 return match
     raise LayoutError(f"statement field not found: {what}")
+
+
+def _dates(text: str, years: Iterable[int]) -> Iterator[date]:
+    """A month and day (`9/21`) in each of `years` that has it."""
+    month, day = _parts(text, 2)
+    for year in years:
+        try:
+            candidate = date(year, month, day)
+        except ValueError:
+            continue
+        yield candidate
 
 
 def _parts(text: str, count: int) -> list[int]:

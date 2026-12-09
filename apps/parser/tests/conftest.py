@@ -69,14 +69,12 @@ def _refuse_the_network(event: str, args: tuple[object, ...]) -> None:
             if getattr(args[0], "family", None) == socket.AF_UNIX:
                 return
             address = args[1]
-            host = address[0] if isinstance(address, tuple) else address
-        case "socket.getaddrinfo" | "socket.gethostbyname" | "socket.gethostbyaddr":
-            host = args[0]
-        case "socket.getnameinfo":
+        case "socket.getaddrinfo" | "socket.gethostbyname" | "socket.gethostbyaddr" | "socket.getnameinfo":
             address = args[0]
-            host = address[0] if isinstance(address, tuple) else address
         case _:
             return
+    # An address (host, port, ...), or a host alone.
+    host = address[0] if isinstance(address, tuple) else address
     if _is_local(host):
         return
     _refused.append(f"the test reached the network: {event}({host!r})")

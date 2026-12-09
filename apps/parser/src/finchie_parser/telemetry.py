@@ -1,8 +1,6 @@
-"""Traces, metrics, and logs over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set, to whatever collector the
-deployment runs (ADR 0011). The standard OTEL_* variables configure it (OTEL_SERVICE_NAME,
-OTEL_RESOURCE_ATTRIBUTES). Without an endpoint nothing leaves the process: the global providers stay
-no-op and logs go to stdout only.
-"""
+"""Traces, metrics, and logs over OTLP to the deployment's collector when OTEL_EXPORTER_OTLP_ENDPOINT is set
+(ADR 0011), configured by the standard OTEL_* variables. Without it nothing leaves the process: the global
+providers stay no-op and logs go to stdout only."""
 
 import logging
 import os
@@ -38,11 +36,8 @@ def enabled() -> bool:
 
 
 def setup(version: str) -> None:
-    """Install the global tracer, meter, and logger providers, and send log records over OTLP too, with the
-    trace they were logged in. Call it after logging is configured; stdout keeps its handler.
-
-    The providers flush what is still buffered at exit: the SDK registers that itself.
-    """
+    """Install the global providers, and send log records over OTLP too, with the trace they were logged in.
+    Call it after logging is configured; stdout keeps its handler. The SDK flushes the providers at exit."""
     if not enabled():
         return
     res = resource(version)

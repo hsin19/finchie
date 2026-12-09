@@ -15,9 +15,11 @@ import type {
     AccountSide,
 } from "#lib/api/client.js";
 import AccountStatus from "#lib/components/AccountStatus.svelte";
+import Head from "#lib/components/Head.svelte";
 import InvestmentTrend from "#lib/components/InvestmentTrend.svelte";
 import NetWorthTrend from "#lib/components/NetWorthTrend.svelte";
 import NewAccount from "#lib/components/NewAccount.svelte";
+import Panel from "#lib/components/Panel.svelte";
 import { today } from "#lib/dates.js";
 import { institution } from "#lib/institutions.js";
 import {
@@ -220,18 +222,15 @@ function href(account: Account) {
 {#each sides as { side, title } (side)}
     {#if groups.some(g => g.side === side)}<h2 class="label px-0.5 pt-1">{title}</h2>{/if}
     {#each groups.filter(g => g.side === side) as group (group.kind)}
-        <section class="panel px-3.5 pt-1 pb-2.5">
-            <div class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                <h1 class="label">ACCOUNTS · {accountKinds[group.kind].label}（{group.accounts.length}）</h1>
-                <span class="text-[12px] text-mute">
-                    {#if group.worthless || !group.worth}
-                        沒有價值，不計入淨值
-                    {:else}
-                        合計 ≈ NT${formatAmount(group.worth.worth)}{group.worth.unvalued ? `（${group.worth.unvalued} 個帳戶沒有價格，不計）` : ""}
-                    {/if}
-                    {#if group.hidden}· {group.hidden}{/if}
-                </span>
-            </div>
+        <Panel title="ACCOUNTS · {accountKinds[group.kind].label}（{group.accounts.length}）" h1>
+            {#snippet aside()}
+                {#if group.worthless || !group.worth}
+                    沒有價值，不計入淨值
+                {:else}
+                    合計 ≈ NT${formatAmount(group.worth.worth)}{group.worth.unvalued ? `（${group.worth.unvalued} 個帳戶沒有價格，不計）` : ""}
+                {/if}
+                {#if group.hidden}· {group.hidden}{/if}
+            {/snippet}
             <!-- Wide screens: a table whose columns line up across kinds. -->
             <div class="hidden overflow-x-auto md:block">
                 <!-- Fixed widths, so the tables of every kind line up; the account takes the rest. -->
@@ -242,14 +241,7 @@ function href(account: Account) {
                         <col class="w-[22rem]" />
                         <col class="w-44" />
                     </colgroup>
-                    <thead>
-                        <tr class="text-left text-mute">
-                            <th class="py-2 pr-2 font-medium">BANK</th>
-                            <th class="px-2 py-2 font-medium">ACCOUNT</th>
-                            <th class="px-2 py-2 text-right font-medium">{side === "liability" ? "OWED" : "BALANCE"}</th>
-                            <th class="py-2 pl-4 font-medium">STATUS</th>
-                        </tr>
-                    </thead>
+                    <Head columns={["BANK", "ACCOUNT", side === "liability" ? "OWED" : "BALANCE", "STATUS"]} right={[2]} last="pl-4" />
                     <tbody>
                         {#each group.accounts as account (account.id)}
                             <tr class="border-t border-rule align-top hover:bg-raised">
@@ -287,7 +279,7 @@ function href(account: Account) {
                     <li class="border-t border-rule py-2.5 text-mute">{SMALL_ONLY}</li>
                 {/each}
             </ul>
-        </section>
+        </Panel>
     {/each}
 {/each}
 {#if groups.length === 0}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -59,39 +58,25 @@ func Load() (Config, error) {
 	}
 	// Half an exchange's keys would leave it unfetched without a word.
 	for _, keys := range cfg.exchangeKeys() {
-		if keys.partial() {
-			return Config{}, fmt.Errorf("load config: set all of %s, or none", strings.Join(keys.names, ", "))
+		if slices.Contains(keys.values, "") && slices.ContainsFunc(keys.values, func(v string) bool { return v != "" }) {
+			return Config{}, fmt.Errorf("load config: set all of %s, or none", keys.names)
 		}
 	}
 	return cfg, nil
 }
 
 type exchangeKeys struct {
-	names  []string
+	names  string
 	values []string
-}
-
-func (k exchangeKeys) set() bool {
-	return !slices.Contains(k.values, "")
-}
-
-func (k exchangeKeys) partial() bool {
-	return !k.set() && slices.ContainsFunc(k.values, func(v string) bool { return v != "" })
 }
 
 func (c Config) exchangeKeys() map[string]exchangeKeys {
 	return map[string]exchangeKeys{
-		"max": {
-			names:  []string{"BACKEND_MAX_ACCESS_KEY", "BACKEND_MAX_SECRET_KEY"},
-			values: []string{c.MaxAccessKey, c.MaxSecretKey},
-		},
-		"binance": {
-			names:  []string{"BACKEND_BINANCE_API_KEY", "BACKEND_BINANCE_API_SECRET"},
-			values: []string{c.BinanceAPIKey, c.BinanceAPISecret},
-		},
+		"max":     {"BACKEND_MAX_ACCESS_KEY, BACKEND_MAX_SECRET_KEY", []string{c.MaxAccessKey, c.MaxSecretKey}},
+		"binance": {"BACKEND_BINANCE_API_KEY, BACKEND_BINANCE_API_SECRET", []string{c.BinanceAPIKey, c.BinanceAPISecret}},
 		"bitget": {
-			names:  []string{"BACKEND_BITGET_API_KEY", "BACKEND_BITGET_API_SECRET", "BACKEND_BITGET_PASSPHRASE"},
-			values: []string{c.BitgetAPIKey, c.BitgetAPISecret, c.BitgetPassphrase},
+			"BACKEND_BITGET_API_KEY, BACKEND_BITGET_API_SECRET, BACKEND_BITGET_PASSPHRASE",
+			[]string{c.BitgetAPIKey, c.BitgetAPISecret, c.BitgetPassphrase},
 		},
 	}
 }
@@ -99,7 +84,7 @@ func (c Config) exchangeKeys() map[string]exchangeKeys {
 // ExchangeEnabled reports whether all of an exchange's keys are set (ADR 0018).
 func (c Config) ExchangeEnabled(institution string) bool {
 	keys, ok := c.exchangeKeys()[institution]
-	return ok && keys.set()
+	return ok && !slices.Contains(keys.values, "")
 }
 
 // AccessEnabled reports whether requests must carry a Cloudflare Access token.

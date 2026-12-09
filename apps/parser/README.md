@@ -1,6 +1,6 @@
 # parser
 
-Stateless gRPC service, called by the backend only (ADR 0002), that turns a statement e-mail into the accounts it reports (ADR 0021), and opens one for the web app to show without its password (ADR 0012). The contract is [`proto/finchie/parser/v2/parser.proto`](../../proto/finchie/parser/v2/parser.proto); its comments define every field. `PARSERS` in `src/finchie_parser/parsers/__init__.py` lists the bank parsers; each one's module describes its statement and quotes its bank's password rule beside `passwords`.
+Stateless gRPC service, called by the backend only (ADR 0002), that turns a statement e-mail into the accounts it reports (ADR 0021), and opens one for the web app to show without its password (ADR 0012). The contract is [`proto/finchie/parser/v2/parser.proto`](../../proto/finchie/parser/v2/parser.proto); its comments define every field. `PARSERS` in `src/finchie_parser/parsers/__init__.py` lists the bank parsers; each one's module describes its statement and quotes its bank's password rule, which `passwords` applies (the national ID unless a parser overrides it).
 
 ## Development
 

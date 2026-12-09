@@ -6,6 +6,7 @@ import {
     type Expiry,
 } from "#lib/api/client.js";
 import { change } from "#lib/api/mutations.js";
+import Panel from "#lib/components/Panel.svelte";
 
 /**
  * What an account the owner keeps holds, unit by unit, and of points what lapses by when (ADR 0019). Saved
@@ -57,9 +58,11 @@ $effect(() => {
 });
 const held = $derived(new Set(balances.map(b => b.unit)));
 
-function changed() {
+// A row added or taken away, as much a change as typing.
+const edit = (change: () => void) => () => {
+    change();
     saved = false;
-}
+};
 
 async function save(event: SubmitEvent) {
     event.preventDefault();
@@ -87,15 +90,11 @@ async function save(event: SubmitEvent) {
 }
 </script>
 
-<section class="panel px-3.5 pt-1 pb-2.5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-        <h2 class="label">UPDATE · 更新持有</h2>
-        <span class="text-[12px] text-mute">手動維護的帳戶：存成今天的快照，同一天再存會蓋掉；拿掉的那種就是 0</span>
-    </div>
+<Panel title="UPDATE · 更新持有" note="手動維護的帳戶：存成今天的快照，同一天再存會蓋掉；拿掉的那種就是 0">
     <datalist id="units-{accountId}">
         {#each known as symbol (symbol)}<option value={symbol}></option>{/each}
     </datalist>
-    <form class="flex flex-col gap-3" onsubmit={save} oninput={changed}>
+    <form class="flex flex-col gap-3" onsubmit={save} oninput={() => (saved = false)}>
         {#each rows as row, i (i)}
             <div class="flex flex-col gap-1.5 border-t border-rule pt-2.5">
                 <div class="flex flex-wrap items-center gap-2 text-dim">
@@ -107,16 +106,7 @@ async function save(event: SubmitEvent) {
                         bind:value={row.unit}
                     />
                     <input class="control min-h-9 w-36 text-right text-ink" inputmode="decimal" placeholder={amountLabel} aria-label={amountLabel} bind:value={row.amount} />
-                    <button
-                        type="button"
-                        class="text-[12px] text-dim hover:text-neg"
-                        onclick={() => {
-                            rows.splice(i, 1);
-                            changed();
-                        }}
-                    >
-                        拿掉
-                    </button>
+                    <button type="button" class="text-[12px] text-dim hover:text-neg" onclick={edit(() => rows.splice(i, 1))}>拿掉</button>
                 </div>
                 {#if points && row.unit.trim() !== "" && !held.has(row.unit.trim()) && known.includes(row.unit.trim())}
                     <span class="text-[12px] text-accent">「{row.unit.trim()}」是已經有的點數：會當作同一種，價格也共用。</span>
@@ -128,47 +118,20 @@ async function save(event: SubmitEvent) {
                             在
                             <input class="control min-h-9 text-ink" type="date" bind:value={lapse.by} />
                             前到期
-                            <button
-                                type="button"
-                                class="text-[12px] text-dim hover:text-neg"
-                                onclick={() => {
-                                    row.lapses.splice(j, 1);
-                                    changed();
-                                }}
-                            >
-                                刪除
-                            </button>
+                            <button type="button" class="text-[12px] text-dim hover:text-neg" onclick={edit(() => row.lapses.splice(j, 1))}>刪除</button>
                         </div>
                     {/each}
-                    <button
-                        type="button"
-                        class="self-start pl-4 text-[12px] text-dim hover:text-ink"
-                        onclick={() => {
-                            row.lapses.push({ amount: "", by: "" });
-                            changed();
-                        }}
-                    >
-                        ＋ 加一筆到期
-                    </button>
+                    <button type="button" class="self-start pl-4 text-[12px] text-dim hover:text-ink" onclick={edit(() => row.lapses.push({ amount: "", by: "" }))}>＋ 加一筆到期</button>
                 {/if}
             </div>
         {:else}
             <p class="text-[13px] text-mute">還沒有記任何東西。</p>
         {/each}
         <div class="flex flex-wrap items-center gap-3 border-t border-rule pt-2.5">
-            <button
-                type="button"
-                class="text-[12px] text-dim hover:text-ink"
-                onclick={() => {
-                    rows.push({ unit: "", amount: "", lapses: [] });
-                    changed();
-                }}
-            >
-                ＋ 加一種
-            </button>
+            <button type="button" class="text-[12px] text-dim hover:text-ink" onclick={edit(() => rows.push({ unit: "", amount: "", lapses: [] }))}>＋ 加一種</button>
             <button type="submit" class="control min-h-9 border-accent px-3">儲存</button>
             {#if saved}<span class="text-[12px] text-pos">已儲存</span>{/if}
             {#if error}<span class="text-[12px] text-neg">{error}</span>{/if}
         </div>
     </form>
-</section>
+</Panel>

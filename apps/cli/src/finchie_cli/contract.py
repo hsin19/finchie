@@ -24,18 +24,11 @@ def json_media(media_type: str) -> bool:
 
 def scalar(value: object) -> str:
     """A value as the API writes it in a query or a default: a boolean is true or false."""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    return str(value)
+    return str(value).lower() if isinstance(value, bool) else str(value)
 
 
 def kebab(name: str) -> str:
     return _WORD_BOUNDARY.sub("-", name).lower()
-
-
-def ref_name(node: JSON) -> str | None:
-    ref = node.get("$ref")
-    return ref.rsplit("/", 1)[-1] if isinstance(ref, str) else None
 
 
 @dataclass(frozen=True)
@@ -108,29 +101,24 @@ class Contract:
             ref = node.get("$ref")
             if not isinstance(ref, str):
                 return node
-            node = self._pointer(ref)
+            if not ref.startswith("#/"):
+                raise ValueError(f"only local references are followed, not {ref}")
+            target: Any = self.document
+            for part in ref[2:].split("/"):
+                target = target[part.replace("~1", "/").replace("~0", "~")]
+            if not isinstance(target, dict):
+                raise ValueError(f"{ref} is not an object")
+            node = target
         raise ValueError(f"$ref loop at {node.get('$ref')}")
-
-    def _pointer(self, ref: str) -> JSON:
-        if not ref.startswith("#/"):
-            raise ValueError(f"only local references are followed, not {ref}")
-        node: Any = self.document
-        for part in ref[2:].split("/"):
-            node = node[part.replace("~1", "/").replace("~0", "~")]
-        if not isinstance(node, dict):
-            raise ValueError(f"{ref} is not an object")
-        return node
 
     def _operations(self) -> list[Operation]:
         operations = []
         for path, item in self.document.get("paths", {}).items():
-            shared = item.get("parameters", [])
             for method in METHODS:
-                op = item.get(method)
-                if op is None:
+                if (op := item.get(method)) is None:
                     continue
                 parameters: dict[tuple[str, str], Parameter] = {}
-                for raw in [*shared, *op.get("parameters", [])]:
+                for raw in [*item.get("parameters", []), *op.get("parameters", [])]:
                     p = self.resolve(raw)
                     parameters[(p["name"], p["in"])] = Parameter(
                         name=p["name"],
@@ -139,20 +127,17 @@ class Contract:
                         description=p.get("description", ""),
                         schema=p.get("schema", {}),
                     )
-                body, body_required = None, False
-                if "requestBody" in op:
-                    request = self.resolve(op["requestBody"])
-                    body_required = bool(request.get("required"))
-                    for media_type, content in request.get("content", {}).items():
-                        body = Content("", request.get("description", ""), media_type, content.get("schema"))
-                        break
+                request = self.resolve(op.get("requestBody", {}))
+                body = None
+                for media_type, content in request.get("content", {}).items():
+                    body = Content("", request.get("description", ""), media_type, content.get("schema"))
+                    break
                 responses = []
                 for status, raw in op.get("responses", {}).items():
                     response = self.resolve(raw)
-                    contents = response.get("content") or {None: {}}
-                    for media_type, content in contents.items():
+                    for media, value in (response.get("content") or {None: {}}).items():
                         responses.append(
-                            Content(str(status), response.get("description", ""), media_type, content.get("schema"))
+                            Content(str(status), response.get("description", ""), media, value.get("schema"))
                         )
                 operations.append(
                     Operation(
@@ -163,7 +148,7 @@ class Contract:
                         description=op.get("description", ""),
                         parameters=tuple(parameters.values()),
                         body=body,
-                        body_required=body_required,
+                        body_required=bool(request.get("required")),
                         responses=tuple(responses),
                     )
                 )

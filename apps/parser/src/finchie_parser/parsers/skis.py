@@ -21,12 +21,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
+from typing import cast
 
 from finchie_parser.errors import LayoutError
 from finchie_parser.model import AccountKind, AccountReport, Balance, Check, Line, LineKind, Trade
 from finchie_parser.parsers.base import StatementParser
-from finchie_parser.parsers.layout import nearest_column, rows_of
-from finchie_parser.passwords import Identity
+from finchie_parser.parsers.layout import amounts_by_column, nearest_column, rows_of
 from finchie_parser.pdf import Document, Word
 from finchie_parser.text import MASKED_ACCOUNT, MONTH_DAY, ROC_DATE, amount, clean, day_in_period, find, roc_date, token
 
@@ -52,24 +52,15 @@ class SkisParser(StatementParser, ABC):
     institution = "skis"
     sender_domains = ("sk88.com.tw",)
     text_marker = "sk88.com.tw"
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mails: 電子帳單密碼 (您的身分證字號，英文字母需為大寫).
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mails: 電子帳單密碼 (您的身分證字號，英文字母需為大寫).
 
 
-@dataclass(frozen=True)
-class Tables:
-    """The account as the two tables report it: its trades as lines and its holdings as balances on the
-    day they are as of, with each column of the totals checked against the trades."""
-
-    account: AccountReport
-    checks: list[Check]
-    holdings_date: date
-
-
-def read_tables(document: Document, first: Sequence[str], start: date, end: date) -> Tables:
-    """The tables of a statement whose trades fall from `start` to `end`; `first` is page 1's text."""
+def read_tables(
+    document: Document, first: Sequence[str], start: date, end: date
+) -> tuple[AccountReport, list[Check], date]:
+    """The account as the two tables of a statement whose trades fall from `start` to `end` report it (`first`
+    is page 1's text): its trades as lines and its holdings as balances, each column of the totals checked
+    against the trades; and the day the holdings are as of."""
     account = find(_ACCOUNT, first, "account number").group(1)
     reader = _Reader(start, end)
     for page in range(document.page_count()):
@@ -78,10 +69,8 @@ def read_tables(document: Document, first: Sequence[str], start: date, end: date
         raise LayoutError("no holdings section found")
     if reader.trades and reader.totals is None:
         raise LayoutError("trades without their totals row")
-    report = AccountReport(
-        AccountKind.SECURITIES, number=account, name="", balances=reader.holdings, lines=reader.trades
-    )
-    return Tables(report, _checks(reader.trades, reader.totals), reader.holdings_date)
+    report = AccountReport(AccountKind.SECURITIES, account, "", reader.holdings, reader.trades)
+    return report, _checks(reader.trades, reader.totals), reader.holdings_date
 
 
 @dataclass
@@ -94,10 +83,11 @@ class _Totals:
 
 @dataclass(frozen=True)
 class _Half:
-    """One of the two securities a holdings row lists: where it starts, its columns, and where its name
-    starts, after the code the report prints."""
+    """One of the two securities a holdings row lists: where it starts and stops, its columns, and where its
+    name starts, after the code the report prints."""
 
     start: float
+    stop: float
     columns: dict[str, Word]
     name: float
 
@@ -123,7 +113,6 @@ class _Reader:
             rows.pop()
         for row in rows:
             texts = [w.text for w in row]
-            line = " ".join(texts)
             if "交易資料明細" in texts:
                 self.section = "trades"
             elif (day := _holdings_day(texts)) is not None:
@@ -131,7 +120,7 @@ class _Reader:
             elif "其他說明及宣導事項" in texts:
                 self.section = ""
             elif self.section == "trades":
-                self._trades_row(row, texts, line)
+                self._trades_row(row, texts, " ".join(texts))
             elif self.section == "holdings":
                 self._holdings_row(row, texts)
 
@@ -147,7 +136,7 @@ class _Reader:
             if prepaid is None or not self.trades or any(amount(prepaid[i]) for i in (2, 3, 4)):
                 raise LayoutError(f"{line}: a prepayment not seen yet")
             last = self.trades[-1]
-            self.trades[-1] = replace(last, detail=replace(_detail(last), prepaid=amount(prepaid[1])))
+            self.trades[-1] = replace(last, detail=replace(cast(Trade, last.detail), prepaid=amount(prepaid[1])))
         elif texts[0] in _TOTALS:
             self.totals = self._totals(row)
         elif all(_AMOUNT.fullmatch(text) for text in texts) and (
@@ -159,8 +148,7 @@ class _Reader:
     def _columns(self, row: list[Word]) -> tuple[dict[str, Decimal], Decimal | None, list[Word]]:
         """A trade or totals row's amounts by column, its net, and the words left over."""
         needed = (*_TRADE_COLUMNS, "證券名稱", "類別", "應收付金額")
-        missing = [name for name in needed if name not in self.trade_columns]
-        if missing or self.margin is None:
+        if any(name not in self.trade_columns for name in needed) or self.margin is None:
             raise LayoutError(f"{row[0].text}: a row before its table's headings")
         columns = {name: self.trade_columns[name] for name in _TRADE_COLUMNS}
         found: dict[str, Decimal] = {}
@@ -183,9 +171,7 @@ class _Reader:
 
     def _under(self, heading: str, words: list[Word]) -> list[Word]:
         column = self.trade_columns.get(heading)
-        if column is None:
-            return []
-        return [w for w in words if w.x0 >= column.x0 - 5 and w.x1 <= column.x1 + 5]
+        return [w for w in words if column and w.x0 >= column.x0 - 5 and w.x1 <= column.x1 + 5]
 
     def _trade(self, row: list[Word]) -> Line:
         when = row[0].text
@@ -209,14 +195,7 @@ class _Reader:
         bought = category.endswith("買")
         # The shares as the account sees them: bought positive, sold negative (ADR 0021).
         shares = found["成交股數"] if bought else -found["成交股數"]
-        trade = Trade(
-            price=found["單價"],
-            category=category,
-            amount=found["價金"],
-            fee=found["手續費"],
-            tax=found.get("交易稅", Decimal(0)),
-            net=net,
-        )
+        trade = Trade(found["單價"], category, found["價金"], found["手續費"], found.get("交易稅", Decimal(0)), net)
         kind = LineKind.BUY if bought else LineKind.SELL
         return Line(day_in_period(when, self.start, self.end), name, shares, kind, name, trade)
 
@@ -233,10 +212,8 @@ class _Reader:
             return
         if not self.halves or self.holdings_date is None:
             raise LayoutError(f"{texts[0]}: a holding before its table's headings")
-        bounds = [half.start for half in self.halves[1:]] + [float("inf")]
-        for half, stop in zip(self.halves, bounds, strict=True):
-            words = [w for w in row if half.start <= w.x0 < stop]
-            if words:
+        for half in self.halves:
+            if words := [w for w in row if half.start <= w.x0 < half.stop]:
                 name, shares = _holding(words, half)
                 if any(held.unit == name for held in self.holdings):
                     raise LayoutError(f"{name}: held twice")
@@ -266,7 +243,7 @@ def _halves(row: list[Word]) -> list[_Half]:
         names = [w for w in words if w.text.endswith("名稱")]
         if len(names) != 1:
             raise LayoutError(f"{' '.join(w.text for w in words)}: holdings headings not seen yet")
-        halves.append(_Half(start, {w.text: w for w in words if w.text in _HOLDING_COLUMNS}, names[0].x0))
+        halves.append(_Half(start, stop, {w.text: w for w in words if w.text in _HOLDING_COLUMNS}, names[0].x0))
     return halves
 
 
@@ -274,13 +251,9 @@ def _holding(words: list[Word], half: _Half) -> tuple[str, Decimal]:
     # The report's code, before the name.
     words = [w for w in words if w.x1 > half.name + 2]
     name = clean(" ".join(w.text for w in words if not _AMOUNT.fullmatch(w.text)))
-    shares: dict[str, Decimal] = {}
-    for word in words:
-        if _AMOUNT.fullmatch(word.text):
-            column = nearest_column(word, half.columns)
-            if column in shares:
-                raise LayoutError(f"{name}: two amounts under {column}")
-            shares[column] = amount(word.text)
+    shares, _ = amounts_by_column(
+        words, lambda w: nearest_column(w, half.columns) if _AMOUNT.fullmatch(w.text) else None, name
+    )
     if any(column != "普通" and value for column, value in shares.items()):
         raise LayoutError(f"{name}: margin, short, or pledged shares, a layout not seen yet")
     if not name or "普通" not in shares:
@@ -288,17 +261,11 @@ def _holding(words: list[Word], half: _Half) -> tuple[str, Decimal]:
     return name, shares["普通"]
 
 
-def _detail(line: Line) -> Trade:
-    if not isinstance(line.detail, Trade):
-        raise TypeError(f"{line.date} {line.description}: not a trade")
-    return line.detail
-
-
 def _checks(trades: list[Line], totals: _Totals | None) -> list[Check]:
     """The trades against the totals row, each column a check of its own; none without trades to total."""
     if totals is None:
         return []
-    details = [_detail(line) for line in trades]
+    details = [cast(Trade, line.detail) for line in trades]
     return [
         Check("價金", _CURRENCY, sum((t.amount for t in details), Decimal(0)), totals.amount),
         Check("手續費", _CURRENCY, sum((t.fee for t in details), Decimal(0)), totals.fee),

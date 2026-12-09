@@ -4,12 +4,11 @@ read."""
 
 import re
 
-from finchie_parser.model import Expiry, Line, LineKind
+from finchie_parser.model import CardLine, Expiry, LapseRule, Line, LineKind
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.card import card_bill, card_line, check, new_charges
+from finchie_parser.parsers.card import Program, adjusted, card_bill, card_line, check, earned, new_charges, used
 from finchie_parser.parsers.kinds import card_kind
-from finchie_parser.parsers.points import adjusted, earned, lapse_months_after_closing, points_program, used
 from finchie_parser.passwords import Identity
 from finchie_parser.pdf import Document
 from finchie_parser.text import AMOUNT, CURRENCY, INTEGER, amount, clean, either_date, find, month_day, month_end
@@ -73,13 +72,13 @@ class EsunParser(StatementParser):
         total_due = amount(find(_TOTAL_DUE, texts, "本期應繳總金額").group(1))
 
         lines: list[Line] = []
-        program: re.Match[str] | None = None
+        points: list[re.Match[str]] = []
         expiries: list[Expiry] = []
         section = ""
         card = ""
         for line in (line for text in texts for line in text.splitlines()):
             if match := _POINTS.match(line):
-                program = match
+                points = [match]
             elif "即將到期" in line and _POINTS_NAME in line:
                 expiries = [
                     Expiry(_POINTS_NAME, amount(m["n"]), month_end(int(m["y"]), int(m["m"])))
@@ -94,53 +93,36 @@ class EsunParser(StatementParser):
             elif match := _CARD.match(line):
                 card = match.group(1)
             elif match := _PAYMENT.match(line):
-                lines.append(
-                    card_line(
-                        month_day(match["date"], closing), clean(match["desc"]), LineKind.PAYMENT, amount(match["amt"])
-                    )
-                )
+                day, description = month_day(match["date"], closing), clean(match["desc"])
+                lines.append(card_line(day, description, LineKind.PAYMENT, amount(match["amt"]), CardLine()))
             elif section and (match := _ROW.match(line)):
                 description = clean(match["desc"])
                 value = amount(match["amt"])
                 # Foreign merchants that bill in TWD print TWD as the original currency too.
                 foreign = bool(match["cur"]) and match["cur"] != "TWD"
-                lines.append(
-                    card_line(
-                        month_day(match["date"], closing),
-                        description,
-                        card_kind(description, value),
-                        value,
-                        posting_date=month_day(match["posted"], closing),
-                        original_amount=amount(match["orig"]) if foreign else None,
-                        original_currency=match["cur"] if foreign else "",
-                        card_last4=card if section == "purchases" else "",
-                    )
+                day = month_day(match["date"], closing)
+                detail = CardLine(
+                    month_day(match["posted"], closing),
+                    amount(match["orig"]) if foreign else None,
+                    match["cur"] if foreign else "",
+                    card_last4=card if section == "purchases" else "",
                 )
+                lines.append(card_line(day, description, card_kind(description, value), value, detail))
 
-        programs = []
-        if program:
-            programs.append(
-                points_program(
-                    _POINTS_NAME,
-                    opening=amount(program["opening"]),
-                    moves=(
-                        earned("本期加點", amount(program["added"])),
-                        adjusted("本期調整點數", amount(program["adjusted"] or "0")),
-                        used("本期扣點", amount(program["used"])),
-                    ),
-                    closing=amount(program["closing"]),
-                    expiries=expiries,
-                    lapse=lapse_months_after_closing(_POINTS_NAME, _POINTS_LAPSE_MONTHS),
-                )
+        programs = [
+            Program(
+                _POINTS_NAME,
+                amount(m["opening"]),
+                (
+                    earned("本期加點", amount(m["added"])),
+                    adjusted("本期調整點數", amount(m["adjusted"] or "0")),
+                    used("本期扣點", amount(m["used"])),
+                ),
+                amount(m["closing"]),
+                expiries,
+                LapseRule(_POINTS_NAME, months_after_closing=_POINTS_LAPSE_MONTHS),
             )
-
-        statement = card_bill(
-            self.institution,
-            closing=closing,
-            due=due,
-            total_due=total_due,
-            lines=lines,
-            checks=[check("本期合計", new_charges(lines), subtotal)],
-            programs=programs,
-        )
-        return Parsed(statement)
+            for m in points
+        ]
+        checks = [check("本期合計", new_charges(lines), subtotal)]
+        return Parsed(card_bill(self.institution, closing, due, total_due, lines, checks, programs))

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from finchie_parser.settings import Settings, chosen_password_variable, identity_variable, variable
+from finchie_parser.settings import Settings, variable
 
 # Synthetic details (ADR 0006).
 NATIONAL_ID = "A123456789"
@@ -66,6 +66,6 @@ def test_an_env_file_is_read_only_when_one_is_given(tmp_path: Path, monkeypatch:
 
 def test_variables_are_named_after_the_settings_fields() -> None:
     assert variable("ocr") == "PARSER_OCR"
-    assert identity_variable("national_id") == "PARSER_IDENTITY__NATIONAL_ID"
-    assert chosen_password_variable("taishin") == "PARSER_PDF_PASSWORDS__TAISHIN"
+    assert variable("identity", "national_id") == "PARSER_IDENTITY__NATIONAL_ID"
+    assert variable("pdf_passwords", "taishin") == "PARSER_PDF_PASSWORDS__TAISHIN"
     assert set(Settings.model_fields) >= {"ocr", "identity", "pdf_passwords"}

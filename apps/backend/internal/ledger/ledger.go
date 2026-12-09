@@ -1,7 +1,8 @@
 // Package ledger keeps the domain's invariants as rows are written: every source, whether a statement, an
 // exchange, a price feed, or the owner, writes units, snapshots, and prices through it, in the caller's
-// transaction, so that each rule has one implementation. It reads and writes the database; what the rules
-// are lives in domain.
+// transaction, so that each rule has one implementation. It also reads the accounts as they stand
+// (ReadAccounts), which the API and notices both show, with the same gaps and lapses the writes keep. It
+// reads and writes the database; what the rules are lives in domain.
 package ledger
 
 import (
@@ -302,7 +303,7 @@ func SetOwnerPrice(ctx context.Context, queries *dbq.Queries, unitID int64, valu
 	case unit.Kind == domain.Money && unit.Symbol == quote:
 		return refuse(ErrNoPrice, "%s is not priced in itself", quote)
 	}
-	quotes, err := queries.ListUnits(ctx, ptr(string(domain.Money)))
+	quotes, err := queries.ListUnits(ctx, new(string(domain.Money)))
 	if err != nil {
 		return fmt.Errorf("list units: %w", err)
 	}
@@ -313,5 +314,3 @@ func SetOwnerPrice(ctx context.Context, queries *dbq.Queries, unitID int64, valu
 		{Symbol: unit.Symbol, AsOf: at, Amount: "1", Quote: quote, QuoteAmount: value},
 	})
 }
-
-func ptr[T any](v T) *T { return &v }

@@ -18,17 +18,12 @@ export function investmentQuery(today: string, days = 1000): Required<Pick<Inves
     return { from: addDays(today, -(days - 1)), to: today, step: "day" };
 }
 
-export interface InvestmentLines {
-    /** SVG polyline points in a 100 × 100 box, y down. */
-    worth: string;
-    invested: string;
-}
-
 /**
- * Worth and what went in, as two lines on one scale. Proportions only (approx); the amounts shown come
- * from the points themselves. A little room above and below, so neither line runs along an edge.
+ * Worth and what went in, as two lines on one scale: SVG polyline points in a 100 × 100 box, y down.
+ * Proportions only (approx); the amounts shown come from the points themselves. A little room above and
+ * below, so neither line runs along an edge.
  */
-export function investmentLines(points: readonly InvestmentPoint[]): InvestmentLines {
+export function investmentLines(points: readonly InvestmentPoint[]): { worth: string; invested: string; } {
     const worth = points.map(p => approx(p.worth));
     const invested = points.map(p => approx(p.invested));
     const all = [...worth, ...invested];

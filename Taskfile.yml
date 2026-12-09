@@ -71,11 +71,7 @@ tasks:
       - |
         base="{{.BASE}}"
         before="{{.BEFORE}}"
-        if [ -n "$before" ]; then
-          base=$before
-        elif [ -z "$base" ]; then
-          base=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)
-        fi
+        base=${before:-${base:-$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || echo origin/main)}}
         status=0
         .github/scripts/commits.sh "$base" || status=1
         .github/scripts/migrations.sh ${before:+--before} "$base" || status=1

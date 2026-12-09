@@ -2,6 +2,7 @@
 import { lineAccount } from "#lib/accounts.js";
 import type { Transaction } from "#lib/api/client.js";
 import Counterpart from "#lib/components/Counterpart.svelte";
+import Head from "#lib/components/Head.svelte";
 import {
     shortDate,
     weekday,
@@ -42,18 +43,9 @@ let { items, selectedId, byDate, onselect, base, children }: {
     <!-- Desktop: a table. -->
     <div class="hidden overflow-x-auto md:block">
         <table class="w-full border-collapse">
-            <thead>
-                <tr class="text-left text-mute">
-                    <th class="w-4 py-2 pr-1 font-medium"><span class="sr-only">選取</span></th>
-                    <th class="px-2 py-2 font-medium">DATE</th>
-                    <th class="px-2 py-2 font-medium">DESCRIPTION</th>
-                    <th class="px-2 py-2 font-medium">KIND</th>
-                    <th class="px-2 py-2 font-medium">ACCOUNT</th>
-                    <th class="px-2 py-2 font-medium">CTRY</th>
-                    <th class="px-2 py-2 text-right font-medium">ORIG</th>
-                    <th class="py-2 pl-2 text-right font-medium">AMOUNT</th>
-                </tr>
-            </thead>
+            <Head columns={["DATE", "DESCRIPTION", "KIND", "ACCOUNT", "CTRY", "ORIG", "AMOUNT"]} right={[5, 6]}>
+                {#snippet lead()}<th class="w-4 py-2 pr-1 font-medium"><span class="sr-only">選取</span></th>{/snippet}
+            </Head>
             <tbody>
                 {#each items as t (t.id)}
                     <tr

@@ -9,12 +9,11 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
-	"github.com/testcontainers/testcontainers-go/wait"
 
 	"github.com/hsin19/finchie/apps/backend/internal/db"
 )
@@ -63,7 +62,7 @@ func start() (*pgxpool.Pool, error) {
 		// As the homelab's: the deployment's Database Observability reads the queries it explains from
 		// pg_stat_statements, and a test of the dbq queries reproduces that.
 		testcontainers.WithCmdArgs("-c", "shared_preload_libraries=pg_stat_statements"),
-		testcontainers.WithWaitStrategy(wait.ForListeningPort("5432/tcp").WithStartupTimeout(60*time.Second)),
+		postgres.BasicWaitStrategies(),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("run container: %w", err)
@@ -74,9 +73,6 @@ func start() (*pgxpool.Pool, error) {
 	}
 	p, err := db.Connect(ctx, dsn)
 	if err != nil {
-		return nil, err
-	}
-	if err := waitForPing(ctx, p); err != nil {
 		return nil, err
 	}
 	if err := db.Migrate(ctx, p); err != nil {
@@ -111,13 +107,16 @@ func Empty(t *testing.T) *pgxpool.Pool {
 	return p
 }
 
-func waitForPing(ctx context.Context, p *pgxpool.Pool) error {
-	var err error
-	for range 50 {
-		if err = p.Ping(ctx); err == nil {
-			return nil
-		}
-		time.Sleep(200 * time.Millisecond)
+// Lines are what a query of one text column returns, for a test to compare with what it wants.
+func Lines(t *testing.T, pool *pgxpool.Pool, query string, args ...any) []string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), query, args...)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return fmt.Errorf("ping: %w", err)
+	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lines
 }

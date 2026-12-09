@@ -10,7 +10,6 @@ import (
 
 	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	parserv2 "github.com/hsin19/finchie/apps/backend/internal/gen/finchie/parser/v2"
-	pt "github.com/hsin19/finchie/apps/backend/internal/parsertest"
 	"github.com/hsin19/finchie/apps/backend/internal/testdb"
 )
 
@@ -46,16 +45,12 @@ func TestKeepsTheStatementSentLaterThenTheOneEndingLater(t *testing.T) {
 	}
 }
 
-// storeSent stores a deposit statement whose e-mail the bank sent at that moment of 2026, in Taipei.
-func storeSent(t *testing.T, pool *pgxpool.Pool, name string, statement *parserv2.Statement, month time.Month, day, hour int) int64 {
+// storeSent stores a deposit statement whose e-mail the bank sent at nine on that day of 2026, in Taipei.
+func storeSent(t *testing.T, pool *pgxpool.Pool, name string, statement *parserv2.Statement, month time.Month, day int) int64 {
 	t.Helper()
-	id := addDocument(t, pool, name)
-	response := pt.Response("cathay.deposit", statement)
-	response.SentAt = timestamppb.New(time.Date(2026, month, day, hour, 0, 0, 0, time.FixedZone("Asia/Taipei", 8*60*60)))
-	if err := NewWorker(pool, &fakeParser{response: response}, time.Minute).Work(t.Context(), job(id, 1, 6)); err != nil {
-		t.Fatal(err)
-	}
-	return id
+	parser := parsedAs("cathay.deposit", statement)
+	parser.response.SentAt = timestamppb.New(time.Date(2026, month, day, 9, 0, 0, 0, time.FixedZone("Asia/Taipei", 8*60*60)))
+	return parse(t, pool, addDocument(t, pool, name), parser)
 }
 
 func TestAnExportSentLaterStandsOverTheDaysItSharesThoughItEndsEarlier(t *testing.T) {
@@ -71,9 +66,9 @@ func TestAnExportSentLaterStandsOverTheDaysItSharesThoughItEndsEarlier(t *testin
 			pool := testdb.Pool(t)
 			for _, file := range order {
 				if file == "jun-nov.eml" {
-					storeSent(t, pool, file, juneToNovember(), 11, 20, 9)
+					storeSent(t, pool, file, juneToNovember(), 11, 20)
 				} else {
-					storeSent(t, pool, file, mayToOctober(), 11, 25, 9)
+					storeSent(t, pool, file, mayToOctober(), 11, 25)
 				}
 			}
 			checkLedger(t, pool, wantLines, wantBalances)
@@ -99,10 +94,10 @@ func TestAStatementSentAgainLaterTakesOverFromTheEarlierCopyWhicheverIsStoredFir
 			var statementID int64
 			for _, file := range order {
 				if file == "again.eml" {
-					ids[file] = storeSent(t, pool, file, corrected(), 10, 31, 9)
+					ids[file] = storeSent(t, pool, file, corrected(), 10, 31)
 				} else {
 					// The first e-mail, and the same one forwarded.
-					ids[file] = storeSent(t, pool, file, mayToOctober(), 10, 30, 9)
+					ids[file] = storeSent(t, pool, file, mayToOctober(), 10, 30)
 				}
 				if statementID == 0 {
 					statementID = statementOf(t, pool, ids[file])

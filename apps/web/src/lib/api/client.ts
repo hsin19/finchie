@@ -41,13 +41,7 @@ type Call<M extends Method> = <P extends PathsWith<M>>(
     ...init: undefined extends Init<P, M> ? [init?: Init<P, M>] : [init: Init<P, M>]
 ) => Promise<FetchResponse<Extract<paths[P][M], object>, Init<P, M>, `${string}/${string}`>>;
 
-export interface Api {
-    GET: Call<"get">;
-    PUT: Call<"put">;
-    POST: Call<"post">;
-    DELETE: Call<"delete">;
-    PATCH: Call<"patch">;
-}
+export type Api = { [M in Method as Uppercase<M>]: Call<M>; };
 
 /**
  * In a load function pass its `fetch`, so SvelteKit can track and replay the requests. No redirect is

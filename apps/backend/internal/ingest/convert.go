@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -16,29 +17,12 @@ import (
 // A statement reports accounts: their balances on a day and the lines between (ADR 0021). Converting one
 // checks the contract, never the figures: whether they add up is the statement's checks'.
 
-var accountKinds = map[parserv2.AccountKind]domain.AccountKind{
-	parserv2.AccountKind_ACCOUNT_KIND_CREDIT_CARD: domain.CreditCard,
-	parserv2.AccountKind_ACCOUNT_KIND_DEPOSIT:     domain.Deposit,
-	parserv2.AccountKind_ACCOUNT_KIND_SECURITIES:  domain.Securities,
-	parserv2.AccountKind_ACCOUNT_KIND_POINTS:      domain.Points,
-	parserv2.AccountKind_ACCOUNT_KIND_LOAN:        domain.Loan,
-}
-
-var lineKinds = map[parserv2.LineKind]domain.LineKind{
-	parserv2.LineKind_LINE_KIND_PURCHASE:                domain.Purchase,
-	parserv2.LineKind_LINE_KIND_FOREIGN_TRANSACTION_FEE: domain.ForeignTransactionFee,
-	parserv2.LineKind_LINE_KIND_ANNUAL_FEE:              domain.AnnualFee,
-	parserv2.LineKind_LINE_KIND_REFUND:                  domain.Refund,
-	parserv2.LineKind_LINE_KIND_REBATE:                  domain.Rebate,
-	parserv2.LineKind_LINE_KIND_PAYMENT:                 domain.Payment,
-	parserv2.LineKind_LINE_KIND_INTEREST:                domain.Interest,
-	parserv2.LineKind_LINE_KIND_FEE:                     domain.Fee,
-	parserv2.LineKind_LINE_KIND_OTHER:                   domain.Other,
-	parserv2.LineKind_LINE_KIND_BUY:                     domain.Buy,
-	parserv2.LineKind_LINE_KIND_SELL:                    domain.Sell,
-	parserv2.LineKind_LINE_KIND_EARN:                    domain.Earn,
-	parserv2.LineKind_LINE_KIND_ADJUST:                  domain.Adjust,
-	parserv2.LineKind_LINE_KIND_REDEEM:                  domain.Redeem,
+// kindOf is a contract's kind as the domain names it: its name without the prefix, lower-cased
+// (LINE_KIND_FOREIGN_TRANSACTION_FEE is foreign_transaction_fee). None for UNSPECIFIED or a number the
+// contract does not name.
+func kindOf[K ~string](kind fmt.Stringer, prefix string) (K, bool) {
+	name, ok := strings.CutPrefix(kind.String(), prefix)
+	return K(strings.ToLower(name)), ok && name != "UNSPECIFIED"
 }
 
 func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse) (stored, error) {
@@ -91,8 +75,8 @@ func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse)
 	lineNo := int32(0)
 	for i, a := range s.GetAccounts() {
 		where := fmt.Sprintf("account %d", i)
-		kind, ok := accountKinds[a.GetKind()]
-		if !ok {
+		kind, ok := kindOf[domain.AccountKind](a.GetKind(), "ACCOUNT_KIND_")
+		if !ok || !slices.Contains(domain.AccountKinds, kind) {
 			errs = append(errs, fmt.Errorf("%s: kind %s", where, a.GetKind()))
 			continue
 		}
@@ -156,7 +140,7 @@ func convertResponse(documentID int64, response *parserv2.ParseDocumentResponse)
 				errs = append(errs, fmt.Errorf("%s lapse rule %d: %w", where, j, err))
 				continue
 			}
-			account.lapseRules = append(account.lapseRules, storedLapseRule{unit: r.GetUnit(), rule: rule})
+			account.lapseRules = append(account.lapseRules, storedLapseRule{unit: r.GetUnit(), SetLapseRuleParams: rule})
 		}
 		result.accounts = append(result.accounts, account)
 	}
@@ -200,7 +184,7 @@ type trade struct {
 
 func convertLine(at string, account domain.AccountKind, lineNo int32, l *parserv2.Line) (storedLine, *trade, []error) {
 	var errs []error
-	kind, ok := lineKinds[l.GetKind()]
+	kind, ok := kindOf[domain.LineKind](l.GetKind(), "LINE_KIND_")
 	switch {
 	case !ok:
 		errs = append(errs, fmt.Errorf("%s: kind %s", at, l.GetKind()))
@@ -261,25 +245,25 @@ func convertLine(at string, account domain.AccountKind, lineNo int32, l *parserv
 	return line, traded, errs
 }
 
-// lapseRule reads how a program's points lapse (ADR 0019): months after a bill's closing, or a yearly
-// purge, each within its range.
-func lapseRule(r *parserv2.LapseRule) (domain.LapseRule, error) {
+// lapseRule reads how a program's points lapse (ADR 0019), as its unit keeps it: months after a bill's
+// closing, or a yearly purge, each within its range.
+func lapseRule(r *parserv2.LapseRule) (dbq.SetLapseRuleParams, error) {
 	if r.GetUnit() == "" {
-		return domain.LapseRule{}, errors.New("unit is missing")
+		return dbq.SetLapseRuleParams{}, errors.New("unit is missing")
 	}
 	switch rule := r.GetRule().(type) {
 	case *parserv2.LapseRule_MonthsAfterClosing:
 		if rule.MonthsAfterClosing <= 0 || rule.MonthsAfterClosing > 1200 {
-			return domain.LapseRule{}, fmt.Errorf("%d months after closing", rule.MonthsAfterClosing)
+			return dbq.SetLapseRuleParams{}, fmt.Errorf("%d months after closing", rule.MonthsAfterClosing)
 		}
-		return domain.LapseRule{MonthsAfterClosing: int(rule.MonthsAfterClosing)}, nil
+		return dbq.SetLapseRuleParams{Months: new(int16(rule.MonthsAfterClosing))}, nil //nolint:gosec // within range
 	case *parserv2.LapseRule_YearlyPurge:
 		last, years := rule.YearlyPurge.GetLastMonth(), rule.YearlyPurge.GetYears()
 		if last < 1 || last > 12 || years <= 0 || years > 100 {
-			return domain.LapseRule{}, fmt.Errorf("a yearly purge after month %d, %d years on", last, years)
+			return dbq.SetLapseRuleParams{}, fmt.Errorf("a yearly purge after month %d, %d years on", last, years)
 		}
-		return domain.LapseRule{PurgeLastMonth: int(last), PurgeYears: int(years)}, nil
+		return dbq.SetLapseRuleParams{PurgeMonth: new(int16(last)), PurgeYears: new(int16(years))}, nil //nolint:gosec // within range
 	default:
-		return domain.LapseRule{}, errors.New("no rule")
+		return dbq.SetLapseRuleParams{}, errors.New("no rule")
 	}
 }

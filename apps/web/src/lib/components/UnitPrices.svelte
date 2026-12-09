@@ -5,6 +5,7 @@ import {
     type Balance,
 } from "#lib/api/client.js";
 import { change } from "#lib/api/mutations.js";
+import Panel from "#lib/components/Panel.svelte";
 
 /**
  * Each unit the account holds with its newest price and where it came from (ADR 0020), and the owner's
@@ -28,11 +29,7 @@ async function clear(id: number) {
 </script>
 
 {#if units.length > 0}
-    <section class="panel px-3.5 pt-1 pb-2.5">
-        <div class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-            <h2 class="label">PRICES · 單位價格</h2>
-            <span class="text-[12px] text-mute">以最新的價格為準，不論來源；自訂的價格所有帳戶共用，有更新的匯率或收盤價時就換成它</span>
-        </div>
+    <Panel title="PRICES · 單位價格" note="以最新的價格為準，不論來源；自訂的價格所有帳戶共用，有更新的匯率或收盤價時就換成它">
         <div class="flex flex-col divide-y divide-rule">
             {#each units as balance (balance.unitId)}
                 {@const id = balance.unitId!}
@@ -65,5 +62,5 @@ async function clear(id: number) {
             {/each}
             {#if error}<span class="pt-2 text-[12px] text-neg">{error}</span>{/if}
         </div>
-    </section>
+    </Panel>
 {/if}

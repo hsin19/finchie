@@ -32,12 +32,12 @@ func (p *openingParser) OpenDocument(_ context.Context, in *parserv2.OpenDocumen
 
 const storedEmail = "From: bank\r\n\r\nhello"
 
-// previewAPI stores one e-mail and answers previews of it with parser.
-func previewAPI(t *testing.T, parser *openingParser) (*echo.Echo, int64) {
+// previewAPI stores one e-mail and answers previews of it with parser; path is the path of its preview.
+func previewAPI(t *testing.T, parser *openingParser) (e *echo.Echo, id int64, path string) {
 	t.Helper()
-	e, _ := newAPIWithParser(t, 1<<20, parser)
-	doc := decode[Document](t, postFile(t, e, "file", "statement.eml", []byte(storedEmail)))
-	return e, doc.Id
+	e, _ = newAPIWith(t, NewServer(nil, nil, parser, 1<<20, testMailbox, ""))
+	id = uploadEmail(t, e, "statement.eml", storedEmail).Id
+	return e, id, documentPath(id) + "/preview"
 }
 
 func statementEmail(html, text string) *parserv2.OpenDocumentResponse {
@@ -59,13 +59,9 @@ func statementEmail(html, text string) *parserv2.OpenDocumentResponse {
 
 func TestPreviewShowsTheEmailAndItsFilesFromTheStoredOriginal(t *testing.T) {
 	parser := &openingParser{response: statementEmail("<p>本期帳單</p>", "")}
-	e, id := previewAPI(t, parser)
+	e, id, path := previewAPI(t, parser)
 
-	recorder := get(t, e, fmt.Sprintf("/api/documents/%d/preview", id))
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d: %s", recorder.Code, recorder.Body)
-	}
-	preview := decode[DocumentPreview](t, recorder)
+	preview := fetch[DocumentPreview](t, e, path)
 	email := preview.Email
 	if email == nil || email.Sender != "範例銀行 <statements@bank.example>" || email.Subject != "信用卡電子帳單" ||
 		!email.HasBody || email.Date == nil || !email.Date.Equal(time.Date(2026, 11, 6, 1, 30, 0, 0, time.UTC)) {
@@ -78,56 +74,37 @@ func TestPreviewShowsTheEmailAndItsFilesFromTheStoredOriginal(t *testing.T) {
 	if fmt.Sprint(preview.Files) != fmt.Sprint(want) {
 		t.Fatalf("files = %+v, want %+v", preview.Files, want)
 	}
-
-	sent := parser.requests[0]
-	if sent.GetDocumentId() != fmt.Sprint(id) || string(sent.GetContent()) != storedEmail {
+	if sent := parser.requests[0]; sent.GetDocumentId() != fmt.Sprint(id) || string(sent.GetContent()) != storedEmail {
 		t.Fatalf("parser got %+v", sent)
 	}
 }
 
+// Files open in place only as a PDF, and the statement's PDF is the first file.
 func TestPreviewFilesOpenOnlyPDFsInPlace(t *testing.T) {
-	e, id := previewAPI(t, &openingParser{response: statementEmail("", "")})
-	cases := []struct {
-		index                    int
-		code                     int
-		contentType, disposition string
+	e, _, path := previewAPI(t, &openingParser{response: statementEmail("", "")})
+	const pdf = "inline; filename*=utf-8''%E5%B8%B3%E5%96%AE.pdf"
+	for _, tc := range []struct {
+		path, contentType, disposition, body string
 	}{
-		{0, http.StatusOK, "application/pdf", "inline; filename*=utf-8''%E5%B8%B3%E5%96%AE.pdf"},
+		{"/pdf", "application/pdf", pdf, "%PDF decrypted"},
+		{"/files/0", "application/pdf", pdf, "%PDF decrypted"},
 		// Whatever the e-mail declares, nothing but a PDF is shown on the app's origin.
-		{1, http.StatusOK, "application/octet-stream", "attachment; filename=slip.html"},
-		{2, http.StatusNotFound, "application/json", ""},
-	}
-	for _, tc := range cases {
-		recorder := get(t, e, fmt.Sprintf("/api/documents/%d/preview/files/%d", id, tc.index))
+		{"/files/1", "application/octet-stream", "attachment; filename=slip.html", "<script>alert(1)</script>"},
+	} {
+		recorder := get(t, e, path+tc.path)
 		header := recorder.Header()
-		if recorder.Code != tc.code || header.Get("Content-Type") != tc.contentType || header.Get("Content-Disposition") != tc.disposition {
-			t.Fatalf("file %d: %d %v", tc.index, recorder.Code, header)
-		}
-		if tc.code == http.StatusOK && (header.Get("X-Content-Type-Options") != "nosniff" || header.Get("Cache-Control") != "no-store") {
-			t.Fatalf("file %d: %v, want nosniff and no-store", tc.index, header)
+		if recorder.Code != http.StatusOK || header.Get("Content-Type") != tc.contentType || header.Get("Content-Disposition") != tc.disposition ||
+			header.Get("X-Content-Type-Options") != "nosniff" || header.Get("Cache-Control") != "no-store" || recorder.Body.String() != tc.body {
+			t.Fatalf("%s: %d %v %q", tc.path, recorder.Code, header, recorder.Body)
 		}
 	}
-	if body := get(t, e, fmt.Sprintf("/api/documents/%d/preview/files/0", id)).Body.String(); body != "%PDF decrypted" {
-		t.Fatalf("pdf = %q", body)
-	}
-}
-
-func TestPreviewPDFIsTheStatementOpenedInPlace(t *testing.T) {
-	e, id := previewAPI(t, &openingParser{response: statementEmail("", "")})
-	recorder := get(t, e, fmt.Sprintf("/api/documents/%d/preview/pdf", id))
-	header := recorder.Header()
-	if recorder.Code != http.StatusOK || header.Get("Content-Type") != "application/pdf" ||
-		header.Get("Content-Disposition") != "inline; filename*=utf-8''%E5%B8%B3%E5%96%AE.pdf" ||
-		header.Get("X-Content-Type-Options") != "nosniff" || header.Get("Cache-Control") != "no-store" ||
-		recorder.Body.String() != "%PDF decrypted" {
-		t.Fatalf("pdf: %d %v %q", recorder.Code, header, recorder.Body)
+	if header := send(t, e, http.StatusNotFound, http.MethodGet, path+"/files/2", "").Header(); header.Get("Content-Type") != "application/json" ||
+		header.Get("Content-Disposition") != "" {
+		t.Fatalf("no file 2: %v", header)
 	}
 
-	noPDF := &parserv2.OpenDocumentResponse{Email: &parserv2.Email{Text: "hello"}}
-	e, id = previewAPI(t, &openingParser{response: noPDF})
-	if recorder := get(t, e, fmt.Sprintf("/api/documents/%d/preview/pdf", id)); recorder.Code != http.StatusNotFound {
-		t.Fatalf("no pdf: status = %d", recorder.Code)
-	}
+	e, _, path = previewAPI(t, &openingParser{response: &parserv2.OpenDocumentResponse{Email: &parserv2.Email{Text: "hello"}}})
+	send(t, e, http.StatusNotFound, http.MethodGet, path+"/pdf", "")
 }
 
 func TestPreviewBodyIsASandboxedPageWhoseLinksOpenANewTab(t *testing.T) {
@@ -153,8 +130,8 @@ func TestPreviewBodyIsASandboxedPageWhoseLinksOpenANewTab(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			e, id := previewAPI(t, &openingParser{response: statementEmail(tc.html, tc.text)})
-			recorder := get(t, e, fmt.Sprintf("/api/documents/%d/preview/body", id))
+			e, _, path := previewAPI(t, &openingParser{response: statementEmail(tc.html, tc.text)})
+			recorder := get(t, e, path+"/body")
 			header := recorder.Header()
 			if recorder.Code != http.StatusOK || header.Get("Content-Type") != "text/html; charset=utf-8" ||
 				!strings.HasPrefix(header.Get("Content-Security-Policy"), "sandbox ") ||
@@ -172,11 +149,9 @@ func TestPreviewBodyIsASandboxedPageWhoseLinksOpenANewTab(t *testing.T) {
 
 func TestPreviewBodyOfABarePDFIsNotFound(t *testing.T) {
 	bare := &parserv2.OpenDocumentResponse{Files: []*parserv2.File{{Filename: "a.pdf", ContentType: "application/pdf"}}}
-	e, id := previewAPI(t, &openingParser{response: bare})
-	if recorder := get(t, e, fmt.Sprintf("/api/documents/%d/preview/body", id)); recorder.Code != http.StatusNotFound {
-		t.Fatalf("status = %d", recorder.Code)
-	}
-	if preview := decode[DocumentPreview](t, get(t, e, fmt.Sprintf("/api/documents/%d/preview", id))); preview.Email != nil {
+	e, _, path := previewAPI(t, &openingParser{response: bare})
+	send(t, e, http.StatusNotFound, http.MethodGet, path+"/body", "")
+	if preview := fetch[DocumentPreview](t, e, path); preview.Email != nil {
 		t.Fatalf("email = %+v", preview.Email)
 	}
 }
@@ -196,18 +171,17 @@ func TestPreviewReportsWhatStoppedIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			e, id := previewAPI(t, &openingParser{err: tc.err})
-			for _, path := range []string{"preview", "preview/pdf", "preview/body", "preview/files/0"} {
-				recorder := get(t, e, fmt.Sprintf("/api/documents/%d/%s", id, path))
-				if recorder.Code != tc.code || !strings.Contains(decode[Problem](t, recorder).Message, tc.message) {
-					t.Fatalf("%s: %d %s, want %d and a message about %q", path, recorder.Code, recorder.Body, tc.code, tc.message)
+			e, _, path := previewAPI(t, &openingParser{err: tc.err})
+			for _, part := range []string{"", "/pdf", "/body", "/files/0"} {
+				if message := decode[Problem](t, send(t, e, tc.code, http.MethodGet, path+part, "")).Message; !strings.Contains(message, tc.message) {
+					t.Fatalf("%s: %q, want a message about %q", part, message, tc.message)
 				}
 			}
 		})
 	}
 
 	parser := &openingParser{}
-	e, _ := previewAPI(t, parser)
+	e, _, _ := previewAPI(t, parser)
 	if recorder := get(t, e, "/api/documents/999/preview"); recorder.Code != http.StatusNotFound || len(parser.requests) != 0 {
 		t.Fatalf("unknown document: %d, parser called %d times", recorder.Code, len(parser.requests))
 	}

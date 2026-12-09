@@ -3,18 +3,15 @@ version: '3'
 tasks:
   install:
     desc: Install dependencies (the pnpm version is pinned in package.json)
-    cmds:
-      - pnpm install --frozen-lockfile
+    cmd: pnpm install --frozen-lockfile
 
   generate:
     desc: Regenerate the API types from apps/backend/api/openapi.yaml; commit the output
-    cmds:
-      - pnpm run api:generate
+    cmd: pnpm run api:generate
 
   fmt:
     desc: Fix formatting
-    cmds:
-      - pnpm run format
+    cmd: pnpm run format
 
   lint:
     desc: dprint, ESLint, and svelte-check
@@ -25,13 +22,11 @@ tasks:
 
   test:
     desc: Unit tests, with coverage in coverage/lcov.info and results in junit.xml
-    cmds:
-      - pnpm test --coverage
+    cmd: pnpm test --coverage
 
   build:
     desc: Build the static app into build/
-    cmds:
-      - pnpm build
+    cmd: pnpm build
 
   check:
     desc: Everything CI runs for the web app
@@ -42,5 +37,4 @@ tasks:
 
   dev:
     desc: Vite dev server on :5173; /api goes to the backend on :8080 (task backend:run)
-    cmds:
-      - pnpm dev
+    cmd: pnpm dev

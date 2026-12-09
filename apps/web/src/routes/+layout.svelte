@@ -167,19 +167,9 @@ async function search() {
     focusSearch();
 }
 
-// Looked up when pressed: the links change with the page.
-function go(key: KeyOf<"global">) {
-    const item = nav.find(i => i.key === key);
-    if (item) void goto(item.href);
-}
-
 onKeys("global", {
-    "o": () => go("o"),
-    "s": () => go("s"),
-    "t": () => go("t"),
-    "a": () => go("a"),
-    "d": () => go("d"),
-    "i": () => go("i"),
+    // Looked up when pressed: the links change with the page.
+    ...Object.fromEntries((["o", "s", "t", "a", "d", "i"] as const).map(key => [key, () => void goto(nav.find(i => i.key === key)!.href)])),
     "/": () => void search(),
     "?": () => (help = !help),
 });
@@ -191,6 +181,17 @@ function onkeydown(event: KeyboardEvent) {
     }
 }
 </script>
+
+{#snippet aside(item: NavItem, count: number, tone: string, title?: string)}
+    <a
+        href={item.href}
+        aria-current={item.current ? "page" : undefined}
+        class="flex min-h-9 shrink-0 items-center gap-1.5 text-[12px] md:text-[13px] {item.current ? 'text-ink' : 'text-dim hover:text-ink'}"
+    >
+        <Key hint={item.key} icon={item.icon} />{item.label}
+        {#if count > 0}<span class={tone} {title}><Dot /> {count}</span>{/if}
+    </a>
+{/snippet}
 
 <svelte:window {onkeydown} />
 <svelte:document {onvisibilitychange} />
@@ -221,22 +222,8 @@ function onkeydown(event: KeyboardEvent) {
                 ><span class="text-accent">[{item.key}]</span> {item.label}</a>
             {/each}
         </nav>
-        <a
-            href={documents.href}
-            aria-current={documents.current ? "page" : undefined}
-            class="flex min-h-9 shrink-0 items-center gap-1.5 text-[12px] md:text-[13px] {documents.current ? 'text-ink' : 'text-dim hover:text-ink'}"
-        >
-            <Key hint={documents.key} icon={documents.icon} />{documents.label}
-            {#if (ledger.value?.pending.length ?? 0) > 0}<span class="text-accent"><Dot /> {ledger.value?.pending.length}</span>{/if}
-        </a>
-        <a
-            href={notifications.href}
-            aria-current={notifications.current ? "page" : undefined}
-            class="flex min-h-9 shrink-0 items-center gap-1.5 text-[12px] md:text-[13px] {notifications.current ? 'text-ink' : 'text-dim hover:text-ink'}"
-        >
-            <Key hint={notifications.key} icon={notifications.icon} />{notifications.label}
-            {#if (ledger.value?.unread ?? 0) > 0}<span class="text-neg" title="還沒看過的通知"><Dot /> {ledger.value?.unread}</span>{/if}
-        </a>
+        {@render aside(documents, ledger.value?.pending.length ?? 0, "text-accent")}
+        {@render aside(notifications, ledger.value?.unread ?? 0, "text-neg", "還沒看過的通知")}
     </header>
 
     <main class="flex grow flex-col gap-3 transition-opacity {slow && !elsewhere ? 'opacity-60' : ''}" aria-busy={slow}>

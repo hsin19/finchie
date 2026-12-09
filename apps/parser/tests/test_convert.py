@@ -7,6 +7,7 @@ from decimal import Decimal
 from enum import Enum
 
 import pytest
+from google.protobuf.internal.enum_type_wrapper import EnumTypeWrapper
 from google.protobuf.message import Message
 
 from finchie.parser.v2 import parser_pb2 as pb
@@ -32,37 +33,12 @@ from finchie_parser.model import (
 D = Decimal
 DAY = date(2026, 10, 21)
 
-CARD_LINE = Line(
-    date(2026, 10, 8),
-    "TWD",
-    D(28009),
-    LineKind.PURCHASE,
-    "SHOP",
-    CardLine(
-        posting_date=date(2026, 10, 9),
-        original_amount=D("780.00"),
-        original_currency="EUR",
-        country="IT",
-        card_last4="1234",
-    ),
-)
-DEPOSIT_LINE = Line(
-    date(2026, 9, 21),
-    "USD",
-    D("12.50"),
-    LineKind.INTEREST,
-    "存款息",
-    DepositLine(memo="note", counterparty="808 0012345", balance=D("100.50")),
-)
-TRADE = Trade(
-    price=D("1000.5"),
-    category="現賣",
-    amount=D(1000500),
-    fee=D(1425),
-    tax=D(3001),
-    net=D(996074),
-    prepaid=D(1),
-)
+# Every field of each detail set, by position.
+CARD = CardLine(date(2026, 10, 9), D("780.00"), "EUR", "IT", "1234")
+CARD_LINE = Line(date(2026, 10, 8), "TWD", D(28009), LineKind.PURCHASE, "SHOP", CARD)
+DEPOSIT = DepositLine("note", "808 0012345", D("100.50"))
+DEPOSIT_LINE = Line(date(2026, 9, 21), "USD", D("12.50"), LineKind.INTEREST, "存款息", DEPOSIT)
+TRADE = Trade(D("1000.5"), "現賣", D(1000500), D(1425), D(3001), D(996074), D(1))
 TRADE_LINE = Line(date(2026, 7, 3), "台積電", D(-1000), LineKind.SELL, "台積電", TRADE)
 POINTS_LINE = Line(DAY, "小樹點(信用卡)", D(-1), LineKind.REDEEM, "本期兌/轉換")
 
@@ -130,19 +106,16 @@ def test_every_field_of_a_statement_reaches_the_proto() -> None:
 
 
 @pytest.mark.parametrize(
-    ("values", "mapping"),
-    [(AccountKind, convert._ACCOUNT_KINDS), (LineKind, convert._LINE_KINDS)],
+    ("values", "mapping", "proto"),
+    [(AccountKind, convert._ACCOUNT_KINDS, pb.AccountKind), (LineKind, convert._LINE_KINDS, pb.LineKind)],
     ids=["account-kind", "line-kind"],
 )
-def test_every_enum_value_has_its_own_proto_value(values: type[Enum], mapping: dict[Enum, int]) -> None:
+def test_every_enum_value_has_its_own_proto_value_and_back(
+    values: type[Enum], mapping: dict[Enum, int], proto: EnumTypeWrapper
+) -> None:
     assert set(mapping) == set(values)
-    assert len(set(mapping.values())) == len(mapping)
-    assert 0 not in mapping.values()  # UNSPECIFIED
-
-
-def test_every_proto_enum_value_has_a_model_value() -> None:
-    assert len(convert._ACCOUNT_KINDS) == len(pb.AccountKind.values()) - 1
-    assert len(convert._LINE_KINDS) == len(pb.LineKind.values()) - 1
+    # Each its own, and every one but UNSPECIFIED (0).
+    assert sorted(mapping.values()) == sorted(value for value in proto.values() if value)
 
 
 def test_a_line_carries_its_amount_date_kind_and_detail() -> None:

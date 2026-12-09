@@ -7,6 +7,7 @@ import {
 import { reparse } from "#lib/api/mutations.js";
 import Bar from "#lib/components/Bar.svelte";
 import Dot from "#lib/components/Dot.svelte";
+import Head from "#lib/components/Head.svelte";
 import Key from "#lib/components/Key.svelte";
 import Tag from "#lib/components/Tag.svelte";
 import { formatBytes } from "#lib/dates.js";
@@ -163,15 +164,7 @@ onKeys("documents", {
                     <col class="w-[84px]" />
                     <col />
                 </colgroup>
-                <thead>
-                    <tr class="text-left text-mute">
-                        <th class="py-2 pr-2 font-medium">FILE</th>
-                        <th class="px-2 py-2 text-right font-medium">SIZE</th>
-                        <th class="px-2 py-2 font-medium">PROGRESS</th>
-                        <th class="px-2 py-2 font-medium">STATUS</th>
-                        <th class="py-2 pl-2 font-medium">DETAIL</th>
-                    </tr>
-                </thead>
+                <Head columns={["FILE", "SIZE", "PROGRESS", "STATUS", "DETAIL"]} right={[1]} />
                 <tbody>
                     {#each uploads.entries as entry (entry.key)}
                         {@render upload(entry, entry.documentId ? documents.get(entry.documentId) : undefined)}

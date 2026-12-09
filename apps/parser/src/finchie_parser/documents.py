@@ -1,8 +1,6 @@
-"""Read an upload as the e-mail the bank sent: unwrapped from a forward, with its PDFs (ADR 0014).
-
-Whoever can upload chooses what the parser spends its time and memory on (ADR 0010), so an e-mail with more
-parts than MAX_PARTS, or forwards nested deeper than MAX_NESTING, is refused before anything reads it.
-"""
+"""Read an upload as the e-mail the bank sent: unwrapped from a forward, with its PDFs (ADR 0014). Whoever can
+upload chooses what the parser spends its time and memory on (ADR 0010), so an e-mail past MAX_PARTS or
+MAX_NESTING is refused before anything reads it."""
 
 import email
 import email.policy
@@ -99,38 +97,18 @@ def unwrap(message: EmailMessage) -> Mail:
                 return unwrap(inner)
     date = getattr(message["Date"], "datetime", None)
     if (fields := _inline_forward(message)) is not None:
-        return Mail(
-            sender=fields.get("from", ""),
-            recipient=fields.get("to", ""),
-            subject=fields.get("subject", ""),
-            # Gmail writes the date in the forwarder's time zone, the one its own Date header has.
-            date=_forwarded_date(fields.get("date", ""), date.tzinfo if date else None),
-            content=message,
-        )
-    return Mail(
-        sender=str(message["From"] or ""),
-        recipient=str(message["To"] or ""),
-        subject=str(message["Subject"] or ""),
-        date=date,
-        content=message,
-    )
+        # Gmail writes the date in the forwarder's time zone, the one its own Date header has.
+        date = _forwarded_date(fields.get("date", ""), date.tzinfo if date else None)
+    else:
+        fields = {name: str(message[name] or "") for name in ("from", "to", "subject")}
+    return Mail(fields.get("from", ""), fields.get("to", ""), fields.get("subject", ""), date, message)
 
 
 # Gmail on the web writes the marker in English whatever its language; the Gmail app in the forwarder's.
 _FORWARD_MARKER = re.compile(r"-{5,}\s*(?:Forwarded message|轉寄的郵件|转发的邮件)\s*-{5,}")
 # Gmail writes the labels in the forwarder's language, and not all of them in it.
-_LABELS = {
-    "from": "from",
-    "寄件者": "from",
-    "to": "to",
-    "收件者": "to",
-    "subject": "subject",
-    "主旨": "subject",
-    "date": "date",
-    "日期": "date",
-    "cc": "cc",
-    "副本": "cc",
-}
+_LABELS = {"寄件者": "from", "收件者": "to", "主旨": "subject", "日期": "date", "副本": "cc"}
+_LABELS |= {label: label for label in _LABELS.values()}
 _HEADER_LINE = re.compile(r"^\s*([^:：]{1,10}?)\s*[:：]\s*(.*)$")
 
 
@@ -177,13 +155,12 @@ def _forwarded_date(value: str, zone: tzinfo | None) -> datetime | None:
 
 
 def _plain_text(message: EmailMessage) -> str:
-    candidates = list(body_candidates(message))
-    if plain := next((part for part in candidates if part.get_content_subtype() == "plain"), None):
-        return text_of(plain)
-    if rich := next((part for part in candidates if part.get_content_subtype() == "html"), None):
-        markup = re.sub(r"<br\s*/?>|</(div|p|tr)>", "\n", text_of(rich), flags=re.IGNORECASE)
-        return html.unescape(re.sub(r"<[^>]+>", "", markup))
-    return ""
+    if (body := find_body(message, "plain", "html")) is None:
+        return ""
+    if body.get_content_subtype() == "plain":
+        return text_of(body)
+    markup = re.sub(r"<br\s*/?>|</(div|p|tr)>", "\n", text_of(body), flags=re.IGNORECASE)
+    return html.unescape(re.sub(r"<[^>]+>", "", markup))
 
 
 def is_attachment(part: MIMEPart) -> bool:
@@ -191,13 +168,10 @@ def is_attachment(part: MIMEPart) -> bool:
     return part.is_attachment() or bool(part.get_filename())
 
 
-def find_body(message: MIMEPart) -> MIMEPart | None:
-    """HTML, else plain text, searched for as `EmailMessage.get_body` does, but never a file."""
+def find_body(message: MIMEPart, *subtypes: str) -> MIMEPart | None:
+    """The first of `subtypes` the body has, searched for as `EmailMessage.get_body` does, but never a file."""
     candidates = list(body_candidates(message))
-    for subtype in ("html", "plain"):
-        if body := next((part for part in candidates if part.get_content_subtype() == subtype), None):
-            return body
-    return None
+    return next((part for subtype in subtypes for part in candidates if part.get_content_subtype() == subtype), None)
 
 
 def body_candidates(part: MIMEPart) -> Iterator[MIMEPart]:

@@ -17,23 +17,10 @@ from datetime import date
 from finchie_parser.errors import LayoutError
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.deposit import Account, Accounts, Entry, amounts_by_column, moved_in
-from finchie_parser.parsers.kinds import deposit_kind
-from finchie_parser.parsers.layout import nearest_column, rows_of
-from finchie_parser.passwords import Identity
+from finchie_parser.parsers.deposit import Account, Accounts, Entry, moved_in, period
+from finchie_parser.parsers.layout import amounts_by_column, nearest_column, rows_of
 from finchie_parser.pdf import Document, Word
-from finchie_parser.text import (
-    AMOUNT,
-    CURRENCY,
-    ISO_DATE,
-    MONTH_DAY,
-    amount,
-    clean,
-    day_in_period,
-    find,
-    iso_date,
-    token,
-)
+from finchie_parser.text import AMOUNT, CURRENCY, ISO_DATE, MONTH_DAY, amount, clean, day_in_period, token
 
 _PERIOD = re.compile(rf"帳單期間 ({ISO_DATE})~({ISO_DATE})", re.ASCII)
 _HEADING_BALANCE = re.compile(rf"餘額：(?:NT\$)?({AMOUNT})$")
@@ -61,18 +48,14 @@ class NextBankDepositParser(StatementParser):
     subject_terms = ("綜合對帳單",)
     filename_pattern = re.compile(r"^(NEXTBANK_)?綜合對帳單_\d{4}_\d{1,2}\.pdf$")
     text_marker = "帳單期間"
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: 輸入你的身分證字號（英文字母請大寫）.
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mail: 輸入你的身分證字號（英文字母請大寫）.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
-        period = find(_PERIOD, document.page_texts(1), "statement period")
-        start, end = iso_date(period.group(1)), iso_date(period.group(2))
+        start, end = period(document, _PERIOD)
         reader = _Reader(start, end)
         for page in range(1, document.page_count()):
             reader.read_page(document.page_words(page))
-        for account in reader.accounts:
+        for account in reader.accounts.values():
             # Only now is each memo whole, its wrapped rows joined.
             account.lines = [replace(line, counterparty=_counterparty(line.memo)) for line in account.lines]
         return Parsed(reader.accounts.statement(self.institution, start, end, "餘額"))
@@ -110,7 +93,7 @@ class _Reader:
             elif first.startswith("序號：") and self.section == "口袋":
                 # A pocket holds NT$ (餘額：NT$…).
                 self._section(first.removeprefix("序號："), "TWD", texts[-1], self.pocket_name or "口袋")
-            elif self.section == "口袋" and len(texts) == 1 and first not in ("本月無交易紀錄",):
+            elif self.section == "口袋" and len(texts) == 1 and first != "本月無交易紀錄":
                 # A pocket's name heads its section.
                 self.pocket_name = first
             elif "交易日期" in texts and all(column in texts for column in _COLUMNS):
@@ -153,14 +136,10 @@ class _Reader:
         columns = {name: self.headings[name] for name in _COLUMNS if name in self.headings}
         if len(columns) != len(_COLUMNS):
             raise LayoutError(f"{row[0].text}: a line before its table's headings")
-        when, rest = row[0], row[1:]
+        when, rest, left = row[0], row[1:], columns["收入"].x0 - 30
         by_column, text = amounts_by_column(
             rest,
-            lambda word: (
-                nearest_column(word, columns)
-                if _AMOUNT.fullmatch(word.text) and word.x0 > columns["收入"].x0 - 30
-                else None
-            ),
+            lambda word: nearest_column(word, columns) if _AMOUNT.fullmatch(word.text) and word.x0 > left else None,
             when.text,
         )
         if "支出" in by_column:
@@ -168,12 +147,10 @@ class _Reader:
             by_column["支出"] = abs(by_column["支出"])
         if "餘額" not in by_column:
             raise LayoutError(f"{when.text}: no balance")
-        description = clean(" ".join(w.text for w in text if w.x1 < columns["收入"].x0))
         return Entry(
-            date=day_in_period(when.text, self.start, self.end),
-            description=description,
-            amount=moved_in(by_column, "收入", "支出"),
-            kind=deposit_kind(description),
+            day_in_period(when.text, self.start, self.end),
+            clean(" ".join(w.text for w in text if w.x1 < columns["收入"].x0)),
+            moved_in(by_column, "收入", "支出"),
             memo=clean(" ".join(w.text for w in text if w.x0 > columns["餘額"].x1)),
             balance=by_column["餘額"],
         )

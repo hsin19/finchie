@@ -1,4 +1,4 @@
-// What finchie/no-number-from-string refuses and lets through (amounts.test.ts): each line marked as
+// What finchie/no-number-from-string refuses and lets through (rules.test.ts): each line marked as
 // refused is reported, and no other. Left out of `pnpm lint`.
 import type { components } from "#lib/api/schema.js";
 import { approx } from "#lib/money.js";

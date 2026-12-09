@@ -50,17 +50,12 @@ def main(
     stderr: IO[str],
     tty: bool | None = None,
 ) -> int:
-    if tty is None:
-        tty = stdout.isatty()
+    tty = stdout.isatty() if tty is None else tty
     try:
         settings = config.load(environ, home)
-    except config.ConfigError as e:
-        print(e, file=stderr)
-        return USAGE
-    if settings.warning:
-        print(f"warning: {settings.warning}", file=stderr)
-    client = Client(settings)
-    try:
+        if settings.warning:
+            print(f"warning: {settings.warning}", file=stderr)
+        client = Client(settings)
         contract = _contract(client, settings.url)
         if not argv or argv[0] in ("-h", "--help", "help"):
             stdout.write(help.overview(contract, settings.url).encode())
@@ -68,13 +63,29 @@ def main(
         op = contract.find(argv[0])
         if op is None:
             raise UsageError(f"finchie: no command {argv[0]!r} (see finchie --help)")
-        rest = argv[1:]
-        if "-h" in rest or "--help" in rest:
+        if "-h" in argv[1:] or "--help" in argv[1:]:
             stdout.write(help.operation(contract, op).encode())
             return 0
-        _call(client, contract, op, rest, stdin, stdout, tty)
+        if op.body is not None and not op.body.is_json:
+            raise UsageError(f"finchie {op.command}: takes a {op.body.media_type} body, which this CLI does not send")
+        args = _parser(contract, op).parse_args(argv[1:])
+        path, query = op.path, {}
+        for p in op.parameters:
+            value = getattr(args, p.dest)
+            if value is None:
+                continue
+            if p.location == "path":
+                path = path.replace("{" + p.name + "}", urllib.parse.quote(str(value), safe=""))
+            else:
+                query[p.name] = [scalar(v) for v in (value if isinstance(value, list) else [value])]
+        body = _body(args.body, stdin) if op.body is not None and args.body is not None else None
+        if op.paging is not None and args.all:
+            for item in _every_item(client, contract, op, path, query):
+                stdout.write(_json(item))
+        else:
+            _write(client.send(op.method, path, query, body), stdout, tty)
         return 0
-    except UsageError as e:
+    except (config.ConfigError, UsageError) as e:
         print(e, file=stderr)
         return USAGE
     except ApiError as e:
@@ -99,38 +110,6 @@ def _contract(client: Client, url: str) -> Contract:
         return Contract(json.loads(reply.body))
     except ValueError as e:
         raise CallError(older) from e
-
-
-def _call(
-    client: Client,
-    contract: Contract,
-    op: Operation,
-    argv: Sequence[str],
-    stdin: IO[bytes],
-    stdout: IO[bytes],
-    tty: bool,
-) -> None:
-    if op.body is not None and not op.body.is_json:
-        raise UsageError(f"finchie {op.command}: takes a {op.body.media_type} body, which this CLI does not send")
-    args = _parser(contract, op).parse_args(argv)
-    path = op.path
-    query: dict[str, list[str]] = {}
-    for p in op.parameters:
-        value = getattr(args, p.dest)
-        if value is None:
-            continue
-        if p.location == "path":
-            path = path.replace("{" + p.name + "}", urllib.parse.quote(str(value), safe=""))
-        else:
-            query[p.name] = [scalar(v) for v in (value if isinstance(value, list) else [value])]
-    body = _body(args.body, stdin) if op.body is not None and args.body is not None else None
-
-    if op.paging is not None and args.all:
-        for item in _every_item(client, contract, op, path, query):
-            stdout.write(json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode() + b"\n")
-        return
-    reply = client.send(op.method, path, query, body)
-    _write(reply, stdout, tty)
 
 
 def _parser(contract: Contract, op: Operation) -> _Parser:
@@ -180,19 +159,16 @@ def _body(text: str, stdin: IO[bytes]) -> bytes:
 def _every_item(
     client: Client, contract: Contract, op: Operation, path: str, query: dict[str, list[str]]
 ) -> Iterator[Any]:
-    limit_parameter = op.parameter("limit")
-    assert limit_parameter is not None
-    if "limit" in query:
-        limit = int(query["limit"][0])
-    else:
+    if "limit" not in query:
+        limit_parameter = op.parameter("limit")
+        assert limit_parameter is not None
         schema = contract.resolve(limit_parameter.schema)
-        limit = int(schema.get("maximum") or schema.get("default") or 100)
-        query["limit"] = [str(limit)]
+        query["limit"] = [str(int(schema.get("maximum") or schema.get("default") or 100))]
+    limit = int(query["limit"][0])
     if limit < 1:
         raise UsageError(f"finchie {op.command}: --all needs a --limit of at least 1")
     while True:
-        reply = client.send(op.method, path, query)
-        page = json.loads(reply.body)
+        page = json.loads(client.send(op.method, path, query).body)
         items = page if isinstance(page, list) else page.get("items") if isinstance(page, dict) else None
         if not isinstance(items, list):
             raise CallError(f"finchie {op.command}: a page holds no list of items to go through")
@@ -205,16 +181,16 @@ def _every_item(
             query["before"] = [str(items[-1]["id"])]
 
 
+def _json(value: Any, indent: int | None = None) -> bytes:
+    separators = None if indent else (",", ":")
+    return json.dumps(value, ensure_ascii=False, indent=indent, separators=separators).encode() + b"\n"
+
+
 def _write(reply: Reply, stdout: IO[bytes], tty: bool) -> None:
     if not reply.body:
         return
     if reply.is_json:
-        value = json.loads(reply.body)
-        if tty:
-            text = json.dumps(value, ensure_ascii=False, indent=2)
-        else:
-            text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-        stdout.write(text.encode() + b"\n")
+        stdout.write(_json(json.loads(reply.body), indent=2 if tty else None))
         return
     media = reply.content_type.split(";", 1)[0].strip()
     if tty and not media.startswith("text/") and not media.endswith("xml"):

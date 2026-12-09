@@ -17,7 +17,6 @@ import (
 	"github.com/hsin19/finchie/apps/backend/internal/db/dbq"
 	"github.com/hsin19/finchie/apps/backend/internal/domain"
 	"github.com/hsin19/finchie/apps/backend/internal/ledger"
-	"github.com/hsin19/finchie/apps/backend/internal/notify"
 	"github.com/hsin19/finchie/apps/backend/internal/numeric"
 	"github.com/hsin19/finchie/apps/backend/internal/taipei"
 )
@@ -48,10 +47,6 @@ func (s *Server) GetAccount(ctx context.Context, request GetAccountRequestObject
 	if err != nil {
 		return nil, fmt.Errorf("account balances: %w", err)
 	}
-	history := make([]Balance, 0, len(rows))
-	for _, b := range rows {
-		history = append(history, toBalance(b.Unit, b.AsOf, b.Amount, b.StatementID))
-	}
 	fills, err := gapFills(ctx, queries, request.Id)
 	if err != nil {
 		return nil, err
@@ -60,7 +55,8 @@ func (s *Server) GetAccount(ctx context.Context, request GetAccountRequestObject
 		Id: account.Id, Institution: account.Institution, Kind: account.Kind, Side: account.Side, Number: account.Number,
 		Label: account.Label, Name: account.Name, FullNumber: account.FullNumber, CheckAgainOn: account.CheckAgainOn, Balances: account.Balances,
 		Continuity: account.Continuity, Worth: account.Worth, WorthFrom: account.WorthFrom, Valuation: account.Valuation,
-		Gaps: account.Gaps, Expiries: account.Expiries, Lots: account.Lots, Lapsed: account.Lapsed, Debits: account.Debits, History: history, Fills: fills,
+		Gaps: account.Gaps, Expiries: account.Expiries, Lots: account.Lots, Lapsed: account.Lapsed, Debits: account.Debits, Fills: fills,
+		History: mapped(rows, func(b dbq.AccountBalancesRow) Balance { return toBalance(b.Unit, b.AsOf, b.Amount, b.StatementID) }),
 	}
 	if domain.AccountKind(account.Kind) == domain.Securities {
 		held, err := readPositions(ctx, queries, request.Id, rows, account.Balances, account.Gaps)
@@ -79,11 +75,7 @@ func readAccounts(ctx context.Context, queries *dbq.Queries, id *int64) ([]Accou
 		return nil, err
 	}
 	today := taipei.Today(time.Now())
-	accounts := make([]Account, 0, len(now))
-	for _, a := range now {
-		accounts = append(accounts, toAccount(a, today))
-	}
-	return accounts, nil
+	return mapped(now, func(a ledger.AccountNow) Account { return toAccount(a, today) }), nil
 }
 
 // toAccount shows an account as the domain assesses it (domain.Assess) on today.
@@ -98,59 +90,29 @@ func toAccount(a ledger.AccountNow, today time.Time) Account {
 		side = Liability
 	}
 	fresh := a.Fresh(today)
+	lots, lapsed := pointsLots(a.Programs)
 	account := Account{
 		Id: a.ID, Institution: a.Institution, Kind: AccountKind(a.Kind), Side: side, Number: a.Number,
 		Label: a.Label, Name: a.Name, FullNumber: a.FullNumber, CheckAgainOn: optionalDate(a.CheckAgainOn),
-		Continuity: AccountContinuity(standing.Continuity), Balances: make([]Balance, 0, len(standing.Held)),
-		Gaps: make([]BalanceGap, 0, len(a.Gaps.Unseen)), Expiries: make([]Expiry, 0, len(a.Expiries)),
-		Overdue: fresh.Overdue, Excused: fresh.Excused, FreshFor: a.Kind.FreshFor(),
-	}
-	for _, b := range standing.Held {
-		account.Balances = append(account.Balances, shown[b.Unit])
-	}
-	for _, g := range a.Gaps.Unseen {
-		account.Gaps = append(account.Gaps, BalanceGap{
-			Unit: g.Unit, From: openapi_types.Date{Time: g.From}, To: openapi_types.Date{Time: g.To},
-			Unseen: numeric.Exact(g.Unseen),
-		})
+		Continuity: AccountContinuity(standing.Continuity),
+		Balances:   mapped(standing.Held, func(b domain.Balance) Balance { return shown[b.Unit] }),
+		Gaps: mapped(a.Gaps.Unseen, func(g domain.Gap) BalanceGap {
+			return BalanceGap{Unit: g.Unit, From: openapi_types.Date{Time: g.From}, To: openapi_types.Date{Time: g.To}, Unseen: numeric.Exact(g.Unseen)}
+		}),
+		Expiries: mapped(a.Expiries, toExpiry), Lots: nonEmpty(lots), Lapsed: nonEmpty(lapsed), Debits: nonEmpty(mapped(a.Debits, toDebit)),
+		Shortfalls: nonEmpty(mapped(domain.Shortfalls(standing.Held, a.Debits, fresh, today), toShortfall)),
+		Overdue:    fresh.Overdue, Excused: fresh.Excused, FreshFor: a.Kind.FreshFor(),
 	}
 	if v := a.Valuation; v != nil {
-		valuation := Valuation{Unit: v.Unit, AsOf: openapi_types.Date{Time: v.AsOf.Time}, Amount: numeric.String(v.Amount)}
-		if v.Worth.Valid {
-			worth := numeric.String(v.Worth)
-			valuation.Worth = &worth
+		account.Valuation = &Valuation{
+			Unit: v.Unit, AsOf: openapi_types.Date{Time: v.AsOf.Time}, Amount: numeric.String(v.Amount), Worth: optionalNumeric(v.Worth),
 		}
-		account.Valuation = &valuation
 	}
 	if standing.Worth != nil {
 		account.Worth, account.WorthFrom = ptr(numeric.Cents(standing.Worth)), ptr(WorthFrom(standing.WorthFrom))
 	}
-	for _, e := range a.Expiries {
-		account.Expiries = append(account.Expiries, toExpiry(e))
-	}
-	lots, lapsed := pointsLots(a.Programs)
-	if len(lots) > 0 {
-		account.Lots = &lots
-	}
-	if len(lapsed) > 0 {
-		account.Lapsed = &lapsed
-	}
 	if next := a.NextLapse(today); next != nil {
-		account.NextLapse = ptr(toNextLapse(notify.LapsingOf(*next, today)))
-	}
-	if len(a.Debits) > 0 {
-		debits := make([]Debit, 0, len(a.Debits))
-		for _, b := range a.Debits {
-			debits = append(debits, toDebit(notify.DebitOf(b)))
-		}
-		account.Debits = &debits
-	}
-	if shortfalls := domain.Shortfalls(standing.Held, a.Debits, fresh, today); len(shortfalls) > 0 {
-		shown := make([]Shortfall, 0, len(shortfalls))
-		for _, s := range shortfalls {
-			shown = append(shown, toShortfall(s))
-		}
-		account.Shortfalls = &shown
+		account.NextLapse = ptr(toNextLapse(*next, today))
 	}
 	return account
 }
@@ -187,37 +149,28 @@ func pointsLots(programs []ledger.ProgramLots) ([]PointsLot, []LapsedPoints) {
 	return lots, lapsed
 }
 
-// toShortfall shows a shortfall as notifications store it (notify.Facts), so the two read alike.
+// toShortfall, toDebit, and toNextLapse show what notifications store too (notify.Facts):
+// TestANoticeReadsAsItsAccountShowsIt keeps the two alike.
 func toShortfall(s domain.Shortfall) Shortfall {
-	shown := Shortfall{
+	return Shortfall{
 		Unit: s.Unit, AsOf: openapi_types.Date{Time: s.AsOf}, Balance: numeric.Exact(s.Balance),
-		Owed: numeric.Exact(s.Owed), Lacks: numeric.Exact(s.Lacks), Debits: make([]Debit, 0, len(s.Debits)),
+		Owed: numeric.Exact(s.Owed), Lacks: numeric.Exact(s.Lacks), Debits: mapped(s.Debits, toDebit),
 	}
-	for _, b := range s.Debits {
-		shown.Debits = append(shown.Debits, toDebit(notify.DebitOf(b)))
-	}
-	return shown
 }
 
-func toDebit(d notify.Debit) Debit {
-	debit := Debit{StatementId: d.StatementID, Institution: d.Institution, DueDate: dateOf(d.DueDate), Unit: d.Unit, Amount: d.Amount}
-	if d.PaidOn != "" {
-		debit.PaidOn = ptr(dateOf(d.PaidOn))
+func toDebit(bill domain.CardBill) Debit {
+	debit := Debit{
+		StatementId: bill.ID, Institution: bill.Institution, DueDate: openapi_types.Date{Time: bill.DueDate}, Unit: bill.Unit,
+		Amount: numeric.Exact(bill.TotalDue),
+	}
+	if !bill.PaidOn.IsZero() {
+		debit.PaidOn = &openapi_types.Date{Time: bill.PaidOn}
 	}
 	return debit
 }
 
-func toNextLapse(l notify.Lapsing) NextLapse {
-	return NextLapse{Unit: l.Unit, Amount: l.Amount, By: dateOf(l.By), Estimated: l.Estimated, Soon: l.Soon}
-}
-
-// dateOf reads a date notify wrote.
-func dateOf(day string) openapi_types.Date {
-	t, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		panic(fmt.Sprintf("notify wrote a date as %q", day))
-	}
-	return openapi_types.Date{Time: t}
+func toNextLapse(l domain.Lapsing, today time.Time) NextLapse {
+	return NextLapse{Unit: l.Unit, Amount: numeric.Exact(l.Amount), By: openapi_types.Date{Time: l.By}, Estimated: l.Estimated, Soon: l.Soon(today)}
 }
 
 // readPositions works out a securities account's positions (domain.Positions) from its balances' history,
@@ -301,9 +254,7 @@ func (s *Server) ListAccountLines(ctx context.Context, request ListAccountLinesR
 		if domain.LineKind(r.Kind) == domain.Fill {
 			line.Fill = &LineFill{Id: r.ID, From: openapi_types.Date{Time: r.FillFrom.Time}, To: openapi_types.Date{Time: r.FillTo.Time}}
 		}
-		if r.Balance.Valid {
-			line.Balance = ptr(numeric.String(r.Balance))
-		}
+		line.Balance = optionalNumeric(r.Balance)
 		line.Counterpart = lineCounterpart(r.CounterpartID, r.CounterpartStatementID, r.CounterpartDate, r.CounterpartAccountID,
 			r.CounterpartAccountKind, r.CounterpartInstitution, r.CounterpartAccountName,
 			cmp.Or(r.CounterpartFullNumber, r.CounterpartAccountNumber))
@@ -320,21 +271,13 @@ func toExpiry(e dbq.LatestExpiriesRow) Expiry {
 // toLatestBalance adds the balance's unit, its newest price, and its worth in NT$ at that price (ADR 0020).
 func toLatestBalance(b dbq.LatestBalancesRow) Balance {
 	balance := toBalance(b.Unit, b.AsOf, b.Amount, b.StatementID)
-	balance.UnitId = &b.UnitID
-	balance.Code = b.Code
-	if b.Worth.Valid {
-		balance.Worth = ptr(numeric.String(b.Worth))
-	}
+	balance.UnitId, balance.Code, balance.Worth = &b.UnitID, b.Code, optionalNumeric(b.Worth)
 	// The base currency is worth itself, with no price of its own.
 	if b.PriceSource != nil && b.PriceQuote != nil {
-		price := Price{
+		balance.Price = &Price{
 			AsOf: b.PricedAt.Time, Source: PriceSource(*b.PriceSource), Quote: *b.PriceQuote,
-			Quoted: numeric.String(b.PriceQuoted),
+			Quoted: numeric.String(b.PriceQuoted), Twd: optionalNumeric(b.PriceTwd),
 		}
-		if b.PriceTwd.Valid {
-			price.Twd = ptr(numeric.String(b.PriceTwd))
-		}
-		balance.Price = &price
 	}
 	return balance
 }

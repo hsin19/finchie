@@ -22,10 +22,7 @@ import (
 const maxPoints = 1000
 
 func (s *Server) GetNetWorth(ctx context.Context, request GetNetWorthRequestObject) (GetNetWorthResponseObject, error) {
-	day := taipei.Today(time.Now())
-	if on := request.Params.On; on != nil {
-		day = on.Time
-	}
+	day := dayOrToday(request.Params.On)
 	nets, err := netWorths(ctx, dbq.New(s.pool), []time.Time{day})
 	if err != nil {
 		return nil, err
@@ -33,29 +30,28 @@ func (s *Server) GetNetWorth(ctx context.Context, request GetNetWorthRequestObje
 	n := nets[0]
 	result := NetWorth{
 		On: openapi_types.Date{Time: day}, Assets: numeric.Cents(n.Assets), Liabilities: numeric.Cents(n.Liabilities),
-		Net: numeric.Cents(n.Net), Unvalued: n.Unvalued, ByKind: make([]KindWorth, 0, len(n.ByKind)), Behind: []int64{},
-	}
-	for _, k := range n.ByKind {
-		result.ByKind = append(result.ByKind, KindWorth{Kind: AccountKind(k.Kind), Unvalued: k.Unvalued, Worth: numeric.Cents(k.Worth)})
+		Net: numeric.Cents(n.Net), Unvalued: n.Unvalued, Behind: append([]int64{}, n.Behind...),
+		ByKind: mapped(n.ByKind, func(k domain.KindWorth) KindWorth {
+			return KindWorth{Kind: AccountKind(k.Kind), Unvalued: k.Unvalued, Worth: numeric.Cents(k.Worth)}
+		}),
 	}
 	if !n.CompleteAsOf.IsZero() {
 		result.CompleteAsOf = &openapi_types.Date{Time: n.CompleteAsOf}
 	}
-	result.Behind = append(result.Behind, n.Behind...)
 	return GetNetWorth200JSONResponse(result), nil
+}
+
+// dayOrToday is the day asked for, else Taipei's today.
+func dayOrToday(day *openapi_types.Date) time.Time {
+	if day == nil {
+		return taipei.Today(time.Now())
+	}
+	return day.Time
 }
 
 func (s *Server) GetNetWorthHistory(ctx context.Context, request GetNetWorthHistoryRequestObject) (GetNetWorthHistoryResponseObject, error) {
 	params := request.Params
-	to := taipei.Today(time.Now())
-	if params.To != nil {
-		to = params.To.Time
-	}
-	step := Month
-	if params.Step != nil && params.Step.Valid() {
-		step = *params.Step
-	}
-	days, problem := series(params.From.Time, to, step == Day)
+	days, problem := series(params.From.Time, dayOrToday(params.To), deref(params.Step) == Day)
 	if problem != "" {
 		return GetNetWorthHistory400JSONResponse{ProblemJSONResponse{Message: problem}}, nil
 	}
@@ -126,10 +122,7 @@ func worthsOn(ctx context.Context, queries *dbq.Queries, days []time.Time, keep 
 	ids := []int64{}
 	if keep != nil {
 		accounts = slices.DeleteFunc(accounts, func(a dbq.ListAccountsRow) bool { return !keep(a) })
-		for _, a := range accounts {
-			ids = append(ids, a.ID)
-		}
-		if len(ids) == 0 {
+		if ids = mapped(accounts, func(a dbq.ListAccountsRow) int64 { return a.ID }); len(ids) == 0 {
 			return make([][]domain.Worth, len(days)), nil
 		}
 	}
@@ -137,10 +130,7 @@ func worthsOn(ctx context.Context, queries *dbq.Queries, days []time.Time, keep 
 	if err != nil {
 		return nil, fmt.Errorf("latest balances: %w", err)
 	}
-	dates := make([]pgtype.Date, 0, len(days))
-	for _, day := range days {
-		dates = append(dates, pgtype.Date{Time: day, Valid: true})
-	}
+	dates := mapped(days, func(day time.Time) pgtype.Date { return pgtype.Date{Time: day, Valid: true} })
 	held, err := queries.BalancesOn(ctx, dbq.BalancesOnParams{Days: dates, Itemized: domain.KindsWhere(domain.AccountKind.Itemized), Accounts: ids})
 	if err != nil {
 		return nil, fmt.Errorf("balances on days: %w", err)

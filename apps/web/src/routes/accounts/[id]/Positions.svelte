@@ -4,6 +4,8 @@ import {
     shownPositions,
 } from "#lib/accounts.js";
 import type { AccountDetail } from "#lib/api/client.js";
+import Head from "#lib/components/Head.svelte";
+import Panel from "#lib/components/Panel.svelte";
 import {
     approx,
     formatAmount,
@@ -28,24 +30,10 @@ function gainTone(value: string | undefined): string {
 const unknownCost = "最舊那期之前就有，或之後有缺口：成本不知道";
 </script>
 
-<section class="panel px-3.5 pt-1 pb-2.5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-        <h2 class="label">POSITIONS · 持股與損益</h2>
-        <span class="text-[12px] text-mute">平均成本，含手續費；賣出扣手續費和稅</span>
-    </div>
+<Panel title="POSITIONS · 持股與損益" note="平均成本，含手續費；賣出扣手續費和稅">
     <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] border-collapse">
-            <thead>
-                <tr class="text-left text-mute">
-                    <th class="py-2 pr-2 font-medium">SECURITY</th>
-                    <th class="px-2 py-2 text-right font-medium">SHARES</th>
-                    <th class="px-2 py-2 text-right font-medium">CLOSE</th>
-                    <th class="px-2 py-2 text-right font-medium">WORTH</th>
-                    <th class="px-2 py-2 text-right font-medium">COST</th>
-                    <th class="px-2 py-2 text-right font-medium">GAIN</th>
-                    <th class="py-2 pl-2 text-right font-medium">REALIZED</th>
-                </tr>
-            </thead>
+            <Head columns={["SECURITY", "SHARES", "CLOSE", "WORTH", "COST", "GAIN", "REALIZED"]} right={[1, 2, 3, 4, 5, 6]} />
             <tbody>
                 {#each positions as position (position.unit)}
                     {@const close = closeOf.get(position.unit)}
@@ -75,4 +63,4 @@ const unknownCost = "最舊那期之前就有，或之後有缺口：成本不�
             </tbody>
         </table>
     </div>
-</section>
+</Panel>

@@ -1,11 +1,13 @@
 from datetime import date
 from decimal import Decimal
 
-from fakes import FakeDocument, account, card, card_detail, card_lines, check
+from fakes import FakeDocument, account, card, card_lines, card_rows, check
 
-from finchie_parser.model import AccountKind, Balance, CardBill, Expiry, LapseRule, LineKind, Statement
+from finchie_parser.model import AccountKind, Balance, CardBill, Expiry, LapseRule, LineKind
+from finchie_parser.parsers import Parsed
 from finchie_parser.parsers.esun import EsunParser
 
+D = Decimal
 PAGE_1 = """親愛的 王＊明 您好：
 這是您 115年03月 信用卡帳單，感謝您使用電子帳單讓地球更美麗，
 1,226 元 120,000 元
@@ -30,103 +32,65 @@ TWD 0 1,226 1,226 1,000
 本期合計： TWD 1,226
 本期應繳總金額： TWD 1,226"""
 
-
-def parse() -> Statement:
-    return card(EsunParser().parse(FakeDocument([PAGE_1, PAGE_2]), ocr=None))
-
-
-def test_esun_reads_statement_fields() -> None:
-    statement = parse()
-    assert statement.closing_date == date(2026, 4, 7)
-    assert statement.card_bill == CardBill(date(2026, 4, 22), "TWD", Decimal(1226))
-    subtotal = check(statement, "本期合計")
-    assert subtotal.balanced
-    assert (subtotal.unit, subtotal.stated) == ("TWD", Decimal(1226))
-
-
-def test_esun_card_account_has_no_balance_and_the_bill_carries_what_it_owes() -> None:
-    statement = parse()
-    card_account = account(statement, AccountKind.CREDIT_CARD)
-    # The caller takes the card account's balance from the bill's total due (ADR 0022).
-    assert (card_account.number, card_account.balances, card_account.expiries) == ("", [], [])
-    assert {line.unit for line in card_account.lines} == {"TWD"}
-    assert statement.card_bill == CardBill(due_date=date(2026, 4, 22), currency="TWD", total_due=Decimal(1226))
-
-
-def test_esun_bill_without_points_reports_only_its_card_account_and_its_own_check() -> None:
-    statement = parse()
-    assert [a.kind for a in statement.accounts] == [AccountKind.CREDIT_CARD]
-    assert [c.name for c in statement.checks] == ["本期合計"]
-
-
-def test_esun_classifies_lines() -> None:
-    kinds = [(line.description, line.kind, line.amount) for line in card_lines(parse())]
-    assert kinds == [
-        ("感謝您辦理本行自動轉帳繳款!", LineKind.PAYMENT, Decimal(-500)),
-        ("UBear卡一般消費1%現金回饋", LineKind.REBATE, Decimal(-12)),
-        ("高鐵台北站", LineKind.PURCHASE, Decimal(700)),
-        ("連支*巷口麵店", LineKind.PURCHASE, Decimal(120)),
-        ("STREAMING*SERVICE USA SAN JOSE", LineKind.PURCHASE, Decimal(300)),
-        ("國外交易服務費", LineKind.FOREIGN_TRANSACTION_FEE, Decimal(5)),
-        ("BOOKSHOP TOKYO", LineKind.PURCHASE, Decimal(113)),
-    ]
-
-
-def test_esun_tracks_cards_and_foreign_amounts() -> None:
-    by_description = {line.description: card_detail(line) for line in card_lines(parse())}
-    assert by_description["高鐵台北站"].card_last4 == "1234"
-    assert by_description["連支*巷口麵店"].card_last4 == "5678"
-    assert by_description["UBear卡一般消費1%現金回饋"].card_last4 == ""
-    book = by_description["BOOKSHOP TOKYO"]
-    assert (book.original_currency, book.original_amount) == ("JPY", Decimal(2000))
-    # Billed in TWD by a foreign merchant: no foreign amount to record.
-    streaming = by_description["STREAMING*SERVICE USA SAN JOSE"]
-    assert (streaming.original_currency, streaming.original_amount) == ("", None)
-
-
-def test_esun_flags_a_statement_that_does_not_add_up() -> None:
-    tampered = PAGE_2.replace("本期合計： TWD 1,226", "本期合計： TWD 1,300")
-    statement = card(EsunParser().parse(FakeDocument([PAGE_1, tampered]), ocr=None))
-    subtotal = check(statement, "本期合計")
-    assert not subtotal.balanced
-    assert subtotal.computed == Decimal(1226)
-    assert not statement.balanced
-
-
 # 點數明細 on page 1; its headings are an image, so only the figures are text.
 POINTS = """28 點 122 點 0 點 0 點 150 點
 ※e point統計區間為2026/3/7~2026/4/7。
 ※您有e point點數即將到期：2026/4共0點、2026/5共35點，將依效期每日到期清除，實際到期點數依系統為準。"""
 
 
+def parse(page_2: str = PAGE_2, page_1: str = PAGE_1) -> Parsed:
+    return EsunParser().parse(FakeDocument([page_1, page_2]), ocr=None)
+
+
+def test_esun_reads_the_bill_its_cards_and_foreign_amounts() -> None:
+    statement = card(parse())
+    assert statement.closing_date == date(2026, 4, 7)
+    assert statement.card_bill == CardBill(date(2026, 4, 22), "TWD", D(1226))
+    # The card account has no balance: the caller takes it from the bill's total due (ADR 0022). Without
+    # points, the bill reports only its card account and its own check.
+    assert [(a.kind, a.number, a.balances, a.expiries) for a in statement.accounts] == [
+        (AccountKind.CREDIT_CARD, "", [], [])
+    ]
+    assert [(c.name, c.unit, c.stated, c.balanced) for c in statement.checks] == [("本期合計", "TWD", D(1226), True)]
+    assert {line.unit for line in card_lines(statement)} == {"TWD"}
+    # A foreign merchant billing in TWD has no foreign amount to record.
+    assert card_rows(statement) == [
+        ("感謝您辦理本行自動轉帳繳款!", LineKind.PAYMENT, D(-500), "", "", "", None),
+        ("UBear卡一般消費1%現金回饋", LineKind.REBATE, D(-12), "", "", "", None),
+        ("高鐵台北站", LineKind.PURCHASE, D(700), "1234", "", "", None),
+        ("連支*巷口麵店", LineKind.PURCHASE, D(120), "5678", "", "", None),
+        ("STREAMING*SERVICE USA SAN JOSE", LineKind.PURCHASE, D(300), "5678", "", "", None),
+        ("國外交易服務費", LineKind.FOREIGN_TRANSACTION_FEE, D(5), "5678", "", "", None),
+        ("BOOKSHOP TOKYO", LineKind.PURCHASE, D(113), "5678", "", "JPY", D(2000)),
+    ]
+
+
+def test_esun_flags_a_statement_that_does_not_add_up() -> None:
+    statement = card(parse(PAGE_2.replace("本期合計： TWD 1,226", "本期合計： TWD 1,300")))
+    subtotal = check(statement, "本期合計")
+    assert (subtotal.computed, subtotal.stated, subtotal.balanced) == (D(1226), D(1300), False)
+    assert not statement.balanced
+
+
 def test_esun_reads_its_e_points_and_each_months_expiring_ones() -> None:
-    parsed = EsunParser().parse(FakeDocument([PAGE_1 + "\n" + POINTS, PAGE_2]), ocr=None)
+    parsed = parse(page_1=PAGE_1 + "\n" + POINTS)
     statement = card(parsed)
     points = account(statement, AccountKind.POINTS)
-    assert (points.number, points.balances) == ("", [Balance("e point", date(2026, 4, 7), Decimal(150))])
-    lines = [(line.date, line.unit, line.description, line.kind, line.amount) for line in points.lines]
-    assert lines == [(date(2026, 4, 7), "e point", "本期加點", LineKind.EARN, Decimal(122))]
-    assert points.expiries == [
-        Expiry("e point", Decimal(0), date(2026, 4, 30)),
-        Expiry("e point", Decimal(35), date(2026, 5, 31)),
-    ]
+    assert (points.number, points.balances) == ("", [Balance("e point", date(2026, 4, 7), D(150))])
+    lines = [(x.date, x.unit, x.description, x.kind, x.amount) for x in points.lines]
+    assert lines == [(date(2026, 4, 7), "e point", "本期加點", LineKind.EARN, D(122))]
+    assert points.expiries == [Expiry("e point", D(0), date(2026, 4, 30)), Expiry("e point", D(35), date(2026, 5, 31))]
     # A year from the day added, in the month before the bill's or its own: by the 11th month's end at most.
     assert points.lapse_rules == [LapseRule("e point", months_after_closing=11)]
     program = check(statement, "e point")
-    assert (program.unit, program.computed, program.stated, program.balanced) == (
-        "e point",
-        Decimal(150),
-        Decimal(150),
-        True,
-    )
+    assert (program.unit, program.computed, program.stated, program.balanced) == ("e point", D(150), D(150), True)
     assert parsed.warnings == []
 
 
 def test_esun_checks_its_points_against_their_closing_without_a_warning() -> None:
-    tampered = POINTS.replace("0 點 150 點", "0 點 151 點")
-    parsed = EsunParser().parse(FakeDocument([PAGE_1 + "\n" + tampered, PAGE_2]), ocr=None)
+    parsed = parse(page_1=PAGE_1 + "\n" + POINTS.replace("0 點 150 點", "0 點 151 點"))
     program = check(card(parsed), "e point")
-    assert (program.computed, program.stated, program.balanced) == (Decimal(150), Decimal(151), False)
+    assert (program.computed, program.stated, program.balanced) == (D(150), D(151), False)
     assert check(card(parsed), "本期合計").balanced
     assert parsed.warnings == []
 
@@ -151,22 +115,19 @@ PAGE_2_GREGORIAN = (
 
 
 def test_esun_reads_the_gregorian_layout_from_october_2026() -> None:
-    parsed = EsunParser().parse(FakeDocument([PAGE_1_GREGORIAN, PAGE_2_GREGORIAN]), ocr=None)
+    parsed = parse(PAGE_2_GREGORIAN, PAGE_1_GREGORIAN)
     statement = card(parsed)
     assert statement.closing_date == date(2026, 11, 7)
     assert statement.card_bill is not None
     assert statement.card_bill.due_date == date(2026, 11, 23)
     assert statement.balanced
     rebate = next(line for line in card_lines(statement) if line.kind is LineKind.REBATE)
-    assert (rebate.date, rebate.amount) == (date(2026, 11, 7), Decimal(-12))
+    assert (rebate.date, rebate.amount) == (date(2026, 11, 7), D(-12))
     points = account(statement, AccountKind.POINTS)
-    assert points.balances == [Balance("e point", date(2026, 11, 7), Decimal(165))]
-    lines = [(line.description, line.kind, line.amount) for line in points.lines]
-    assert lines == [("本期加點", LineKind.EARN, Decimal(35)), ("本期扣點", LineKind.REDEEM, Decimal(-20))]
-    assert [(e.amount, e.by) for e in points.expiries] == [
-        (Decimal(0), date(2026, 11, 30)),
-        (Decimal(10), date(2026, 12, 31)),
-    ]
+    assert points.balances == [Balance("e point", date(2026, 11, 7), D(165))]
+    lines = [(x.description, x.kind, x.amount) for x in points.lines]
+    assert lines == [("本期加點", LineKind.EARN, D(35)), ("本期扣點", LineKind.REDEEM, D(-20))]
+    assert [(e.amount, e.by) for e in points.expiries] == [(D(0), date(2026, 11, 30)), (D(10), date(2026, 12, 31))]
     assert check(statement, "e point").balanced
     assert parsed.warnings == []
 
@@ -174,7 +135,5 @@ def test_esun_reads_the_gregorian_layout_from_october_2026() -> None:
 def test_esun_takes_points_redeemed_against_the_bill_as_a_rebate() -> None:
     page = PAGE_2.replace("04/07 04/07 ＵＢｅａｒ卡一般消費１％現金回饋 TWD -12", "04/07 04/07 e point點數折抵 TWD -12")
     assert page != PAGE_2
-    statement = card(EsunParser().parse(FakeDocument([PAGE_1, page]), ocr=None))
-    assert [(line.description, line.kind) for line in card_lines(statement) if line.amount == -12] == [
-        ("e point點數折抵", LineKind.REBATE)
-    ]
+    lines = card_lines(card(parse(page)))
+    assert [(x.description, x.kind) for x in lines if x.amount == -12] == [("e point點數折抵", LineKind.REBATE)]

@@ -2,7 +2,9 @@
 import { lapsesSoon } from "#lib/accounts.js";
 import type { Transaction } from "#lib/api/client.js";
 import FileLink from "#lib/components/FileLink.svelte";
+import Head from "#lib/components/Head.svelte";
 import Key from "#lib/components/Key.svelte";
+import Panel from "#lib/components/Panel.svelte";
 import Tag from "#lib/components/Tag.svelte";
 import {
     formatBytes,
@@ -131,9 +133,23 @@ const lines = $derived.by(() => {
     return out;
 });
 
+const sha = $derived(`${doc.sha256.slice(0, 4)}…${doc.sha256.slice(-4)}`);
+
+const meta = $derived([
+    ["closing", s.closingDate],
+    ["due", s.dueDate],
+    ["paid", s.paidOn ?? "還沒看到繳款（等涵蓋到期日的存款對帳單）", s.paidOn ? "text-pos" : "text-mute"],
+    ["total_due", `${formatAmount(s.totalDue)} ${s.currency}`],
+    ["document", `#${doc.id} ${doc.filename} · ${formatBytes(doc.sizeBytes)}`, "min-w-0 truncate"],
+    ["sha256", sha, "text-dim", doc.sha256],
+    ["parser", doc.parser ? `${doc.parser} v${doc.parserVersion}` : "—", "text-dim"],
+    ["parsed", doc.parsedAt ? shortDateTime(doc.parsedAt) : "—", "text-dim"],
+    ["warnings", String(doc.warnings.length), doc.warnings.length ? "text-neg" : "text-dim"],
+]);
+
 const log = $derived(
     [
-        { at: doc.receivedAt, source: "upload", text: `#${doc.id} ${doc.filename} stored · sha256 ${doc.sha256.slice(0, 4)}…${doc.sha256.slice(-4)}`, tone: "dim" as const },
+        { at: doc.receivedAt, source: "upload", text: `#${doc.id} ${doc.filename} stored · sha256 ${sha}`, tone: "dim" as const },
         doc.parsedAt && {
             at: doc.parsedAt,
             source: "parser",
@@ -175,24 +191,10 @@ onKeys("statement", {
         <section class="panel p-3.5">
             <h2 class="label mb-2.5">META</h2>
             <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-                <dt class="text-mute">closing</dt>
-                <dd class="m-0">{s.closingDate}</dd>
-                <dt class="text-mute">due</dt>
-                <dd class="m-0">{s.dueDate}</dd>
-                <dt class="text-mute">paid</dt>
-                <dd class="m-0 {s.paidOn ? 'text-pos' : 'text-mute'}">{s.paidOn ?? "還沒看到繳款（等涵蓋到期日的存款對帳單）"}</dd>
-                <dt class="text-mute">total_due</dt>
-                <dd class="m-0">{formatAmount(s.totalDue)} {s.currency}</dd>
-                <dt class="text-mute">document</dt>
-                <dd class="m-0 min-w-0 truncate">#{doc.id} {doc.filename} · {formatBytes(doc.sizeBytes)}</dd>
-                <dt class="text-mute">sha256</dt>
-                <dd class="m-0 text-dim" title={doc.sha256}>{doc.sha256.slice(0, 4)}…{doc.sha256.slice(-4)}</dd>
-                <dt class="text-mute">parser</dt>
-                <dd class="m-0 text-dim">{doc.parser ? `${doc.parser} v${doc.parserVersion}` : "—"}</dd>
-                <dt class="text-mute">parsed</dt>
-                <dd class="m-0 text-dim">{doc.parsedAt ? shortDateTime(doc.parsedAt) : "—"}</dd>
-                <dt class="text-mute">warnings</dt>
-                <dd class="m-0 {doc.warnings.length ? 'text-neg' : 'text-dim'}">{doc.warnings.length}</dd>
+                {#each meta as [term, value, tone, title] (term)}
+                    <dt class="text-mute">{term}</dt>
+                    <dd class="m-0 {tone ?? ''}" {title}>{value}</dd>
+                {/each}
             </dl>
         </section>
 
@@ -227,13 +229,7 @@ onKeys("statement", {
         <h2 class="label">CHECKS · 對帳{s.balanced ? "" : `（${failingChecks(s).length} 項對不上）`}</h2>
         <Checks statement={s} />
         <table class="w-full border-collapse">
-            <thead>
-                <tr class="text-left text-mute">
-                    <th class="py-1.5 pr-2 font-medium">KIND</th>
-                    <th class="px-2 py-1.5 text-right font-medium">ROWS</th>
-                    <th class="py-1.5 pl-2 text-right font-medium">SUM</th>
-                </tr>
-            </thead>
+            <Head columns={["KIND", "ROWS", "SUM"]} right={[1, 2]} y="py-1.5" />
             <tbody>
                 {#each byKind as k (k.kind)}
                     <tr class="border-t border-rule">
@@ -255,24 +251,10 @@ onKeys("statement", {
     </section>
 </div>
 
-<section class="panel px-3.5 pt-1 pb-2.5">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-        <h2 class="label">LINES · 帳單明細（{data.transactions.length} 列）</h2>
-        <span class="text-[12px] text-mute">依原檔順序</span>
-    </div>
+<Panel title="LINES · 帳單明細（{data.transactions.length} 列）" note="依原檔順序">
     <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] border-collapse">
-            <thead>
-                <tr class="text-left text-mute">
-                    <th class="py-2 pr-2 font-medium">#</th>
-                    <th class="px-2 py-2 font-medium">DATE</th>
-                    <th class="px-2 py-2 font-medium">POSTED</th>
-                    <th class="px-2 py-2 font-medium">DESCRIPTION</th>
-                    <th class="px-2 py-2 font-medium">KIND</th>
-                    <th class="px-2 py-2 text-right font-medium">ORIG</th>
-                    <th class="py-2 pl-2 text-right font-medium">{s.currency}</th>
-                </tr>
-            </thead>
+            <Head columns={["#", "DATE", "POSTED", "DESCRIPTION", "KIND", "ORIG", s.currency]} right={[5, 6]} />
             <tbody>
                 {#each lines as line, i (i)}
                     {#if "marker" in line}
@@ -308,7 +290,7 @@ onKeys("statement", {
             </tbody>
         </table>
     </div>
-</section>
+</Panel>
 
 <section class="panel p-3.5">
     <h2 class="label mb-2">LOG · 處理紀錄</h2>

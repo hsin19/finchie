@@ -18,20 +18,20 @@ import {
     isRedirect,
 } from "@sveltejs/kit";
 import {
-    type Snippet,
+    type Component,
     tick,
 } from "svelte";
 
 /**
- * A page's content once its data is in: the layout's (`ledger`) and the page's own (`content`), together,
+ * A page's `Content` once its data is in: the layout's (`ledger`) and the page's own (`content`), together,
  * kept fresh as either reloads. Until the first of it is in, nothing for a glance and then the page's
  * skeleton (`route`, its route id); should it fail, why, and a way to try again.
  */
-let { ledger, content, route, children }: { ledger: Deferred<L>; content: Deferred<C>; route: string; children: Snippet<[L & C]>; } = $props();
+let { data: page, route, Content }: { data: { ledger: Deferred<L>; content: Deferred<C>; }; route: string; Content: Component<{ data: L & C; }>; } = $props();
 
 // One object until either half changes: a new one would redraw the content, undoing what it restored on
 // Back (documents/Content.svelte).
-const joined = $derived(join(ledger, content));
+const joined = $derived(join(page.ledger, page.content));
 const data = new Settled(() => joined);
 
 let slow = $state(false);
@@ -79,7 +79,7 @@ const problem = $derived.by(() => {
 </script>
 
 {#if data.value !== undefined}
-    {@render children(data.value)}
+    <Content data={data.value} />
 {:else if problem}
     <section class="panel flex flex-wrap items-center gap-3 p-3.5" role="alert">
         <span class="text-neg">載入失敗：{problem.message}</span>

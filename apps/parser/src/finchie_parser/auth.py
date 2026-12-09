@@ -1,9 +1,6 @@
-"""Who may call the parser: with a token set, only a caller that sends it (ADR 0002).
-
-The parser opens statements with the owner's passwords and details, so anything that reaches its port could
-have one decrypted. The private network is the first wall; the token is the second. Health checks and
-reflection need none: they reveal nothing.
-"""
+"""With a token set, only a caller that sends it is served (ADR 0002): anything that reaches the port could have
+a statement decrypted with the owner's details. The private network is the first wall, the token the second.
+Health checks and reflection reveal nothing, and need none."""
 
 import hmac
 from collections.abc import Callable

@@ -3,12 +3,11 @@ points (ADR 0019)."""
 
 import re
 
-from finchie_parser.model import Expiry, Line, LineKind
+from finchie_parser.model import CardLine, Expiry, LapseRule, Line, LineKind
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.card import card_bill, card_line, check, new_charges
+from finchie_parser.parsers.card import Program, adjusted, card_bill, card_line, check, earned, new_charges, used
 from finchie_parser.parsers.kinds import card_kind
-from finchie_parser.parsers.points import Program, adjusted, earned, lapse_yearly, points_program, used
 from finchie_parser.passwords import Identity
 from finchie_parser.pdf import Document
 from finchie_parser.text import AMOUNT, CURRENCY, INTEGER, ROC_DATE, amount, clean, find, roc_date
@@ -88,31 +87,19 @@ class TaishinParser(StatementParser):
                 description = clean(description)
                 # Payments are told by their words: 扣繳, 自動扣款, and older ones (ADR 0013).
                 kind = card_kind(description, value)
-                transactions.append(
-                    card_line(
-                        roc_date(match["date"]),
-                        description,
-                        kind,
-                        value,
-                        posting_date=roc_date(match["posted"]),
-                        original_amount=amount(match["orig"]) if match["orig"] else None,
-                        original_currency=match["cur"] or "",
-                        country=match["fxcountry"] or match["country"] or "",
-                        card_last4="" if kind is LineKind.PAYMENT else card,
-                    )
+                day = roc_date(match["date"])
+                detail = CardLine(
+                    roc_date(match["posted"]),
+                    amount(match["orig"]) if match["orig"] else None,
+                    match["cur"] or "",
+                    match["fxcountry"] or match["country"] or "",
+                    "" if kind is LineKind.PAYMENT else card,
                 )
+                transactions.append(card_line(day, description, kind, value, detail))
             i += 1
 
-        statement = card_bill(
-            self.institution,
-            closing=closing,
-            due=due,
-            total_due=total_due,
-            lines=transactions,
-            checks=[check("本期新增款項", new_charges(transactions), stated_new_charges)],
-            programs=_points(texts),
-        )
-        return Parsed(statement)
+        checks = [check("本期新增款項", new_charges(transactions), stated_new_charges)]
+        return Parsed(card_bill(self.institution, closing, due, total_due, transactions, checks, _points(texts)))
 
 
 def _points(texts: list[str]) -> list[Program]:
@@ -144,19 +131,12 @@ def _points(texts: list[str]) -> list[Program]:
                 # 台新Point(信用卡): each lasts two years, and what is past them is purged once a year, at the
                 # end of the month after the owner's birthday month, the month the reminder dates. A year's
                 # points are what the bills closing up to the birthday month add (116/01/31 purges 2024's).
-                lapse = lapse_yearly(name, last_month=(by.month - 2) % 12 + 1, years=2)
-        programs.append(
-            points_program(
-                name,
-                opening=amount(figures["上期結餘點數/里數"]),
-                moves=(
-                    earned("新增回饋", amount(figures["新增回饋"])),
-                    adjusted("活動回饋/調整", amount(figures["活動回饋/調整"])),
-                    used("本期使用點數/里數", amount(figures["本期使用點數/里數"])),
-                ),
-                closing=amount(figures["本期結餘回饋"]),
-                expiries=expiries,
-                lapse=lapse,
-            )
+                lapse = LapseRule(name, purge_last_month=(by.month - 2) % 12 + 1, purge_years=2)
+        opening = amount(figures["上期結餘點數/里數"])
+        moves = (
+            earned("新增回饋", amount(figures["新增回饋"])),
+            adjusted("活動回饋/調整", amount(figures["活動回饋/調整"])),
+            used("本期使用點數/里數", amount(figures["本期使用點數/里數"])),
         )
+        programs.append(Program(name, opening, moves, amount(figures["本期結餘回饋"]), expiries, lapse))
     return programs

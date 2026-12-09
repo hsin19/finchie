@@ -1,16 +1,12 @@
-"""Decrypt a PDF and expose what the bank parsers read: text, positioned lines and words, page images.
-
-Every PDF here came from an upload, so what the libraries raise on a malformed one is turned into
-InvalidDocumentError, and a PDF longer than MAX_PAGES is refused before anything reads its pages.
-"""
+"""Decrypt a PDF and expose what the bank parsers read: text, positioned lines and words, page images. Every PDF
+came from an upload: what the libraries raise on a malformed one is an InvalidDocumentError, as is a PDF past
+MAX_PAGES, refused before anything reads its pages."""
 
 import io
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from functools import partial
-from types import TracebackType
-from typing import Any, Protocol, Self
+from typing import Protocol
 
 import pdfplumber
 import pypdfium2
@@ -55,7 +51,6 @@ class Document(Protocol):
 
     def page_texts(self, limit: int | None = None) -> list[str]:
         """The text of every page, or of the first `limit` pages."""
-        ...
 
     def page_lines(self, page_index: int) -> list[TextLine]: ...
 
@@ -79,7 +74,7 @@ class PdfDocument:
     def page_texts(self, limit: int | None = None) -> list[str]:
         pages = self._plumber.pages[:limit]
         for page in pages[len(self._texts) :]:
-            self._texts.append(_reading(self.filename, partial(_text, page)))
+            self._texts.append(_reading(self.filename, page.extract_text) or "")
         return self._texts[: len(pages)]
 
     def page_lines(self, page_index: int) -> list[TextLine]:
@@ -89,7 +84,7 @@ class PdfDocument:
 
     def page_words(self, page_index: int) -> list[Word]:
         page = self._plumber.pages[page_index]
-        words = _reading(self.filename, lambda: page.extract_words())
+        words = _reading(self.filename, page.extract_words)
         return [Word(w["text"], w["x0"], w["x1"], w["top"]) for w in words]
 
     def render(self, page_index: int, scale: float) -> Image:
@@ -112,17 +107,6 @@ class PdfDocument:
             with _PDFIUM:
                 self._pdfium.close()
 
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *_: type[BaseException] | BaseException | TracebackType | None) -> None:
-        self.close()
-
-
-def _text(page: Any) -> str:  # a pdfplumber page; pdfplumber ships no type information
-    text = page.extract_text()
-    return str(text) if text else ""
-
 
 def _reading[T](filename: str, read: Callable[[], T]) -> T:
     try:
@@ -132,11 +116,9 @@ def _reading[T](filename: str, read: Callable[[], T]) -> T:
 
 
 def decrypt(attachment: Attachment, passwords: Iterable[str]) -> bytes | None:
-    """A copy without encryption, opened with the first of `passwords` that does, or None if none does.
-
-    InvalidDocumentError for bytes that are not a PDF, or a PDF past MAX_PAGES. `passwords` is consumed
-    lazily, and whatever it raises (MissingDetailError) passes through.
-    """
+    """A copy without encryption, opened with the first of `passwords` that does, or None if none does; an
+    InvalidDocumentError for bytes that are not a PDF, or one past MAX_PAGES. `passwords` is consumed lazily, and
+    whatever it raises (MissingDetailError) passes through."""
     for password in passwords:
         with _PDFIUM:
             try:

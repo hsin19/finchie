@@ -34,20 +34,12 @@ class SkisSecuritiesParser(SkisParser):
         month = find(_MONTH, first, "statement month")
         year, number = roc_year(int(month.group(1))), int(month.group(2))
         start, end = date(year, number, 1), month_end(year, number)
-        tables = read_tables(document, first, start, end)
+        account, checks, holdings_date = read_tables(document, first, start, end)
         # Always seen a few days into the next month. On the month's last day they would fall within the
         # period, and a daily report standing over that day would take them, leaving a statement with lines
         # but no holdings, every security put at 0 on its closing date (ADR 0026).
-        if tables.holdings_date <= end:
-            raise LayoutError(f"holdings as of {tables.holdings_date}, not after the month ends: a layout not seen yet")
+        if holdings_date <= end:
+            raise LayoutError(f"holdings as of {holdings_date}, not after the month ends: a layout not seen yet")
         # Its trades end with the month; it closes on the holdings date, a few days into the next, its
         # holdings counting the trades up to it (ADR 0017, ADR 0026).
-        statement = Statement(
-            institution=self.institution,
-            period_start=start,
-            closing_date=tables.holdings_date,
-            accounts=[tables.account],
-            checks=tables.checks,
-            period_end=end,
-        )
-        return Parsed(statement)
+        return Parsed(Statement(self.institution, start, holdings_date, [account], checks, period_end=end))

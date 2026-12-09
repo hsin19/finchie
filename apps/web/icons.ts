@@ -14,26 +14,12 @@ const source = fileURLToPath(new URL("./src/icon.svg", import.meta.url));
 // maskable icons) would shrink it to a small picture in a white frame.
 const fullBleed = { padding: 0, resizeOptions: { background: "#0a0a0b" } };
 
-export interface Icon {
-    /** The file's name, served from the root: `pwa-192x192.png`. */
-    name: string;
-    width: number;
-    height: number;
-    mimeType: string;
-    /** Draws it. */
-    buffer(): Promise<Buffer>;
-}
-
-export interface Icons {
-    /** The manifest's: any platform cuts its own shape out of the maskable one. */
-    plain: Icon[];
-    maskable: Icon[];
-    /** iOS takes its icon from a link in the page, not from the manifest. */
-    apple: Icon[];
-}
-
-/** Which icons there are; nothing is drawn until one is asked for. */
-export async function icons(): Promise<Icons> {
+/**
+ * Which icons there are, each named as served from the root (`pwa-192x192.png`); nothing is drawn until one's
+ * buffer() is asked for. The manifest has `plain` and `maskable` (any platform cuts its own shape out of the
+ * maskable one); iOS takes `apple` from a link in the page.
+ */
+export async function icons() {
     const made = await instructions({
         imageResolver: () => readFile(source),
         imageName: "icon.svg",
@@ -51,8 +37,9 @@ export async function icons(): Promise<Icons> {
 
 /** Serves the icons while developing, and writes them into the build. */
 export function homeScreenIcons(): Plugin {
-    let all: Promise<Map<string, Icon>> | undefined;
-    const byPath = () => all ??= icons().then(made => new Map([...made.plain, ...made.maskable, ...made.apple].map(icon => [`/${icon.name}`, icon])));
+    const load = () => icons().then(made => new Map([...made.plain, ...made.maskable, ...made.apple].map(icon => [`/${icon.name}`, icon])));
+    let all: ReturnType<typeof load> | undefined;
+    const byPath = () => all ??= load();
 
     return {
         name: "finchie:home-screen-icons",

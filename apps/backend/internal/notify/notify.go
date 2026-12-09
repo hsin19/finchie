@@ -54,7 +54,7 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 		}
 		documents := make([]domain.TroubledDocument, 0, len(rows))
 		for _, d := range rows {
-			documents = append(documents, domain.TroubledDocument{ID: d.ID, Filename: d.Filename, Status: d.Status, Failure: d.Failure})
+			documents = append(documents, domain.TroubledDocument(d))
 		}
 
 		notices := domain.Notices(watched, documents, today)
@@ -66,19 +66,12 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 		}
 		// Never nil: an empty list resolves everything open, where NULL would resolve nothing.
 		keys := make([]string, 0, len(notices))
-		kept := make([]domain.Notice, 0, len(notices))
-		facts := make([]Facts, 0, len(notices))
 		stored := make([]storedNotice, 0, len(notices))
 		for i, n := range notices {
 			if last[n.Key] != i {
 				continue
 			}
-			f := factsOf(n, today)
-			encoded, err := json.Marshal(f)
-			if err != nil {
-				return fmt.Errorf("notice facts: %w", err)
-			}
-			s := storedNotice{Kind: n.Kind, Key: n.Key, Facts: encoded}
+			s := storedNotice{Kind: n.Kind, Key: n.Key, Facts: factsOf(n, today), account: named[n.AccountID]}
 			if n.AccountID != 0 {
 				s.AccountID = &n.AccountID
 			}
@@ -86,8 +79,6 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 				s.DocumentID = &n.Document.ID
 			}
 			keys = append(keys, n.Key)
-			kept = append(kept, n)
-			facts = append(facts, f)
 			stored = append(stored, s)
 		}
 		batch, err := json.Marshal(stored)
@@ -105,10 +96,10 @@ func Evaluate(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 			}
 		}
 		// In the notices' order, as when they were raised one at a time.
-		for i, n := range kept {
-			if row, ok := news[n.Key]; ok {
+		for _, s := range stored {
+			if row, ok := news[s.Key]; ok {
 				raised = append(raised, Message{Base: domain.BaseCurrency, Notification: &Pushed{
-					ID: row.ID, Kind: n.Kind, RaisedAt: row.RaisedAt.Time, Account: named[n.AccountID], Facts: facts[i],
+					ID: row.ID, Kind: s.Kind, RaisedAt: row.RaisedAt.Time, Account: s.account, Facts: s.Facts,
 				}})
 			}
 		}
@@ -159,16 +150,18 @@ type Message struct {
 	Notification *Pushed `json:"notification,omitempty"`
 }
 
-// Pushed is a notification as the API shows it (api.Notification).
 // storedNotice is a notice as RaiseNotifications reads it, one element of its JSON array.
 type storedNotice struct {
 	Kind       domain.NoticeKind `json:"kind"`
 	Key        string            `json:"key"`
 	AccountID  *int64            `json:"account_id"`
 	DocumentID *int64            `json:"document_id"`
-	Facts      json.RawMessage   `json:"facts"`
+	Facts      Facts             `json:"facts"`
+	// The account as pushed.
+	account *Account
 }
 
+// Pushed is a notification as the API shows it (api.Notification).
 type Pushed struct {
 	ID       int64             `json:"id"`
 	Kind     domain.NoticeKind `json:"kind"`
@@ -259,13 +252,13 @@ func factsOf(n domain.Notice, today time.Time) Facts {
 			Lacks: numeric.Exact(s.Lacks), Debits: make([]Debit, 0, len(s.Debits)),
 		}
 		for _, b := range s.Debits {
-			shortfall.Debits = append(shortfall.Debits, DebitOf(b))
+			shortfall.Debits = append(shortfall.Debits, debitOf(b))
 		}
 		facts.Shortfall = &shortfall
 	case n.Gap != nil:
 		facts.Gap = &Gap{Unit: n.Gap.Unit, From: day(n.Gap.From), To: day(n.Gap.To), Unseen: numeric.Exact(n.Gap.Unseen)}
 	case n.Lapsing != nil:
-		l := LapsingOf(*n.Lapsing, today)
+		l := lapsingOf(*n.Lapsing, today)
 		facts.Lapsing = &l
 	default:
 		facts.Newest = day(n.Newest)
@@ -273,8 +266,8 @@ func factsOf(n domain.Notice, today time.Time) Facts {
 	return facts
 }
 
-// DebitOf is a card bill as an account's autopay takes it.
-func DebitOf(b domain.CardBill) Debit {
+// debitOf is a card bill as an account's autopay takes it.
+func debitOf(b domain.CardBill) Debit {
 	d := Debit{StatementID: b.ID, Institution: b.Institution, DueDate: day(b.DueDate), Unit: b.Unit, Amount: numeric.Exact(b.TotalDue)}
 	if !b.PaidOn.IsZero() {
 		d.PaidOn = day(b.PaidOn)
@@ -282,8 +275,8 @@ func DebitOf(b domain.CardBill) Debit {
 	return d
 }
 
-// LapsingOf is points to lapse, as shown on today.
-func LapsingOf(l domain.Lapsing, today time.Time) Lapsing {
+// lapsingOf is points to lapse, as shown on today.
+func lapsingOf(l domain.Lapsing, today time.Time) Lapsing {
 	return Lapsing{Unit: l.Unit, Amount: numeric.Exact(l.Amount), By: day(l.By), Estimated: l.Estimated, Soon: l.Soon(today)}
 }
 

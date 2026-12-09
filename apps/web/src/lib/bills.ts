@@ -26,14 +26,8 @@ import {
     sum,
 } from "#lib/money.js";
 
-/** Statements by the month they closed in. */
 export function byClosingMonth(statements: readonly Statement[]): Map<Month, Statement[]> {
-    const months = new Map<Month, Statement[]>();
-    for (const s of statements) {
-        const month = monthOf(s.closingDate);
-        months.set(month, [...(months.get(month) ?? []), s]);
-    }
-    return months;
+    return Map.groupBy(statements, s => monthOf(s.closingDate));
 }
 
 /** Months with at least one statement, newest first. */
@@ -45,7 +39,6 @@ export function totalDue(statements: readonly Statement[]): string {
     return sum(statements.map(s => s.totalDue));
 }
 
-/** Transaction search filter for the statements that closed in `month`. */
 export function closingRange(month: Month): Required<Pick<TransactionQuery, "closingFrom" | "closingTo">> {
     const { from, to } = monthRange(month);
     return { closingFrom: from, closingTo: to };
@@ -83,7 +76,6 @@ export interface MonthBill {
     parts: { institution: string; amount: string; }[];
 }
 
-/** The bill of each of `months`, in the order given. */
 export function monthlyBills(statements: readonly Statement[], months: readonly Month[]): MonthBill[] {
     const grouped = byClosingMonth(statements);
     return months.map(month => {
@@ -104,19 +96,12 @@ export function dueBills(statements: readonly Statement[], today: string): { amo
     return { amount: totalDue(upcoming), next: upcoming.map(s => s.dueDate).sort()[0], count: upcoming.length };
 }
 
-/** The points of one program a month's bills gave, and their worth in NT$ when the program has a price. */
-export interface RewardPoints {
-    unit: string;
-    amount: string;
-    worth?: string;
-}
-
 export interface Reward {
     /** The cash rebates credited to the bills, as a positive amount, and how many lines. */
     cash: string;
     cashCount: number;
-    /** The points they gave, by program in the order the lines come. */
-    points: RewardPoints[];
+    /** The points they gave, by program in the order the lines come, and their worth in NT$ when the program has a price. */
+    points: { unit: string; amount: string; worth?: string; }[];
     /** Cash and the points that have a price, in NT$. */
     total: string;
 }
@@ -129,18 +114,10 @@ export interface Reward {
  */
 export function reward(rebate: KindTotal | undefined, pointLines: readonly Transaction[], accounts: readonly Account[]): Reward {
     const cash = rebate ? negate(rebate.amount) : "0";
-    const priceOf = new Map<string, string>();
-    for (const balance of accounts.flatMap(a => a.balances)) {
-        if (balance.price?.twd !== undefined) priceOf.set(balance.unit, balance.price.twd);
-    }
-    const earned = new Map<string, string[]>();
-    for (const line of pointLines) {
-        if (line.kind !== "earn" && line.kind !== "adjust") continue;
-        earned.set(line.unit, [...earned.get(line.unit) ?? [], line.amount]);
-    }
-    const points: RewardPoints[] = [];
-    for (const [unit, amounts] of earned) {
-        const amount = sum(amounts);
+    const priceOf = new Map(accounts.flatMap(a => a.balances).flatMap(b => b.price?.twd === undefined ? [] : [[b.unit, b.price.twd] as const]));
+    const points: Reward["points"] = [];
+    for (const [unit, lines] of Map.groupBy(pointLines.filter(l => l.kind === "earn" || l.kind === "adjust"), l => l.unit)) {
+        const amount = sum(lines.map(l => l.amount));
         if (sign(amount) === 0) continue;
         const twd = priceOf.get(unit);
         points.push(twd === undefined ? { unit, amount } : { unit, amount, worth: roundTo(multiply(amount, twd), 2) });
@@ -148,16 +125,11 @@ export function reward(rebate: KindTotal | undefined, pointLines: readonly Trans
     return { cash, cashCount: rebate?.count ?? 0, points, total: sum([cash, ...points.flatMap(p => p.worth ?? [])]) };
 }
 
-/** The worth of the points with a price, in NT$. */
-function pointsWorth(r: Reward): string {
-    return sum(r.points.flatMap(p => p.worth ?? []));
-}
-
 /** "2 筆現金回饋 · 點數 ≈ NT$575 · 800 e point 沒有價格", or why there is nothing. */
 export function rewardText(r: Reward): string {
     const parts: string[] = [];
     if (r.cashCount > 0) parts.push(`${r.cashCount} 筆現金回饋`);
-    if (r.points.some(p => p.worth !== undefined)) parts.push(`點數 ≈ NT$${formatAmount(roundWhole(pointsWorth(r)))}`);
+    if (r.points.some(p => p.worth !== undefined)) parts.push(`點數 ≈ NT$${formatAmount(roundWhole(sum(r.points.flatMap(p => p.worth ?? []))))}`);
     for (const p of r.points.filter(p => p.worth === undefined)) parts.push(`${formatAmount(p.amount, { signed: true })} ${p.unit} 沒有價格`);
     return parts.length > 0 ? parts.join(" · ") : "這期沒有回饋";
 }

@@ -30,34 +30,24 @@ function add<K extends keyof HTMLElementTagNameMap>(tag: K, setup: (el: HTMLElem
 afterEach(() => document.body.replaceChildren());
 
 describe("claims", () => {
-    it("takes plain keys on the page", () => {
-        expect(press(document.body, "j")).toBe(true);
-        expect(press(document.body, "Enter")).toBe(true);
+    it("takes plain keys on the page, but none with a modifier", () => {
+        expect([press(document.body, "j"), press(document.body, "Enter")]).toEqual([true, true]);
+        expect([press(document.body, "k", { metaKey: true }), press(document.body, "t", { ctrlKey: true })]).toEqual([false, false]);
     });
 
     it("leaves Enter and Space on a focused control to the browser, but not letters", () => {
         const button = add("button");
-        const link = add("a", a => (a.href = "/statements"));
-        expect(press(button, "Enter")).toBe(false);
-        expect(press(button, " ")).toBe(false);
-        expect(press(link, "Enter")).toBe(false);
-        expect(press(button, "j")).toBe(true);
+        expect([press(button, "Enter"), press(button, " "), press(add("a", a => (a.href = "/statements")), "Enter"), press(button, "j")]).toEqual([false, false, false, true]);
     });
 
     it("never takes keys while typing", () => {
-        expect(press(add("input"), "j")).toBe(false);
-        expect(press(add("input", i => (i.type = "search")), "j")).toBe(false);
-        expect(press(add("input", i => (i.type = "number")), "n")).toBe(false);
-        expect(press(add("textarea"), "Escape")).toBe(false);
-        expect(press(add("select"), "t")).toBe(false);
+        const typing: [HTMLElement, string][] = [[add("input"), "j"], [add("input", i => (i.type = "search")), "j"], [add("input", i => (i.type = "number")), "n"], [add("textarea"), "Escape"], [add("select"), "t"]];
+        expect(typing.map(([field, key]) => press(field, key))).toEqual([false, false, false, false, false]);
     });
 
     it("keeps working on a focused checkbox, but leaves it Space and Enter", () => {
         const checkbox = add("input", i => (i.type = "checkbox"));
-        expect(press(checkbox, "j")).toBe(true);
-        expect(press(checkbox, "/")).toBe(true);
-        expect(press(checkbox, " ")).toBe(false);
-        expect(press(checkbox, "Enter")).toBe(false);
+        expect(["j", "/", " ", "Enter"].map(key => press(checkbox, key))).toEqual([true, true, false, false]);
     });
 
     it("leaves keys that belong to an IME composition alone", () => {
@@ -76,45 +66,26 @@ describe("claims", () => {
         dialog.removeAttribute("open");
         expect(press(document.body, "s")).toBe(true);
     });
-
-    it("ignores combinations with modifiers", () => {
-        expect(press(document.body, "k", { metaKey: true })).toBe(false);
-        expect(press(document.body, "t", { ctrlKey: true })).toBe(false);
-    });
 });
 
 describe("listen", () => {
-    function slash() {
+    /** Who takes "/" of the layout, which listens first, and a page listening for `key`. */
+    function slash(key: string, active?: () => boolean): string[] {
+        const calls: string[] = [];
+        const stopLayout = listen(window, { "/": () => calls.push("layout") }, { global: true });
+        const stopPage = listen(window, { [key]: () => calls.push("page") }, { active });
         document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }));
+        stopPage();
+        stopLayout();
+        return calls;
     }
 
     it("gives a page the key before the layout, even when the layout listened first", () => {
-        const calls: string[] = [];
-        const stopLayout = listen(window, { "/": () => calls.push("layout") }, { global: true });
-        const stopPage = listen(window, { "/": () => calls.push("page") });
-        slash();
-        stopPage();
-        stopLayout();
-        expect(calls).toEqual(["page"]);
+        expect(slash("/")).toEqual(["page"]);
     });
 
-    it("lets the layout have the page's keys while the page rests", () => {
-        const calls: string[] = [];
-        const stopLayout = listen(window, { "/": () => calls.push("layout") }, { global: true });
-        const stopPage = listen(window, { "/": () => calls.push("page") }, { active: () => false });
-        slash();
-        stopPage();
-        stopLayout();
-        expect(calls).toEqual(["layout"]);
-    });
-
-    it("lets the layout have keys the page does not use", () => {
-        const calls: string[] = [];
-        const stopLayout = listen(window, { "/": () => calls.push("layout") }, { global: true });
-        const stopPage = listen(window, { j: () => calls.push("page") });
-        slash();
-        stopPage();
-        stopLayout();
-        expect(calls).toEqual(["layout"]);
+    it("lets the layout have the page's keys while the page rests, and keys the page does not use", () => {
+        expect(slash("/", () => false)).toEqual(["layout"]);
+        expect(slash("j")).toEqual(["layout"]);
     });
 });

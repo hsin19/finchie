@@ -7,25 +7,13 @@ from datetime import date
 from decimal import Decimal
 
 from finchie_parser.errors import LayoutError
-from finchie_parser.model import Expiry, Line, LineKind
+from finchie_parser.model import CardLine, Expiry, LapseRule, Line, LineKind
 from finchie_parser.ocr import Ocr
 from finchie_parser.parsers.base import Parsed, StatementParser
-from finchie_parser.parsers.card import card_bill, card_line, check, new_charges, payments
+from finchie_parser.parsers.card import Program, card_bill, card_line, check, earned, new_charges, payments, used
 from finchie_parser.parsers.kinds import card_kind
-from finchie_parser.parsers.points import earned, lapse_months_after_closing, points_program, used
-from finchie_parser.passwords import Identity
 from finchie_parser.pdf import Document
-from finchie_parser.text import (
-    AMOUNT,
-    INTEGER,
-    ROC_DATE,
-    amount,
-    clean,
-    find,
-    month_day,
-    month_end,
-    roc_date,
-)
+from finchie_parser.text import AMOUNT, INTEGER, ROC_DATE, amount, clean, find, month_day, month_end, roc_date
 
 # 信用卡回饋總覽, its headings unmapped glyphs (ADR 0019): "<program> <上期累計> <本期新增/扣除> <本期贈送>
 # <本期兌/轉換> <本期結餘>", e.g. "小樹點(信用卡) 3,190 64 0 1 3,253".
@@ -74,10 +62,7 @@ class CathayParser(StatementParser):
     subject_terms = ("信用卡", "電子帳單")
     filename_pattern = re.compile(r"^信用卡電子帳單消費明細_\d+\.pdf$")
     text_marker = "國泰世華"
-
-    def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: 電子帳單密碼 (您的身分證字號，英文字母大寫).
-        return [identity.require_national_id().upper()]
+    # The password is the national ID (`passwords`); the e-mail: 電子帳單密碼 (您的身分證字號，英文字母大寫).
 
     def matches_text(self, document: Document) -> bool:
         # The bank's name sits in an image on page 1; the fine print on page 2 names it.
@@ -92,7 +77,6 @@ class CathayParser(StatementParser):
         # zero would let a layout change that also hides every row check as balanced and empty.
         stated_new_charges: Decimal | None = None
         stated_payments: Decimal | None = None
-
         transactions: list[Line] = []
         program_rows: list[re.Match[str]] = []
         expiring: dict[str, list[Expiry]] = {}
@@ -101,23 +85,8 @@ class CathayParser(StatementParser):
                 stated_new_charges = (stated_new_charges or Decimal(0)) + amount(match.group(1))
             elif match := _PAYMENTS.match(line):
                 stated_payments = (stated_payments or Decimal(0)) + amount(match.group(1))
-            elif match := _ROW.match(line):
-                foreign = match["cur"] != "TWD"
-                transactions.append(
-                    _transaction(
-                        match,
-                        closing,
-                        original_amount=amount(match["orig"]) if foreign and match["orig"] else None,
-                        original_currency=match["cur"] if foreign else "",
-                        country=match["country"],
-                        card_last4=match["card"],
-                    )
-                )
-            elif match := _PLAIN_ROW.match(line):
-                transactions.append(_transaction(match, closing, card_last4=match["card"]))
-            elif match := _PAYMENT.match(line):
-                # No card: a payment, whatever its words.
-                transactions.append(_transaction(match, closing, kind=LineKind.PAYMENT))
+            elif match := _ROW.match(line) or _PLAIN_ROW.match(line) or _PAYMENT.match(line):
+                transactions.append(_transaction(match, closing))
             elif match := _POINTS.match(line):
                 program_rows.append(match)
             elif match := _POINTS_EXPIRING.search(line):
@@ -133,55 +102,36 @@ class CathayParser(StatementParser):
         # Payments are not part of the new charges, so only this subtotal shows a payment line was missed.
         if stated_payments is not None:
             checks.append(check("繳款小計", payments(transactions), stated_payments))
-
         programs = [
-            points_program(
+            Program(
                 m["name"],
-                opening=amount(m["opening"]),
-                moves=(
+                amount(m["opening"]),
+                (
                     earned("本期新增/扣除", amount(m["added"])),
                     earned("本期贈送", amount(m["gift"])),
                     used("本期兌/轉換", amount(m["used"])),
                 ),
-                closing=amount(m["closing"]),
-                expiries=expiring.get(m["name"], ()),
-                lapse=lapse_months_after_closing(m["name"], _POINTS_LAPSE_MONTHS),
+                amount(m["closing"]),
+                expiring.get(m["name"], ()),
+                LapseRule(m["name"], months_after_closing=_POINTS_LAPSE_MONTHS),
             )
             for m in program_rows
         ]
-
-        statement = card_bill(
-            self.institution,
-            closing=closing,
-            due=due,
-            total_due=total_due,
-            lines=transactions,
-            checks=checks,
-            programs=programs,
-        )
-        return Parsed(statement)
+        return Parsed(card_bill(self.institution, closing, due, total_due, transactions, checks, programs))
 
 
-def _transaction(
-    match: re.Match[str],
-    closing: date,
-    *,
-    kind: LineKind | None = None,
-    original_amount: Decimal | None = None,
-    original_currency: str = "",
-    country: str = "",
-    card_last4: str = "",
-) -> Line:
-    value = amount(match["amt"])
-    description = clean(match["desc"])
-    return card_line(
-        month_day(match["date"], closing),
-        description,
-        kind or card_kind(description, value),
-        value,
-        posting_date=month_day(match["posted"], closing),
-        original_amount=original_amount,
-        original_currency=original_currency,
-        country=country,
-        card_last4=card_last4,
+def _transaction(match: re.Match[str], closing: date) -> Line:
+    row = {"country": "", "cur": "TWD", "orig": "", "card": ""} | match.groupdict(default="")
+    value, description = amount(row["amt"]), clean(row["desc"])
+    foreign = row["cur"] != "TWD"
+    # No card: a payment, whatever its words.
+    kind = card_kind(description, value) if row["card"] else LineKind.PAYMENT
+    day = month_day(row["date"], closing)
+    detail = CardLine(
+        month_day(row["posted"], closing),
+        amount(row["orig"]) if foreign and row["orig"] else None,
+        row["cur"] if foreign else "",
+        row["country"],
+        row["card"],
     )
+    return card_line(day, description, kind, value, detail)

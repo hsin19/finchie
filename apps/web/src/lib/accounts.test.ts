@@ -1,8 +1,4 @@
-import type {
-    Account,
-    Balance,
-    Position,
-} from "#lib/api/client.js";
+import type { Position } from "#lib/api/client.js";
 import {
     describe,
     expect,
@@ -11,7 +7,6 @@ import {
 import {
     accountPage,
     accountsHref,
-    accountSort,
     accountStatus,
     checkAgainDefault,
     daysAgo,
@@ -28,55 +23,40 @@ import {
     shownPositions,
     sortAccounts,
 } from "./accounts.js";
+import {
+    account,
+    balance,
+    reported,
+} from "./test/fixtures.js";
 
-function account(id: number, worth?: string): Account {
-    return {
-        id,
-        institution: "esun",
-        kind: "deposit",
-        side: "asset",
-        number: String(id),
-        balances: [],
-        continuity: "checked",
-        gaps: [],
-        expiries: [],
-        worth,
-        overdue: false,
-        excused: false,
-        freshFor: 50,
-    };
-}
+const worth = (id: number, worth?: string) => account({ id, worth });
 
-describe("accounts", () => {
-    const accounts = [account(1, "500"), account(2), account(3, "15124.5"), account(4, "-300"), account(5, "500")];
-
-    it("sorts by balance unless asked for the bank order", () => {
-        expect(accountSort(null)).toBe("balance");
-        expect(accountSort("nonsense")).toBe("balance");
-        expect(accountSort("bank")).toBe("bank");
+describe("the accounts list", () => {
+    it("sorts by worth either way, largest first, an account without a worth last and ties in bank order", () => {
+        const accounts = [worth(1, "500"), worth(2), worth(3, "15124.5"), worth(4, "-300"), worth(5, "500")];
+        expect(sortAccounts(accounts, "balance").map(a => a.id)).toEqual([3, 1, 5, 4, 2]);
         expect(sortAccounts(accounts, "bank").map(a => a.id)).toEqual([1, 2, 3, 4, 5]);
+        // The largest debt first among liabilities.
+        expect(sortAccounts([worth(1, "-500"), worth(2, "-23104"), worth(3)], "balance").map(a => a.id)).toEqual([2, 1, 3]);
     });
 
-    it("sorts by worth, largest first, an account without a worth last and ties in bank order", () => {
-        expect(sortAccounts(accounts, accountSort("balance")).map(a => a.id)).toEqual([3, 1, 5, 4, 2]);
-    });
-
-    it("puts the largest debt first among liabilities", () => {
-        const cards = [account(1, "-500"), account(2, "-23104"), account(3)];
-        expect(sortAccounts(cards, "balance").map(a => a.id)).toEqual([2, 1, 3]);
+    it("reads back as the view it links to, by worth unless asked for the bank order", () => {
+        for (const view of [{ sort: "bank", all: true }, { sort: "balance", all: false }, { sort: "balance", all: true }] as const) {
+            expect(readAccountsView(new URL(accountsHref(view), "https://finchie.test").searchParams)).toEqual(view);
+        }
+        expect(accountsHref({ sort: "balance", all: false })).toBe("/accounts");
+        expect(readAccountsView(new URLSearchParams("sort=nonsense")).sort).toBe("balance");
     });
 });
 
 describe("exchange holdings", () => {
-    const coin = (unit: string, asOf: string, amount: string, worth?: string): Balance => ({ unit, asOf, amount, worth });
-
     it("lists holdings by worth, those without a rate last", () => {
-        const held = [coin("DUST", "2026-11-09", "3"), coin("USDT", "2026-11-09", "100", "3200"), coin("BTC", "2026-11-09", "0.1", "320000"), coin("AAA", "2026-11-09", "1")];
+        const held = [balance("DUST", "3"), balance("USDT", "100", "3200"), balance("BTC", "0.1", "320000"), balance("AAA", "1")];
         expect(holdingsByWorth(held).map(b => b.unit)).toEqual(["BTC", "USDT", "AAA", "DUST"]);
     });
 
     it("groups a snapshot history by day, newest first", () => {
-        const history = [coin("BTC", "2026-11-09", "0"), coin("USDT", "2026-11-09", "500"), coin("BTC", "2026-11-08", "0.1")];
+        const history = [balance("BTC", "0", undefined, "2026-11-09"), balance("USDT", "500", undefined, "2026-11-09"), balance("BTC", "0.1", undefined, "2026-11-08")];
         expect(historyByDay(history)).toEqual([
             { asOf: "2026-11-09", balances: [history[0], history[1]] },
             { asOf: "2026-11-08", balances: [history[2]] },
@@ -85,38 +65,23 @@ describe("exchange holdings", () => {
 });
 
 describe("small accounts and balances", () => {
-    const money = (unit: string, amount: string, worth?: string): Balance => ({ unit, asOf: "2026-09-30", amount, worth });
-    const holding = (balances: Balance[], worth?: string, gaps = 0): Account => ({
-        id: 1,
-        institution: "nextbank",
-        kind: "deposit",
-        side: "asset",
-        number: "1",
-        balances,
-        continuity: "checked",
-        gaps: Array.from({ length: gaps }, () => ({ unit: "TWD", from: "2026-08-31", to: "2026-09-30", unseen: "1" })),
-        expiries: [],
-        worth,
-        overdue: false,
-        excused: false,
-        freshFor: 50,
-    });
+    const holding = (balances: ReturnType<typeof balance>[], worth?: string) => account({ balances, worth });
 
     it("lists balances by worth, and only those of NT$1,000 or more when small ones are hidden", () => {
-        const foreign = holding([money("EUR", "0", "0"), money("JPY", "0", "0"), money("USD", "9040.21", "296380.87")], "296380.87");
+        const foreign = holding([balance("EUR", "0", "0"), balance("JPY", "0", "0"), balance("USD", "9040.21", "296380.87")], "296380.87");
         // A balance at 0 is none at all, whether small ones are hidden or not.
         expect(listedBalances(foreign, false).listed.map(b => b.unit)).toEqual(["USD"]);
         const hidden = listedBalances(foreign, true);
         expect(hidden).toEqual({ listed: [foreign.balances[2]], others: 0, othersAtMost: undefined, unpriced: 0 });
         expect(leftOut(hidden)).toBe("");
         // Dust worth nothing once rounded is not counted either.
-        const dusty = holding([money("USD", "9040.21", "296380.87"), money("PEPE", "1", "0.00")], "296380.87");
+        const dusty = holding([balance("USD", "9040.21", "296380.87"), balance("PEPE", "1", "0.00")], "296380.87");
         expect(leftOut(listedBalances(dusty, true))).toBe("");
     });
 
     it("lists the three largest and says the most any other is worth", () => {
         const coins = holding(
-            [money("BNB", "5.3", "121513.22"), money("USDT", "97.5", "3193.38"), money("ETH", "1", "73813.25"), money("USDC", "231", "7589.22"), money("SOL", "0.001", "3.68"), money("TAO", "0.01")],
+            [balance("BNB", "5.3", "121513.22"), balance("USDT", "97.5", "3193.38"), balance("ETH", "1", "73813.25"), balance("USDC", "231", "7589.22"), balance("SOL", "0.001", "3.68"), balance("TAO", "0.01")],
             "215889",
         );
         const view = listedBalances(coins, true);
@@ -127,7 +92,7 @@ describe("small accounts and balances", () => {
 
     it("lists nothing when no balance is known to reach NT$1,000, and says why", () => {
         // MAX: its own token has no rate; nothing tells what it is worth on its own.
-        const max = holding([money("TWD", "0.27", "0.27"), money("BTC", "0.00002639", "65.55"), money("MAX", "570.12")], "4251.35");
+        const max = holding([balance("TWD", "0.27", "0.27"), balance("BTC", "0.00002639", "65.55"), balance("MAX", "570.12")], "4251.35");
         const view = listedBalances(max, true);
         expect(view.listed).toEqual([]);
         expect(leftOut(view)).toBe("另 2 種 ≤ NT$66、1 種沒有價格");
@@ -135,35 +100,27 @@ describe("small accounts and balances", () => {
     });
 
     it("lists the first few of an account with nothing to weigh by worth, such as points", () => {
-        const points = holding([money("小樹點(信用卡)", "3253"), money("亞洲萬里通里數", "500"), money("A", "1"), money("B", "1")]);
-        const view = listedBalances(points, true);
+        const view = listedBalances(holding([balance("小樹點(信用卡)", "3253"), balance("亞洲萬里通里數", "500"), balance("A", "1"), balance("B", "1")]), true);
         expect(view.listed).toHaveLength(3);
         expect(leftOut(view)).toBe("另 1 種沒有價格");
     });
 
     it("counts an account as small under NT$1,000 either way, gaps or not, unless its worth is unknown", () => {
-        expect(isSmallAccount(holding([], "999.99"))).toBe(true);
-        expect(isSmallAccount(holding([], "-999.99"))).toBe(true);
-        expect(isSmallAccount(holding([], "1000"))).toBe(false);
-        expect(isSmallAccount(holding([], "-5000"))).toBe(false);
-        expect(isSmallAccount(holding([]))).toBe(false);
-        expect(isSmallAccount(holding([], "0", 1))).toBe(true);
+        expect(["999.99", "-999.99", "1000", "-5000", undefined].map(w => isSmallAccount(worth(1, w)))).toEqual([true, true, false, false, false]);
+        const gap = { unit: "TWD", from: "2026-08-31", to: "2026-09-30", unseen: "1" };
+        expect(isSmallAccount(account({ worth: "0", gaps: [gap] }))).toBe(true);
     });
 
     it("says of the small accounts left out how many and the most any of them is worth, either way", () => {
-        expect(leftOutAccounts([account(1, "120.40"), account(2, "-873.60"), account(3, "5")])).toBe("另 3 個 ≤ NT$874");
+        expect(leftOutAccounts([worth(1, "120.40"), worth(2, "-873.60"), worth(3, "5")])).toBe("另 3 個 ≤ NT$874");
         // One worth nothing is none at all, as a balance at 0 is.
-        expect(leftOutAccounts([account(1, "0"), account(2, "0.00")])).toBe("");
+        expect(leftOutAccounts([worth(1, "0"), worth(2, "0.00")])).toBe("");
         expect(leftOutAccounts([])).toBe("");
     });
 });
 
-describe("lapsing points", () => {
-    it("stands out within sixty days", () => {
-        expect(lapsesSoon("2027-01-08", "2026-11-09", 60)).toBe(true);
-        expect(lapsesSoon("2027-01-09", "2026-11-09", 60)).toBe(false);
-        expect(lapsesSoon("2026-11-30", "2026-11-09", 14)).toBe(false);
-    });
+it("makes points that lapse within the days set stand out", () => {
+    expect([lapsesSoon("2027-01-08", "2026-11-09", 60), lapsesSoon("2027-01-09", "2026-11-09", 60), lapsesSoon("2026-11-30", "2026-11-09", 14)]).toEqual([true, false, false]);
 });
 
 describe("describePrice", () => {
@@ -182,25 +139,20 @@ describe("describePrice", () => {
     });
 });
 
-describe("shownNumber", () => {
-    it("shows the owner's full number, else the source's, even where the source prints none", () => {
-        expect(shownNumber({ number: "1234567***890", fullNumber: "1234567000890" })).toBe("1234567000890");
-        expect(shownNumber({ number: "1234567***890" })).toBe("1234567***890");
-        expect(shownNumber({ number: "", fullNumber: "MB-1234" })).toBe("MB-1234");
-        expect(shownNumber({ number: "" })).toBe("");
-    });
+it("shows the owner's full number, else the source's, even where the source prints none", () => {
+    expect(shownNumber({ number: "1234567***890", fullNumber: "1234567000890" })).toBe("1234567000890");
+    expect(shownNumber({ number: "1234567***890" })).toBe("1234567***890");
+    expect(shownNumber({ number: "", fullNumber: "MB-1234" })).toBe("MB-1234");
+    expect(shownNumber({ number: "" })).toBe("");
 });
 
 describe("accountStatus", () => {
-    const at = (asOf: string, rest: Partial<Account> = {}): Account => ({
-        ...account(1),
-        balances: [{ unit: "TWD", asOf: "2026-08-31", amount: "1" }, { unit: "USD", asOf, amount: "1" }],
-        ...rest,
-    });
+    const at = (asOf: string, fields: Parameters<typeof account>[0] = {}) => account({ balances: [balance("TWD", "1", undefined, "2026-08-31"), balance("USD", "1", undefined, asOf)], ...fields });
 
-    it("counts the days since the newest balance", () => {
+    it("counts the days since the newest balance, and says how long ago in words", () => {
         expect(accountStatus(at("2026-10-31"), "2026-11-10")).toMatchObject({ asOf: "2026-10-31", days: 10, stale: false });
-        expect(accountStatus({ ...account(1), balances: [] }, "2026-11-10")).toEqual({ stale: false, excused: false, gaps: 0, checked: true });
+        expect(accountStatus(account(), "2026-11-10")).toEqual({ stale: false, excused: false, gaps: 0, checked: true });
+        expect([daysAgo(0), daysAgo(1), daysAgo(41)]).toEqual(["今天", "昨天", "41 天前"]);
     });
 
     it("is stale or excused as the backend works it out, and says until when it is excused", () => {
@@ -213,31 +165,17 @@ describe("accountStatus", () => {
     });
 
     it("gives as long from today as the account's source may take, by default", () => {
-        expect(checkAgainDefault({ freshFor: 50 }, "2026-11-13")).toBe("2027-01-02");
-        expect(checkAgainDefault({ freshFor: 1 }, "2026-11-13")).toBe("2026-11-14");
+        expect([checkAgainDefault({ freshFor: 50 }, "2026-11-13"), checkAgainDefault({ freshFor: 1 }, "2026-11-13")]).toEqual(["2027-01-02", "2026-11-14"]);
     });
 
     it("notes an account the owner keeps", () => {
-        expect(accountStatus(at("2026-01-01", { institution: "owner" }), "2026-11-10")).toMatchObject({ stale: false, note: "手動" });
+        expect(accountStatus(reported(1, "2026-01-01", { institution: "owner" }), "2026-11-10")).toMatchObject({ stale: false, note: "手動" });
     });
 
     it("counts the gaps, and knows when there is nothing to check", () => {
         const gaps = [{ from: "2026-01-31", to: "2026-03-31", unit: "TWD", unseen: "5" }];
         expect(accountStatus(at("2026-11-01", { gaps }), "2026-11-10")).toMatchObject({ gaps: 1, checked: true });
         expect(accountStatus(at("2026-11-10", { continuity: "unknown" }), "2026-11-10").checked).toBe(false);
-    });
-
-    it("says how long ago in words", () => {
-        expect([daysAgo(0), daysAgo(1), daysAgo(41)]).toEqual(["今天", "昨天", "41 天前"]);
-    });
-});
-
-describe("accounts URL", () => {
-    it("reads back as the view it links to", () => {
-        for (const view of [{ sort: "bank", all: true }, { sort: "balance", all: false }, { sort: "balance", all: true }] as const) {
-            expect(readAccountsView(new URL(accountsHref(view), "https://finchie.test").searchParams)).toEqual(view);
-        }
-        expect(accountsHref({ sort: "balance", all: false })).toBe("/accounts");
     });
 });
 
@@ -248,35 +186,24 @@ describe("accountPage", () => {
         // Its lines are the money it took from a bank or gave one (ADR 0018).
         expect(accountPage({ kind: "exchange", institution: "max" })).toMatchObject({ headline: "worth", holdings: true, lines: { trade: false }, history: "days" });
         expect(accountPage({ kind: "points", institution: "esun" })).toMatchObject({ expiring: true, gaps: expect.stringContaining("過期") });
-    });
-
-    it("shows a card account's bill lines, and why its balances are not joined up", () => {
+        // A card account's bill lines, and why its balances are not joined up.
         expect(accountPage({ kind: "credit_card", institution: "hsbc" })).toMatchObject({ lines: { trade: false }, form: false, unchecked: expect.stringContaining("每期帳單") });
     });
 
-    it("lets the owner keep a loan, its principal by hand", () => {
+    it("gives an account the owner keeps, a loan's principal among them, a form and no lines", () => {
         expect(accountPage({ kind: "loan", institution: "owner" })).toMatchObject({ form: true, lines: undefined, expiring: false });
-    });
-
-    it("gives an account the owner keeps a form and no lines", () => {
         expect(accountPage({ kind: "points", institution: "owner" })).toMatchObject({ expiring: true, lines: undefined, form: true });
     });
 
     it("shows shares and coins against what went into them, but not one the owner keeps", () => {
-        expect(accountPage({ kind: "securities", institution: "skis" }).invested).toBe(true);
-        expect(accountPage({ kind: "exchange", institution: "max" }).invested).toBe(true);
-        expect(accountPage({ kind: "deposit", institution: "esun" }).invested).toBe(false);
-        // No flows to tell what went in from what it made.
-        expect(accountPage({ kind: "exchange", institution: "owner" }).invested).toBe(false);
+        const invested = (kind: Parameters<typeof accountPage>[0]["kind"], institution: string) => accountPage({ kind, institution }).invested;
+        // One kept by hand has no flows to tell what went in from what it made.
+        expect([invested("securities", "skis"), invested("exchange", "max"), invested("deposit", "esun"), invested("exchange", "owner")]).toEqual([true, true, false, false]);
     });
 });
 
-describe("shownPositions", () => {
+it("lists the positions held, then those sold out with a known gain or loss", () => {
     const position = (unit: string, shares: string, realized?: string) => ({ unit, shares, realized }) as Position;
-
-    it("lists what is held, then what was sold out with a known gain or loss", () => {
-        const shown = shownPositions([position("A", "0", "120"), position("B", "100"), position("C", "0"), position("D", "0", "0")]);
-        expect(shown.map(p => p.unit)).toEqual(["B", "A"]);
-        expect(shownPositions(undefined)).toEqual([]);
-    });
+    expect(shownPositions([position("A", "0", "120"), position("B", "100"), position("C", "0"), position("D", "0", "0")]).map(p => p.unit)).toEqual(["B", "A"]);
+    expect(shownPositions(undefined)).toEqual([]);
 });

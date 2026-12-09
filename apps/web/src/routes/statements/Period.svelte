@@ -12,12 +12,14 @@ import {
 import Bar from "#lib/components/Bar.svelte";
 import Key from "#lib/components/Key.svelte";
 import MonthSelect from "#lib/components/MonthSelect.svelte";
-import StatementRow from "#lib/components/StatementRow.svelte";
+import Tag from "#lib/components/Tag.svelte";
+import Tile from "#lib/components/Tile.svelte";
 import TrendChart from "#lib/components/TrendChart.svelte";
 import {
     type Month,
     monthsBetween,
     shiftMonth,
+    slashDate,
     thisMonth,
 } from "#lib/dates.js";
 import { documentsById } from "#lib/documents.js";
@@ -39,10 +41,15 @@ import {
     sign,
     subtract,
 } from "#lib/money.js";
+import {
+    statementStatus,
+    statementSummary,
+} from "#lib/statements.js";
 import type { Shown } from "#lib/stream.svelte.js";
 import { tone } from "#lib/tone.js";
 import { statementsHref } from "#lib/urls.js";
 import { goto } from "$app/navigation";
+import { resolve } from "$app/paths";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import ChevronLeft from "@lucide/svelte/icons/chevron-left";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -116,28 +123,21 @@ function changeTone(change: number | undefined): string {
 </div>
 
 <div class="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
-    <div class="panel flex flex-col gap-1 p-3 md:p-3.5">
-        <div class="text-[10px] tracking-[0.12em] text-mute">DUE · 應繳</div>
-        <div class="text-[20px] font-bold text-ink-bright md:text-[24px]">{formatAmount(due)}</div>
-        <div class="text-[11px] {changeTone(dueChange)}">{statements.length} 張 · {changeText(dueChange)}</div>
-    </div>
-    <div class="panel flex flex-col gap-1 p-3 md:p-3.5">
-        <div class="text-[10px] tracking-[0.12em] text-mute" title="消費加上它的海外手續費，扣掉刷退與點數折抵">SPEND · 淨消費</div>
-        <div class="text-[20px] font-bold text-ink-bright md:text-[24px]">{formatAmount(spend)}</div>
-        <div class="text-[11px] {changeTone(spendChange)}">{changeText(spendChange)}</div>
-    </div>
-    <div class="panel flex flex-col gap-1 p-3 md:p-3.5">
-        <div class="text-[10px] tracking-[0.12em] text-mute">FX_FEE · 海外手續費</div>
-        <div class="text-[20px] font-bold md:text-[24px] {sign(fxFee) > 0 ? 'text-neg' : 'text-mute'}">{formatAmount(fxFee)}</div>
-        <div class="text-[11px] text-dim">{fxShare === undefined ? "沒有海外消費" : `${fxShare.percent.toFixed(1)}% of overseas ${formatAmount(fxShare.of)}`}</div>
-    </div>
-    <div class="panel flex flex-col gap-1 p-3 md:p-3.5">
-        <div class="text-[10px] tracking-[0.12em] text-mute" title="帳單入帳的現金回饋，加上這期帳單印的獲得點數（含活動與調整，不含使用）；點數照它目前的價格換成 NT$">REWARD · 回饋</div>
-        <div class="text-[20px] font-bold md:text-[24px] {sign(rewardWorth) > 0 ? 'text-pos' : 'text-mute'}">
-            {rewarded.points.some(p => p.worth !== undefined) ? "≈ " : ""}{formatAmount(rewardWorth)}
-        </div>
-        <div class="text-[11px] text-dim">{rewardText(rewarded)}</div>
-    </div>
+    <Tile label="DUE · 應繳" value={formatAmount(due)} tone="text-ink-bright" note="{statements.length} 張 · {changeText(dueChange)}" noteTone={changeTone(dueChange)} />
+    <Tile label="SPEND · 淨消費" title="消費加上它的海外手續費，扣掉刷退與點數折抵" value={formatAmount(spend)} tone="text-ink-bright" note={changeText(spendChange)} noteTone={changeTone(spendChange)} />
+    <Tile
+        label="FX_FEE · 海外手續費"
+        value={formatAmount(fxFee)}
+        tone={sign(fxFee) > 0 ? "text-neg" : "text-mute"}
+        note={fxShare === undefined ? "沒有海外消費" : `${fxShare.percent.toFixed(1)}% of overseas ${formatAmount(fxShare.of)}`}
+    />
+    <Tile
+        label="REWARD · 回饋"
+        title="帳單入帳的現金回饋，加上這期帳單印的獲得點數（含活動與調整，不含使用）；點數照它目前的價格換成 NT$"
+        value="{rewarded.points.some(p => p.worth !== undefined) ? '≈ ' : ''}{formatAmount(rewardWorth)}"
+        tone={sign(rewardWorth) > 0 ? "text-pos" : "text-mute"}
+        note={rewardText(rewarded)}
+    />
 </div>
 
 <div class="grid items-start gap-3 md:grid-cols-[1.35fr_1fr]">
@@ -193,7 +193,14 @@ function changeTone(change: number | undefined): string {
     <section class="panel p-3 md:p-3.5">
         <h2 class="label mb-1">STATEMENTS · {data.month} 的帳單</h2>
         {#each statements as statement (statement.id)}
-            <StatementRow {statement} doc={documents.get(statement.documentId)} />
+            <a href={resolve("/statements/[id]", { id: String(statement.id) })} class="flex min-h-11 flex-col gap-0.5 border-t border-rule py-2.5 text-ink hover:text-ink">
+                <span>
+                    <Tag status={statementStatus(statement, documents.get(statement.documentId))} />
+                    {institution(statement.institution).name}
+                    <span class="text-mute">{slashDate(statement.closingDate)} 結帳</span>
+                </span>
+                <span class="text-[12px] text-mute">{statementSummary(statement)}</span>
+            </a>
         {:else}
             <p class="m-0 border-t border-rule py-2.5 text-mute">這個月沒有結帳的帳單。</p>
         {/each}

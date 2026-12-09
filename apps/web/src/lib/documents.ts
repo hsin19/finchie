@@ -28,11 +28,9 @@ const RECOGNIZED: DocumentStatus[] = ["parsed", "needs_review", "duplicate"];
  * see what it is; anything else downloads as uploaded.
  */
 export function openUrl(doc: Openable): string {
-    if (doc.contentType === "application/pdf") return previewPdfUrl(doc.id);
-    if (doc.contentType === "message/rfc822") {
-        return RECOGNIZED.includes(doc.status) ? previewPdfUrl(doc.id) : resolve("/documents/[id]", { id: String(doc.id) });
-    }
-    return documentContentUrl(doc.id);
+    const email = doc.contentType === "message/rfc822";
+    if (doc.contentType === "application/pdf" || (email && RECOGNIZED.includes(doc.status))) return previewPdfUrl(doc.id);
+    return email ? resolve("/documents/[id]", { id: String(doc.id) }) : documentContentUrl(doc.id);
 }
 
 // ---- What the layout knows of documents
@@ -116,14 +114,10 @@ export function shownCount(byState: { state: DocumentStatus; count: number; }[],
 export function liveByState(byState: StateCount[], items: Document[], live: ReadonlyMap<number, Document>): StateCount[] {
     const counts = new Map(byState.map(c => [c.state, c.count]));
     for (const doc of items) {
-        const current = live.get(doc.id);
-        if (!current) continue;
-        const before = doc.status;
-        const after = current.status;
-        if (before !== after) {
-            counts.set(before, (counts.get(before) ?? 0) - 1);
-            counts.set(after, (counts.get(after) ?? 0) + 1);
-        }
+        const after = live.get(doc.id)?.status;
+        if (!after || after === doc.status) continue;
+        counts.set(doc.status, (counts.get(doc.status) ?? 0) - 1);
+        counts.set(after, (counts.get(after) ?? 0) + 1);
     }
     return [...counts].filter(([, count]) => count > 0).map(([state, count]) => ({ state, count }));
 }
@@ -140,10 +134,6 @@ const failureHints: Record<DocumentFailure, string> = {
     invalid_response: "parser 回的結果不合規格：修好 parser 後按「重新解析」",
     other: "按「重新解析」再試一次",
 };
-
-function failureHint(failure: DocumentFailure | undefined): string {
-    return failureHints[failure ?? "other"];
-}
 
 export interface Outcome {
     text: string;
@@ -166,17 +156,13 @@ export function outcome(doc: Document, statement?: Statement): Outcome {
     switch (doc.status) {
         case "pending":
             return { text: "解析中…", tone: "ink", hint: "通常幾秒；滙豐要 OCR 商店名，約 10 秒" };
-        case "parsed": {
-            const accounts = deposit ? ` · ${doc.accountCount} 個帳戶` : "";
-            return { text: `${doc.lineCount} 筆${accounts} · balanced`, tone: "ink", link };
-        }
-        case "needs_review": {
-            if (!statement) {
-                // A deposit statement names each account whose lines do not add up in the document's warnings.
-                return { text: doc.warnings.join("；") || "有帳戶的明細加總對不上", tone: "neg", hint: "打開帳戶看是哪一列沒抓到", link };
-            }
-            return { text: `明細加總跟帳單對不上：${checksText(statement)}`, tone: "neg", hint: "打開帳單看是哪一列沒抓到", link };
-        }
+        case "parsed":
+            return { text: `${doc.lineCount} 筆${deposit ? ` · ${doc.accountCount} 個帳戶` : ""} · balanced`, tone: "ink", link };
+        case "needs_review":
+            // A deposit statement names each account whose lines do not add up in the document's warnings.
+            return statement
+                ? { text: `明細加總跟帳單對不上：${checksText(statement)}`, tone: "neg", hint: "打開帳單看是哪一列沒抓到", link }
+                : { text: doc.warnings.join("；") || "有帳戶的明細加總對不上", tone: "neg", hint: "打開帳戶看是哪一列沒抓到", link };
         case "duplicate": {
             const original = doc.duplicateOf;
             return original
@@ -184,9 +170,8 @@ export function outcome(doc: Document, statement?: Statement): Outcome {
                 : { text: "同一張帳單已經入帳，這份不再寫入", tone: "dim" };
         }
         case "failed":
-            return { text: doc.error ?? "failed", tone: "neg", hint: failureHint(doc.failure) };
         case "skipped":
-            return { text: doc.error ?? "skipped", tone: "dim", hint: failureHint(doc.failure) };
+            return { text: doc.error ?? doc.status, tone: doc.status === "failed" ? "neg" : "dim", hint: failureHints[doc.failure ?? "other"] };
     }
 }
 

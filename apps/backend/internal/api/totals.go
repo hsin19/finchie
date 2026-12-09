@@ -136,9 +136,7 @@ func summarize(groups []dbq.TransactionTotalsRow) summary {
 
 // kindTotals is the kind facet, from KindTotals (already in kind order).
 func kindTotals(rows []dbq.KindTotalsRow) []KindTotal {
-	byKind := make([]KindTotal, 0, len(rows))
-	for _, row := range rows {
-		byKind = append(byKind, KindTotal{Kind: TransactionKind(row.Kind), Count: int(row.RowCount), Amount: numeric.String(row.Amount), Flow: numeric.String(row.Flow)})
-	}
-	return byKind
+	return mapped(rows, func(row dbq.KindTotalsRow) KindTotal {
+		return KindTotal{Kind: TransactionKind(row.Kind), Count: int(row.RowCount), Amount: numeric.String(row.Amount), Flow: numeric.String(row.Flow)}
+	})
 }

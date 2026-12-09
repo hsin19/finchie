@@ -6,8 +6,7 @@ from datetime import date
 
 
 class MissingDetailError(Exception):
-    """A bank's password rule needs a detail the deployment has not set: `detail` names the Identity field.
-    Which setting holds it is for the settings to say (`settings.identity_variable`)."""
+    """A bank's password rule needs a detail the deployment has not set: `detail` names the Identity field."""
 
     def __init__(self, detail: str) -> None:
         super().__init__(f"needs the owner's {detail}")
@@ -45,11 +44,9 @@ class Passwords:
     chosen: Mapping[str, str] = field(default_factory=dict)
 
     def candidates(self, institution: str, rule: Rule) -> Iterator[str]:
-        """No password, then the one the owner chose, then the bank's rule.
-
-        Lazy: the rule runs, and may raise MissingDetailError, only when the others did not open the PDF.
-        The rule still runs after a chosen password, since statements from before the change use it.
-        """
+        """No password, then the one the owner chose, then the bank's rule, which statements from before the
+        change still use. Lazy: the rule runs, and may raise MissingDetailError, only when the others did not open
+        the PDF."""
         yield ""
         if chosen := self.chosen.get(institution):
             yield chosen

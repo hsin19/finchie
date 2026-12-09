@@ -4,7 +4,7 @@ The only public service (ADR 0002). It stores uploaded documents, parses them in
 
 - The API: [`api/openapi.yaml`](api/openapi.yaml), also served as JSON at `/api/openapi.json`.
 - Settings: `BACKEND_*` in [`internal/config/config.go`](internal/config/config.go), `OTEL_*` in [`internal/telemetry`](internal/telemetry/telemetry.go).
-- Code: each package says what it holds in its doc comment. The rules live in `internal/domain`; `internal/api` has none of its own and shows what the domain works out.
+- Code: each package says what it holds in its doc comment, except `internal/domain`, which holds the rules; `internal/api` has none of its own and shows what the domain works out.
 - Commands: `task --list`, the `backend:` ones.
 
 ## Deployment

@@ -67,12 +67,10 @@ func gapFills(ctx context.Context, queries *dbq.Queries, accountID int64) ([]Gap
 	if err != nil {
 		return nil, fmt.Errorf("account fills: %w", err)
 	}
-	fills := make([]GapFill, 0, len(rows))
-	for _, f := range rows {
-		fills = append(fills, GapFill{
+	return mapped(rows, func(f dbq.AccountFillsRow) GapFill {
+		return GapFill{
 			Id: f.ID, Unit: f.Unit, From: openapi_types.Date{Time: f.FromDate.Time}, To: openapi_types.Date{Time: f.ToDate.Time},
 			On: openapi_types.Date{Time: f.OnDate.Time}, Amount: numeric.String(f.Amount), Memo: f.Memo,
-		})
-	}
-	return fills, nil
+		}
+	}), nil
 }

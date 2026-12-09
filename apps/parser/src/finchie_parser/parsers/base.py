@@ -20,11 +20,8 @@ class Parsed:
 
 
 class StatementParser(ABC):
-    """One kind of statement e-mail: it claims the e-mail, opens its PDF, and reads it (ADR 0014).
-
-    Parsers are stateless and shared across threads. `registry` checks the metadata below when the parsers
-    are registered.
-    """
+    """One kind of statement e-mail: it claims the e-mail, opens its PDF, and reads it (ADR 0014). Parsers are
+    stateless and shared across threads; `registry` checks the metadata below."""
 
     name: ClassVar[str]
     # Bump when the output for the same input can change, so the backend knows what to re-parse. That
@@ -59,10 +56,10 @@ class StatementParser(ABC):
     def matches_text(self, document: Document) -> bool:
         return any(self.text_marker in text for text in document.page_texts(1))
 
-    @abstractmethod
     def passwords(self, identity: Identity) -> list[str]:
-        """The bank's rule for its PDF password, as its e-mail states it. Tried after no password and after
-        one the owner chose (`Passwords.candidates`)."""
+        """The bank's rule for its PDF password, as its e-mail states it: the national ID, letter capitalized,
+        unless a parser says otherwise. Tried after no password and one the owner chose (`Passwords.candidates`)."""
+        return [identity.require_national_id().upper()]
 
     @abstractmethod
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:

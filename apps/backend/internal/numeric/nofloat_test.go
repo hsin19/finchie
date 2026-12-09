@@ -37,11 +37,8 @@ func TestNoFloatsInTheBackend(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(root, path)
-		for _, skip := range skipped {
-			if rel == skip {
-				return filepath.SkipDir
-			}
+		if rel, _ := filepath.Rel(root, path); slices.Contains(skipped, rel) {
+			return filepath.SkipDir
 		}
 		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, ".gen.go") {
 			return nil
@@ -102,20 +99,13 @@ func TestTheContractHasNoFloats(t *testing.T) {
 // OpenAPI 3.1 writes a nullable one) or format float or double. A property named type or format is a
 // mapping, not a scalar, and is not one.
 func floatSchema(key string, value *yaml.Node) bool {
-	scalars := []string{value.Value}
+	scalars := []*yaml.Node{value}
 	if value.Kind == yaml.SequenceNode {
-		scalars = nil
-		for _, item := range value.Content {
-			scalars = append(scalars, item.Value)
-		}
+		scalars = value.Content
 	} else if value.Kind != yaml.ScalarNode {
 		return false
 	}
-	switch key {
-	case "type":
-		return slices.Contains(scalars, "number")
-	case "format":
-		return slices.Contains(scalars, "float") || slices.Contains(scalars, "double")
-	}
-	return false
+	return slices.ContainsFunc(scalars, func(n *yaml.Node) bool {
+		return key == "type" && n.Value == "number" || key == "format" && (n.Value == "float" || n.Value == "double")
+	})
 }

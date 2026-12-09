@@ -22,15 +22,8 @@ export const accountKinds: Record<AccountKind, { short: string; label: string; w
 /** Every account kind, in the order of `accountKinds`. */
 export const accountKindOrder = Object.keys(accountKinds) as AccountKind[];
 
-interface Kind {
-    /** Column value, terminal style. */
-    short: string;
-    label: string;
-    tone: Tone;
-}
-
-/** In the order lists and filters show them. */
-export const kinds: Record<TransactionKind, Kind> = {
+/** In the order lists and filters show them; `short` is the column value, terminal style. */
+export const kinds: Record<TransactionKind, { short: string; label: string; tone: Tone; }> = {
     purchase: { short: "purchase", label: "消費", tone: "ink" },
     foreign_transaction_fee: { short: "fx_fee", label: "海外手續費", tone: "neg" },
     annual_fee: { short: "annual_fee", label: "年費", tone: "neg" },
