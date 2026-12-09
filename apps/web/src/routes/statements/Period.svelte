@@ -12,13 +12,14 @@ import {
 import Bar from "#lib/components/Bar.svelte";
 import Key from "#lib/components/Key.svelte";
 import MonthSelect from "#lib/components/MonthSelect.svelte";
-import StatementRow from "#lib/components/StatementRow.svelte";
+import Tag from "#lib/components/Tag.svelte";
 import Tile from "#lib/components/Tile.svelte";
 import TrendChart from "#lib/components/TrendChart.svelte";
 import {
     type Month,
     monthsBetween,
     shiftMonth,
+    slashDate,
     thisMonth,
 } from "#lib/dates.js";
 import { documentsById } from "#lib/documents.js";
@@ -40,10 +41,15 @@ import {
     sign,
     subtract,
 } from "#lib/money.js";
+import {
+    statementStatus,
+    statementSummary,
+} from "#lib/statements.js";
 import type { Shown } from "#lib/stream.svelte.js";
 import { tone } from "#lib/tone.js";
 import { statementsHref } from "#lib/urls.js";
 import { goto } from "$app/navigation";
+import { resolve } from "$app/paths";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import ChevronLeft from "@lucide/svelte/icons/chevron-left";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
@@ -187,7 +193,14 @@ function changeTone(change: number | undefined): string {
     <section class="panel p-3 md:p-3.5">
         <h2 class="label mb-1">STATEMENTS · {data.month} 的帳單</h2>
         {#each statements as statement (statement.id)}
-            <StatementRow {statement} doc={documents.get(statement.documentId)} />
+            <a href={resolve("/statements/[id]", { id: String(statement.id) })} class="flex min-h-11 flex-col gap-0.5 border-t border-rule py-2.5 text-ink hover:text-ink">
+                <span>
+                    <Tag status={statementStatus(statement, documents.get(statement.documentId))} />
+                    {institution(statement.institution).name}
+                    <span class="text-mute">{slashDate(statement.closingDate)} 結帳</span>
+                </span>
+                <span class="text-[12px] text-mute">{statementSummary(statement)}</span>
+            </a>
         {:else}
             <p class="m-0 border-t border-rule py-2.5 text-mute">這個月沒有結帳的帳單。</p>
         {/each}

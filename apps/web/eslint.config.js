@@ -42,12 +42,6 @@ export default defineConfig(
             "@typescript-eslint/no-floating-promises": "error",
             "@typescript-eslint/no-misused-promises": "error",
             "finchie/no-number-from-string": "error",
-        },
-        plugins: { finchie: { rules: { "no-number-from-string": noNumberFromString } } },
-    },
-    {
-        files: ["src/**/*.ts", "src/**/*.svelte"],
-        rules: {
             "no-restricted-imports": ["error", {
                 paths: [{
                     name: "@lucide/svelte",
@@ -55,6 +49,7 @@ export default defineConfig(
                 }],
             }],
         },
+        plugins: { finchie: { rules: { "no-number-from-string": noNumberFromString } } },
     },
     {
         files: ["src/**/+page.ts", "src/**/+layout.ts"],
@@ -66,15 +61,11 @@ export default defineConfig(
                     message: "`load: PageLoad` or `as PageLoad` gives the load PageLoad's return type, so the page's `data` loses its own. Write `export const load = (async (...) => { ... }) satisfies PageLoad;` (LayoutLoad in a layout).",
                 },
                 {
-                    selector: `:matches(ExportNamedDeclaration > VariableDeclaration > VariableDeclarator, ExportNamedDeclaration > FunctionDeclaration, ExportNamedDeclaration > ClassDeclaration, ExportNamedDeclaration > TSEnumDeclaration):not([id.name=${routeExport}])`,
-                    message: notRouteExport,
-                },
-                {
-                    selector: "ExportDefaultDeclaration, ExportAllDeclaration[exportKind='value']",
-                    message: notRouteExport,
-                },
-                {
-                    selector: `ExportNamedDeclaration[exportKind='value'] > ExportSpecifier[exportKind='value']:not([exported.name=${routeExport}])`,
+                    selector: [
+                        `:matches(ExportNamedDeclaration > VariableDeclaration > VariableDeclarator, ExportNamedDeclaration > FunctionDeclaration, ExportNamedDeclaration > ClassDeclaration, ExportNamedDeclaration > TSEnumDeclaration):not([id.name=${routeExport}])`,
+                        "ExportDefaultDeclaration, ExportAllDeclaration[exportKind='value']",
+                        `ExportNamedDeclaration[exportKind='value'] > ExportSpecifier[exportKind='value']:not([exported.name=${routeExport}])`,
+                    ].join(", "),
                     message: notRouteExport,
                 },
             ],

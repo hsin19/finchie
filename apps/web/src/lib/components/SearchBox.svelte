@@ -10,11 +10,10 @@ import { page } from "$app/state";
 import SearchIcon from "@lucide/svelte/icons/search";
 
 /**
- * The page's search: the text in `?{param}`, applied while typing (Search). "/" focuses it (the
- * layout's key), Esc clears it. `onleave`, if given, is where Enter and ↓ go after sending: the results.
+ * The page's search: the text in `?q=`, applied while typing (Search). "/" focuses it (the layout's key),
+ * Esc clears it. `onleave`, if given, is where Enter and ↓ go after sending: the results.
  */
-let { param = "q", asked, onsearch, placeholder, onleave }: {
-    param?: string;
+let { asked, onsearch, placeholder, onleave }: {
     /** The query as last asked for (QueryRequests). */
     asked: () => string;
     onsearch: (q: string) => void;
@@ -23,9 +22,8 @@ let { param = "q", asked, onsearch, placeholder, onleave }: {
 } = $props();
 
 const id = $props.id();
-// svelte-ignore state_referenced_locally
-const search = new Search(page.url.searchParams.get(param) ?? "", { asked: () => asked(), send: q => onsearch(q) });
-afterNavigate(({ to }) => search.landed(to?.url.searchParams.get(param) ?? ""));
+const search = new Search(page.url.searchParams.get("q") ?? "", { asked: () => asked(), send: q => onsearch(q) });
+afterNavigate(({ to }) => search.landed(to?.url.searchParams.get("q") ?? ""));
 $effect(() => () => search.dispose());
 
 function onkeydown(event: KeyboardEvent) {

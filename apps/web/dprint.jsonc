@@ -1,32 +1,20 @@
 {
   "indentWidth": 4,
   "lineWidth": 1000,
-  "newLineKind": "lf",
-  "useTabs": false,
   "typescript": {
     "semiColons": "always",
     "quoteStyle": "preferDouble",
     "quoteProps": "consistent",
-    "useBraces": "whenNotSingleLine",
-    "bracePosition": "sameLineUnlessHanging",
     "singleBodyPosition": "sameLine",
-    "trailingCommas": "onlyMultiLine",
-    "preferHanging": false,
     "operatorPosition": "maintain",
-    "arrowFunction.useParentheses": "preferNone",
     "conditionalExpression.linePerExpression": false,
+    "arrowFunction.useParentheses": "preferNone",
     "functionExpression.spaceAfterFunctionKeyword": true,
     "importDeclaration.forceMultiLine": "whenMultiple",
     "constructorType.spaceAfterNewKeyword": true,
-    "constructSignature.spaceAfterNewKeyword": true,
-    "module.sortImportDeclarations": "caseInsensitive",
-    "module.sortExportDeclarations": "caseInsensitive",
-    "exportDeclaration.sortNamedExports": "caseInsensitive",
-    "importDeclaration.sortNamedImports": "caseInsensitive"
+    "constructSignature.spaceAfterNewKeyword": true
   },
   "json": { "indentWidth": 2, "trailingCommas": "never" },
-  "malva": {},
-  "markup": {},
   "yaml": {
     "indentWidth": 2,
     "quotes": "preferSingle"
