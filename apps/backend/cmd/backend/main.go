@@ -44,27 +44,13 @@ var version = "dev"
 // and River retries it after the restart.
 const jobStopTimeout = 30 * time.Second
 
+// commands are what the binary does besides serving.
+var commands = map[string]func(args []string) error{"healthcheck": healthcheck, "backup": runBackup, "restore": runRestore}
+
 func main() {
 	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "healthcheck":
-			addr := os.Getenv("BACKEND_HTTP_ADDR")
-			if addr == "" {
-				addr = ":8080"
-			}
-			if err := healthcheck(addr); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
-			return
-		case "backup":
-			if err := runBackup(os.Args[2:]); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
-			return
-		case "restore":
-			if err := runRestore(os.Args[2:]); err != nil {
+		if command, ok := commands[os.Args[1]]; ok {
+			if err := command(os.Args[2:]); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
@@ -82,7 +68,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	logger, shutdownTelemetry, err := telemetry.Setup(context.Background(), version, newStdoutHandler(cfg.LogFormat))
+	var stdout slog.Handler = slog.NewJSONHandler(os.Stdout, nil)
+	if cfg.LogFormat == "text" {
+		stdout = slog.NewTextHandler(os.Stdout, nil)
+	}
+	logger, shutdownTelemetry, err := telemetry.Setup(context.Background(), version, stdout)
 	if err != nil {
 		return err
 	}
@@ -221,13 +211,6 @@ func configuredExchanges(cfg config.Config, client *http.Client) []exchanges.Exc
 		slog.Info("fetching an exchange's balances", "institution", e.Institution())
 	}
 	return configured
-}
-
-func newStdoutHandler(format string) slog.Handler {
-	if format == "text" {
-		return slog.NewTextHandler(os.Stdout, nil)
-	}
-	return slog.NewJSONHandler(os.Stdout, nil)
 }
 
 // parserToken is sent with every call to the parser, which serves only callers that send its token.
