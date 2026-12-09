@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"math/big"
 	"regexp"
 	"slices"
@@ -144,9 +145,7 @@ func RelinkAll(ctx context.Context, pool *pgxpool.Pool) (int, error) {
 // matchParents returns child line ID → parent line ID.
 func matchParents(lines []line) map[int64]int64 {
 	parents := matchFees(lines)
-	for child, parent := range matchRefunds(lines) {
-		parents[child] = parent
-	}
+	maps.Copy(parents, matchRefunds(lines))
 	return parents
 }
 

@@ -302,7 +302,7 @@ func SetOwnerPrice(ctx context.Context, queries *dbq.Queries, unitID int64, valu
 	case unit.Kind == domain.Money && unit.Symbol == quote:
 		return refuse(ErrNoPrice, "%s is not priced in itself", quote)
 	}
-	quotes, err := queries.ListUnits(ctx, ptr(string(domain.Money)))
+	quotes, err := queries.ListUnits(ctx, new(string(domain.Money)))
 	if err != nil {
 		return fmt.Errorf("list units: %w", err)
 	}
@@ -313,5 +313,3 @@ func SetOwnerPrice(ctx context.Context, queries *dbq.Queries, unitID int64, valu
 		{Symbol: unit.Symbol, AsOf: at, Amount: "1", Quote: quote, QuoteAmount: value},
 	})
 }
-
-func ptr[T any](v T) *T { return &v }

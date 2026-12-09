@@ -97,29 +97,33 @@ func matchTransfers(lines []transferLine) map[int64]int64 {
 		}
 	}
 
+	// Of candidates as many days apart, card payments pair first.
+	const (
+		cardPayment = iota
+		moved
+	)
 	type candidate struct {
 		out, other int64
-		days       int
-		card       bool
+		days, kind int
 	}
 	var candidates []candidate
 	for _, out := range outs {
 		// A card payment line is credited as the outflow is debited: both negative.
 		for _, p := range payments {
 			if d := daysApart(out.TransactionDate, p.TransactionDate); d <= transferWindowDays && out.Unit == p.Unit && amount(out.Amount).Cmp(amount(p.Amount)) == 0 {
-				candidates = append(candidates, candidate{out.ID, p.ID, d, true})
+				candidates = append(candidates, candidate{out.ID, p.ID, d, cardPayment})
 			}
 		}
 		for _, in := range ins {
 			if exchanged(out, in) {
-				candidates = append(candidates, candidate{out.ID, in.ID, 0, false})
+				candidates = append(candidates, candidate{out.ID, in.ID, 0, moved})
 				continue
 			}
 			if in.AccountID == out.AccountID || in.Unit != out.Unit || new(big.Rat).Neg(amount(in.Amount)).Cmp(amount(out.Amount)) != 0 {
 				continue
 			}
 			if d := daysApart(out.TransactionDate, in.TransactionDate); d <= ownTransferWindowDays && (fits(out.Counterparty, out.Institution, in) || fits(in.Counterparty, in.Institution, out)) {
-				candidates = append(candidates, candidate{out.ID, in.ID, d, false})
+				candidates = append(candidates, candidate{out.ID, in.ID, d, moved})
 			}
 		}
 	}
@@ -136,9 +140,9 @@ func matchTransfers(lines []transferLine) map[int64]int64 {
 			}
 			if d := daysApart(b.TransactionDate, m.TransactionDate); d <= transferWindowDays {
 				if deposited {
-					candidates = append(candidates, candidate{b.ID, m.ID, d, false})
+					candidates = append(candidates, candidate{b.ID, m.ID, d, moved})
 				} else {
-					candidates = append(candidates, candidate{m.ID, b.ID, d, false})
+					candidates = append(candidates, candidate{m.ID, b.ID, d, moved})
 				}
 			}
 		}
@@ -151,12 +155,12 @@ func matchTransfers(lines []transferLine) map[int64]int64 {
 		}
 		for _, in := range moves {
 			if amount(in.Amount).Sign() > 0 && in.AccountID != out.AccountID && in.Unit == out.Unit && in.Memo != nil && *in.Memo == *out.Memo {
-				candidates = append(candidates, candidate{out.ID, in.ID, 0, false})
+				candidates = append(candidates, candidate{out.ID, in.ID, 0, moved})
 			}
 		}
 	}
 	slices.SortFunc(candidates, func(a, b candidate) int {
-		return cmp.Or(cmp.Compare(a.days, b.days), compareBool(b.card, a.card), cmp.Compare(a.out, b.out), cmp.Compare(a.other, b.other))
+		return cmp.Or(cmp.Compare(a.days, b.days), cmp.Compare(a.kind, b.kind), cmp.Compare(a.out, b.out), cmp.Compare(a.other, b.other))
 	})
 
 	pairs := map[int64]int64{}
@@ -297,15 +301,4 @@ func daysApart(a, b pgtype.Date) int {
 		d = -d
 	}
 	return int(d / (24 * time.Hour))
-}
-
-func compareBool(a, b bool) int {
-	switch {
-	case a == b:
-		return 0
-	case a:
-		return 1
-	default:
-		return -1
-	}
 }
