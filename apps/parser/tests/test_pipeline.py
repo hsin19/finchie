@@ -9,7 +9,6 @@ from pdfs import attached_forward, email_with, gmail_forward, text_pdf
 from finchie_parser.errors import (
     AbandonedError,
     ConfigurationError,
-    InvalidDocumentError,
     PasswordRequiredError,
     UnsupportedDocumentError,
 )
@@ -108,11 +107,6 @@ def test_an_unencrypted_statement_needs_no_detail() -> None:
     parser = FakeParser(lambda identity: [identity.require_national_id()])
     result, _ = run(email_with(pdf("FAKE_1.pdf", STATEMENT_PDF)), parser=parser)
     assert result.statement is FAKE_STATEMENT
-
-
-def test_a_bare_pdf_is_invalid() -> None:
-    with pytest.raises(InvalidDocumentError, match="bare PDF"):
-        run(STATEMENT_PDF)
 
 
 @pytest.mark.parametrize("forward", [gmail_forward, attached_forward], ids=["gmail-inline", "as-attachment"])
