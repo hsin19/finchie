@@ -14,14 +14,14 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261129.1",
+    "@cloudflare/workers-types": "^5.20261201.1",
     "@eslint/js": "^10.0.1",
     "@vitest/coverage-v8": "^5.1.2",
-    "dprint": "^0.65.0",
+    "dprint": "^0.66.1",
     "eslint": "^10.16.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.169.1"
+    "wrangler": "^4.170.0"
   }
 }
