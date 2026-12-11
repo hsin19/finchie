@@ -13,12 +13,16 @@
 # Ids and times differ between runs by nature: statements and documents are named by the deployment's
 # document id, accounts by institution, kind, number, and label, units by kind, symbol, and code.
 #
-#   compare.sh <base-ref> [<ref>]   <ref> defaults to this checkout's working tree
+#   compare.sh [<base-ref> [<ref>]]
+#
+# <ref> defaults to this checkout's working tree, and <base-ref>, left out or empty, to where <ref> left
+# origin/main: what the change itself does, not what reached main after it branched. Before a release, give
+# the version the deployment runs, its last tag, to see everything the release changes.
 #
 # Exits 1 when the two differ; the diff is in .local/compare/<time>/diff.txt.
 set -euo pipefail
 
-base_ref=${1:?usage: compare.sh <base-ref> [<ref>]}
+base_ref=${1:-}
 ref=${2:-}
 root=$(git rev-parse --show-toplevel)
 cli=$root/apps/cli
@@ -37,8 +41,11 @@ die() {
 }
 
 [ -f "$parser_env" ] || die "no $parser_env: the parser needs the owner's details to open the statements (ADR 0014)"
-git rev-parse --verify --quiet "$base_ref^{commit}" >/dev/null || die "no commit $base_ref"
 [ -z "$ref" ] || git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || die "no commit $ref"
+if [ -z "$base_ref" ]; then
+  base_ref=$(git merge-base origin/main "${ref:-HEAD}") || die "${ref:-HEAD} shares no history with origin/main"
+fi
+git rev-parse --verify --quiet "$base_ref^{commit}" >/dev/null || die "no commit $base_ref"
 
 umask 077
 mkdir -p "$documents" "$out"
