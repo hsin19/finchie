@@ -1,12 +1,20 @@
 name: Release
 
-# On a v* tag, after check.yml passes: build each image on native x64 and arm64 runners, smoke-check
-# it, and push that exact image as <version>-<arch>. Only when every build passes are the
-# linux/amd64 + linux/arm64 release tags created.
+# On a v* tag, or called by nightly.yml with a version, after check.yml passes: build each image on
+# native x64 and arm64 runners, smoke-check it, and push that exact image as <version>-<arch>. Only when
+# every build passes are the linux/amd64 + linux/arm64 release tags created.
 # Image tags: v2.1.0 -> 2.1.0, sha-<short sha>, and 2.1 while it is the highest 2.1.x release.
 on:
   push:
     tags: ['v*']
+  # nightly.yml releases main before its tag exists, and tags it only once this has passed: a tag it
+  # pushed with GITHUB_TOKEN would start no workflow anyway.
+  workflow_call:
+    inputs:
+      version:
+        description: The version to release, without the v
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -34,9 +42,9 @@ jobs:
       - name: Resolve image tags
         id: tags
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME is not v<major>.<minor>.<patch>[-<pre-release>]"
+            echo "::error::v$version is not v<major>.<minor>.<patch>[-<pre-release>]"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -44,6 +52,8 @@ jobs:
           if [[ "$version" != *-* ]]; then
             echo "minor=${version%.*}" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
 
   # Each architecture has to run before it is pushed: the arm64 homelab gets the arm64 build that was
   # smoke-checked. Nothing uses the <version>-<arch> tags until publish merges them.
@@ -150,7 +160,8 @@ jobs:
         if: ${{ needs.meta.outputs.minor != '' }}
         run: |
           versions=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$MINOR." --jq '.[].ref | ltrimstr("refs/tags/v")')
-          highest=$(grep -xE '[0-9]+\.[0-9]+\.[0-9]+' <<< "$versions" | sort -V | tail -n 1)
+          # This release counts whether or not its tag exists yet: nightly.yml tags only after publishing.
+          highest=$(printf '%s\n' "$versions" "$VERSION" | grep -xE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
           if [[ "$highest" != "$VERSION" ]]; then
             echo "$MINOR stays: $highest is a later release"
             exit 0

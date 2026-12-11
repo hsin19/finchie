@@ -1,0 +1,66 @@
+name: Nightly release
+
+# Every night at 01:00 in Taipei, release main if what the images are built from changed since the last
+# release: .github/scripts/next-version.sh says whether and which version. The homelab's Dependabot looks
+# for new images at 02:00 and deploys them. The tag is pushed only once release.yml has passed, so a
+# failed night leaves nothing behind and the next one tries the same version again. Tagging by hand still
+# releases through release.yml as before; a major is always tagged by hand.
+on:
+  schedule:
+    - cron: '0 17 * * *' # 01:00 in Taipei (UTC+8)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two at once: both would pick the same version.
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Decide whether and which version to release
+    # A run started by hand from another branch would release that branch.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # every tag and the commits since the last one
+
+      - name: Next version
+        id: next
+        run: |
+          version=$(.github/scripts/next-version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "${version:+Releasing v$version}${version:-Nothing the images are built from changed since the last release}" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    needs: version
+    if: ${{ needs.version.outputs.version != '' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  tag:
+    name: Tag the release
+    needs: [version, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # A lightweight tag on the commit released, as tags by hand are.
+      - name: Push the tag
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$GITHUB_SHA" --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
