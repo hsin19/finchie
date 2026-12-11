@@ -451,6 +451,10 @@ jobs:
       - name: ShellCheck
         run: task shellcheck
 
+      - name: Script tests
+        if: ${{ !cancelled() }}
+        run: task scripts
+
       - name: No statements or national IDs (ADR 0006)
         if: ${{ !cancelled() }}
         run: task private

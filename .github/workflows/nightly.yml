@@ -4,7 +4,8 @@ name: Nightly release
 # release: .github/scripts/next-version.sh says whether and which version. The homelab's Dependabot looks
 # for new images at 02:00 and deploys them. The tag is pushed only once release.yml has passed, so a
 # failed night leaves nothing behind and the next one tries the same version again. Tagging by hand still
-# releases through release.yml as before; a major is always tagged by hand.
+# releases through release.yml as before; a major is always tagged by hand, and a breaking change fails
+# the night until it is.
 on:
   schedule:
     # 00:23 in Taipei (UTC+8): off the hour, when GitHub delays scheduled runs the most.

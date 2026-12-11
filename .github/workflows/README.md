@@ -13,7 +13,7 @@ Each workflow's header comment says what it does and why; each check is a Task t
 
 ## Release
 
-Every night at 00:23 Taipei, `nightly.yml` releases `main` when what the images are built from changed since the last release, and pushes the tag once the release has passed. `.github/scripts/next-version.sh` picks the version: minor when one of those changes is a `feat`, patch otherwise. The homelab's Dependabot deploys new images at 02:00. To release at another time, or a major, push a tag: `git tag v2.0.0 && git push origin v2.0.0`. `.github/scripts/smoke.sh backend <image>` runs the release's smoke check on a local image. Deploy release tags (`2.0.0`, `2.0`) only: a failed release can leave `<version>-<arch>` tags behind.
+Every night at 00:23 Taipei, `nightly.yml` releases `main` when what the images are built from changed since the last release, and pushes the tag once the release has passed. `.github/scripts/next-version.sh` picks the version: minor when one of those changes is a `feat`, patch otherwise. The homelab's Dependabot deploys new images at 02:00. A breaking change (`!:` or a `BREAKING CHANGE:` footer) fails the night until a major is tagged. To release at another time, or a major, push a tag: `git tag v2.0.0 && git push origin v2.0.0`. `.github/scripts/smoke.sh backend <image>` runs the release's smoke check on a local image. Deploy release tags (`2.0.0`, `2.0`) only: a failed release can leave `<version>-<arch>` tags behind.
 
 ## Repository settings
 

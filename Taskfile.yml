@@ -100,6 +100,11 @@ tasks:
     cmds:
       - shellcheck .github/scripts/*.sh apps/parser/scripts/*.sh
 
+  scripts:
+    desc: Run the tests of .github/scripts (<script>-test.sh) on scratch repositories
+    cmds:
+      - for test in .github/scripts/*-test.sh; do "$test" || exit 1; done
+
   check:
     desc: Everything CI runs
     cmds:
@@ -111,6 +116,7 @@ tasks:
       - task: mailbox:check
       - task: cli:check
       - task: shellcheck
+      - task: scripts
       - task: private
       - task: adrs
       - task: history
