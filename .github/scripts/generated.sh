@@ -6,7 +6,8 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 snapshot() {
-  # Regular files only: a link has no content of its own, and a file deleted in the tree has none at all.
+  # Regular files only: a link (.claude/skills, to a folder) has no content of its own, and a file deleted in the
+  # tree has none at all.
   git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' file; do
     if [[ -f $file && ! -L $file ]]; then
       printf '%s\0' "$file"
