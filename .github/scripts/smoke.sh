@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start an image the way production does, without secrets, and wait until it reports healthy.
-# Catches images that are broken on their own: missing files, crashes at start, failed migrations.
+# Catches images that are broken on their own: missing files, crashes at start, failed migrations, an OCR
+# that cannot read.
 #
 #   smoke.sh <backend|parser> <image>
 set -euo pipefail
@@ -42,6 +43,36 @@ case "$app" in
   parser)
     docker run -d --name smoke --network "$network" "$image" >/dev/null
     wait_for "gRPC health reports SERVING" docker exec smoke python -m finchie_parser.healthcheck
+    # The tests replace the OCR engine: its models download on first use, and the tests refuse the network.
+    # So here the real one reads a page that carries its text only as an image, as HSBC's descriptions are,
+    # with no network, since the image has to hold the models already.
+    docker run --rm -i --network none "$image" python - <<'PY'
+import io
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+from finchie_parser.ocr import RapidOcr
+from finchie_parser.pdf import PdfDocument
+
+# Drawn at 3 pixels a point, so 9 pt text stays sharp, on a 4 x 1 inch page.
+lines = ["2026/12/12 STARBUCKS TAIPEI 1,234", "2026/12/13 AMAZON MARKETPLACE 56,789"]
+tops = [40, 100]
+page = Image.new("RGB", (864, 216), "white")
+draw = ImageDraw.Draw(page)
+for text, top in zip(lines, tops, strict=True):
+    draw.text((30, top), text, fill="black", font=ImageFont.load_default(size=27))
+pdf = io.BytesIO()
+page.save(pdf, "PDF", resolution=216)
+
+read = RapidOcr().read_column(PdfDocument("smoke.pdf", pdf.getvalue()), 0, 0, 288)
+if [line.text for line in read] != lines:
+    sys.exit(f"::error::parser: OCR read {[line.text for line in read]}, not {lines}")
+for line, top in zip(read, tops, strict=True):
+    if abs(line.top - top / 3) > 3:
+        sys.exit(f"::error::parser: OCR placed {line.text!r} {line.top:.1f} pt from the top, drawn at {top / 3:.1f}")
+PY
+    echo "parser: OCR reads a page of images, offline"
     ;;
   backend)
     # The backend applies migrations at startup and /healthz pings the database, so it needs a real one.
