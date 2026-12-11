@@ -6,14 +6,14 @@
 check.yml    push to main · workflow_call · workflow_dispatch → every check · coverage and test results to Codecov
 pr.yml       pull_request → check.yml · dependency review → auto-merge (Dependabot)
 release.yml  v* tag · workflow_call → check.yml → build each image per architecture, smoke-check → push to GHCR
-nightly.yml  01:00 Taipei · workflow_dispatch → next version, if any → release.yml → push the v* tag
+nightly.yml  00:23 Taipei · workflow_dispatch → next version, if any → release.yml → push the v* tag
 ```
 
 Each workflow's header comment says what it does and why; each check is a Task target, described in `task --list`. Coverage settings are in [`../../codecov.yml`](../../codecov.yml).
 
 ## Release
 
-Every night at 01:00 Taipei, `nightly.yml` releases `main` when what the images are built from changed since the last release, and pushes the tag once the release has passed. `.github/scripts/next-version.sh` picks the version: minor when one of those changes is a `feat`, patch otherwise. The homelab's Dependabot deploys new images at 02:00. To release at another time, or a major, push a tag: `git tag v2.0.0 && git push origin v2.0.0`. `.github/scripts/smoke.sh backend <image>` runs the release's smoke check on a local image. Deploy release tags (`2.0.0`, `2.0`) only: a failed release can leave `<version>-<arch>` tags behind.
+Every night at 00:23 Taipei, `nightly.yml` releases `main` when what the images are built from changed since the last release, and pushes the tag once the release has passed. `.github/scripts/next-version.sh` picks the version: minor when one of those changes is a `feat`, patch otherwise. The homelab's Dependabot deploys new images at 02:00. To release at another time, or a major, push a tag: `git tag v2.0.0 && git push origin v2.0.0`. `.github/scripts/smoke.sh backend <image>` runs the release's smoke check on a local image. Deploy release tags (`2.0.0`, `2.0`) only: a failed release can leave `<version>-<arch>` tags behind.
 
 ## Repository settings
 

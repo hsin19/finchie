@@ -1,13 +1,14 @@
 name: Nightly release
 
-# Every night at 01:00 in Taipei, release main if what the images are built from changed since the last
+# Every night at 00:23 in Taipei, release main if what the images are built from changed since the last
 # release: .github/scripts/next-version.sh says whether and which version. The homelab's Dependabot looks
 # for new images at 02:00 and deploys them. The tag is pushed only once release.yml has passed, so a
 # failed night leaves nothing behind and the next one tries the same version again. Tagging by hand still
 # releases through release.yml as before; a major is always tagged by hand.
 on:
   schedule:
-    - cron: '0 17 * * *' # 01:00 in Taipei (UTC+8)
+    # 00:23 in Taipei (UTC+8): off the hour, when GitHub delays scheduled runs the most.
+    - cron: '23 16 * * *'
   workflow_dispatch:
 
 permissions:
