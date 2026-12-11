@@ -77,6 +77,14 @@ tasks:
         .github/scripts/migrations.sh ${before:+--before} "$base" || status=1
         exit $status
 
+  compare:
+    desc: Parse every document of the deployment with AGAINST (default where this checkout, or REF, left origin/main; before a release, the deployed tag) and with this checkout (or REF), and diff what the API reads back; exits 1 on a difference (.github/scripts/compare.sh)
+    vars:
+      AGAINST: '{{.AGAINST | default ""}}'
+      REF: '{{.REF | default ""}}'
+    cmds:
+      - .github/scripts/compare.sh "{{.AGAINST}}" "{{.REF}}"
+
   adrs:
     desc: Fail when docs/adr/ breaks its numbering or README.md's list of ADRs leaves one out
     cmds:

@@ -20,8 +20,8 @@ Settings are `PARSER_*` environment variables, the fields of `src/finchie_parser
   row types not seen yet, category fallbacks) is fixed only once a real statement fails to reconcile or to parse,
   with that statement as the example: fix the parser, add a synthetic fixture test, see `task parser:test-real`
   still pass (`task parser:sync-real` fetches every statement the deployment parsed into `.local/statements/`),
-  and parse the statement again (`r` on its page). Raise a case up front only when it would change data without
-  failing reconciliation.
+  see `task compare` change that statement's documents and no others, and parse the statement again (`r` on its
+  page). Raise a case up front only when it would change data without failing reconciliation.
 
 ## Adding a parser
 
