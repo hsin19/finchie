@@ -11,8 +11,9 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-edi
 # pycountry's translations are 20 of its 21 MB, and the parsers only look codes up.
 RUN find .venv -path '*/site-packages/pycountry/locales' -type d -prune -exec rm -rf {} +
 
-# Load the OCR models now so a running container never downloads anything.
-RUN .venv/bin/python -c "from rapidocr import RapidOCR; RapidOCR()"
+# Load the OCR models now so a running container never downloads anything. Outside the parser, which turns
+# onnxruntime's telemetry off itself (ocr.py), so turned off here.
+RUN ORT_DISABLE_TELEMETRY=1 .venv/bin/python -c "from rapidocr import RapidOCR; RapidOCR()"
 
 
 FROM python:3.14-slim

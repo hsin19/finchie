@@ -1,5 +1,6 @@
 """OCR for text that a PDF only carries as images (HSBC transaction descriptions)."""
 
+import os
 import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -9,6 +10,11 @@ from opentelemetry import trace
 
 from finchie_parser.pdf import Document
 from finchie_parser.text import clean
+
+# onnxruntime, which runs the OCR models, reports usage to Microsoft and keeps a device ID and an event queue in
+# the home directory from the moment it is imported, unless this is set first. The parser makes no network calls
+# and keeps no state; conftest.py cannot see native code, so test_ocr.py checks this one.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
 
 @dataclass(frozen=True)
