@@ -1,6 +1,7 @@
 # Local development only. Production runs from the homelab repository's Compose file.
 #   docker compose up -d                       Postgres for `task backend:run`
 #   docker compose --profile app up --build    Postgres + parser + backend, as in production
+# The end-to-end tests start it too, with e2e/compose.yaml's changes on top.
 name: finchie
 
 services:
@@ -27,6 +28,11 @@ services:
     env_file:
       - path: .local/parser.env
         required: false
+    # The image's check, every second while it starts, so depends_on and up --wait wait no longer than they must.
+    # Compose takes start_interval only with a start_period.
+    healthcheck:
+      start_period: 30s
+      start_interval: 1s
 
   backend:
     profiles: [app]
@@ -41,6 +47,11 @@ services:
       BACKEND_LOG_FORMAT: text
     ports:
       - "127.0.0.1:8080:8080"
+    # The image's check, every second while it starts, so depends_on and up --wait wait no longer than they must.
+    # Compose takes start_interval only with a start_period.
+    healthcheck:
+      start_period: 30s
+      start_interval: 1s
     depends_on:
       postgres:
         condition: service_healthy

@@ -1,0 +1,36 @@
+# The end-to-end tests' changes to the repository's compose.yaml, which they start with this file on top
+# (tests/stack.py): a database for one run, synthetic settings, the images built from this tree or those
+# E2E_PARSER_IMAGE and E2E_BACKEND_IMAGE name, and nothing that reaches past the stack.
+name: finchie-e2e
+
+services:
+  postgres:
+    # Gone with its container, and off the host's ports, where a local one may listen.
+    volumes: !reset []
+    ports: !reset []
+    tmpfs:
+      - /var/lib/postgresql
+
+  parser:
+    image: ${E2E_PARSER_IMAGE:-finchie-parser:e2e}
+    profiles: !reset []
+    # Never the owner's details in .local/parser.env.
+    env_file: !reset []
+    environment:
+      PARSER_TOKEN: e2e
+      # The synthetic national ID (ADR 0006) the test statements' PDFs open with (tests/statements.py).
+      PARSER_IDENTITY__NATIONAL_ID: A123456789
+
+  backend:
+    image: ${E2E_BACKEND_IMAGE:-finchie-backend:e2e}
+    profiles: !reset []
+    environment:
+      BACKEND_PARSER_TOKEN: e2e
+      # Nothing past the stack, through a proxy that refuses: rates, quotes, and pushes would make a run
+      # depend on the day and the network.
+      HTTP_PROXY: http://127.0.0.1:9
+      HTTPS_PROXY: http://127.0.0.1:9
+      NO_PROXY: parser,postgres
+    # Any free port: a local stack may hold 8080.
+    ports: !override
+      - "127.0.0.1::8080"

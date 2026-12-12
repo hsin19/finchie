@@ -8,6 +8,7 @@ updates:
   - package-ecosystem: "uv"
     directories:
       - "/apps/*"
+      - "/e2e"
     schedule:
       interval: "weekly"
     cooldown:
@@ -178,8 +179,8 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
-    # No workflow starts compose.yaml (local development only), so a green PR says nothing about its new
-    # images. Left for a human.
+    # Its Postgres moves with the one the backend's tests and smoke.sh pin, though the end-to-end tests start
+    # compose.yaml. Left for a human.
     groups:
       compose-manual:
         patterns:

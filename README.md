@@ -23,6 +23,7 @@ A self-hosted personal finance platform. It turns bank and credit card statement
 | Path | What it is |
 |---|---|
 | [`proto/`](proto/) | gRPC contracts, managed with buf. Generated code is committed inside each app. |
+| [`e2e/`](e2e/) | Python. End-to-end tests: both images built from the tree, started with Postgres, and driven through the API with synthetic statements. |
 | [`.agents/skills/`](.agents/skills/) | Agent skills: [`finchie`](.agents/skills/finchie/SKILL.md) teaches an agent the CLI and the ledger's pitfalls. Agents in this repository find it (`.claude/skills` links here for Claude Code); elsewhere, install it with `npx skills add hsin19/finchie --skill finchie -g`. |
 
 Design decisions and their reasons are in [`docs/adr/`](docs/adr/): 0001 rewrite as V2, 0002 architecture, 0003 tech stack, 0004 money and dates, 0005 ingestion pipeline, 0006 test data, 0007 web app, 0008 authentication, 0009 transaction parents, 0010 mail ingestion, 0011 telemetry, 0012 reading documents, 0013 accounts, 0014 recognizing statements, 0015 exchange rates, 0016 transfer links, 0017 securities accounts, 0018 exchange accounts, 0019 points, 0020 units and prices, 0021 statements as account reports, 0022 liability accounts, 0023 net worth over time, 0024 browser telemetry, 0025 backup and restore, 0026 finer reports of an account. Flaws known and left unfixed on purpose are in [`docs/known-issues.md`](docs/known-issues.md).
@@ -64,7 +65,7 @@ Prerequisites: Go 1.27+, [uv](https://docs.astral.sh/uv/), Node 26 and pnpm, [Ta
 ```sh
 task --list              # everything you can run
 task web:install         # web dependencies
-task check               # what CI runs: proto checks, lint, tests, and the web build
+task check               # what CI runs: proto checks, lint, tests, the web build, and e2e (needs docker buildx)
 docker compose up -d     # local Postgres
 task parser:run          # gRPC on :50051
 task backend:web         # build the web app into the backend (optional for API-only work)

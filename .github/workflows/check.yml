@@ -250,6 +250,37 @@ jobs:
           flags: cli
           disable_search: true
 
+  e2e:
+    name: End to end
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: e2e/uv.lock
+
+      - name: Setup Task
+        uses: go-task/setup-task@v2
+
+      - name: Install
+        id: install
+        run: task e2e:install
+
+      # One step per check, gated on `!cancelled()`, so a single run reports every failure.
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: task e2e:lint
+
+      # Builds both images from this commit and starts them with Postgres (compose.yaml, e2e/compose.yaml on top).
+      - name: Tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: task e2e:test
+
   backend:
     name: Backend
     runs-on: ubuntu-24.04

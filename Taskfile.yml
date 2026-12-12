@@ -19,6 +19,9 @@ includes:
   cli:
     taskfile: apps/cli/Taskfile.yml
     dir: apps/cli
+  e2e:
+    taskfile: e2e/Taskfile.yml
+    dir: e2e
 
 tasks:
   proto:
@@ -115,6 +118,7 @@ tasks:
       - task: web:check
       - task: mailbox:check
       - task: cli:check
+      - task: e2e:check
       - task: shellcheck
       - task: scripts
       - task: private
