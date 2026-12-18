@@ -3,6 +3,9 @@
 # than one per dependency; a dependency in a -manual group has a security group of its own, listed first
 # (Dependabot puts a dependency in the first group it matches), or its security update would merge itself.
 # Docker images have no advisories, so the image groups need none.
+#
+# Schedules are staggered across days so updates from different ecosystems do not land at once: when one
+# merges, non-conflicting PRs fall back to `@dependabot rebase`, which Dependabot sometimes ignores.
 version: 2
 updates:
   - package-ecosystem: "uv"
@@ -11,6 +14,7 @@ updates:
       - "/e2e"
     schedule:
       interval: "weekly"
+      day: "monday"
     cooldown:
       default-days: 7
     commit-message:
@@ -43,6 +47,7 @@ updates:
       - "/apps/*"
     schedule:
       interval: "weekly"
+      day: "tuesday"
     cooldown:
       default-days: 7
     commit-message:
@@ -73,6 +78,7 @@ updates:
     directory: "/apps/mailbox"
     schedule:
       interval: "weekly"
+      day: "wednesday"
     cooldown:
       default-days: 7
     commit-message:
@@ -98,6 +104,7 @@ updates:
     directory: "/apps/web"
     schedule:
       interval: "weekly"
+      day: "thursday"
     cooldown:
       default-days: 7
     commit-message:
@@ -154,6 +161,7 @@ updates:
       - "/apps/*"
     schedule:
       interval: "weekly"
+      day: "friday"
     cooldown:
       default-days: 7
     commit-message:
@@ -174,6 +182,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "saturday"
     cooldown:
       default-days: 7
     commit-message:
@@ -190,6 +199,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "sunday"
     cooldown:
       default-days: 7
     commit-message:
