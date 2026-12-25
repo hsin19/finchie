@@ -6,6 +6,7 @@ import {
     defineConfig,
 } from "vite-plus";
 import { homeScreenIcons } from "./icons.js";
+import { fmt } from "./vite.shared.ts";
 
 export default defineConfig({
     plugins: [
@@ -32,6 +33,8 @@ export default defineConfig({
     },
     // `vp check` would lint with Oxlint, which cannot read a component's template: ESLint does (eslint.config.js).
     check: { lint: false },
+    // `task web:generate` writes the API's types, and CI compares them with what it writes.
+    fmt: { ...fmt, svelte: true, ignorePatterns: ["src/lib/api/schema.d.ts"] },
     test: {
         expect: { requireAssertions: true },
         include: ["src/**/*.{test,spec}.ts"],

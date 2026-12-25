@@ -122,7 +122,7 @@ function statementLabel(statementId: number) {
         <dt class="text-mute">{t.accountKind === "credit_card" ? "card" : "account"}</dt>
         <dd class="m-0">
             {#if t.accountId !== undefined}
-                <a href={resolve("/accounts/[id]", { id: String(t.accountId) })}>{institution(t.institution).name} {t.accountKind === "credit_card" ? cardLabel(t.institution, t.cardLast4) : (t.accountName ?? "")}</a>
+                <a href={resolve("/accounts/[id]", { id: String(t.accountId) })}>{`${institution(t.institution).name} ${t.accountKind === "credit_card" ? cardLabel(t.institution, t.cardLast4) : (t.accountName ?? "")}`}</a>
             {:else}
                 {institution(t.institution).name} {cardLabel(t.institution, t.cardLast4)}
             {/if}

@@ -133,7 +133,7 @@ onKeys("document", {
                 <dd class="m-0 text-dim">{email.date ? shortDateTime(email.date) : "—"}</dd>
             {/if}
             <dt class="text-mute">document</dt>
-            <dd class="m-0 min-w-0 truncate">#{doc.id} {doc.filename} · {formatBytes(doc.sizeBytes)}</dd>
+            <dd class="m-0 min-w-0 truncate">{`#${doc.id} ${doc.filename}`} · {formatBytes(doc.sizeBytes)}</dd>
             <dt class="text-mute">received</dt>
             <dd class="m-0 text-dim">{shortDateTime(doc.receivedAt)}</dd>
         </dl>
@@ -149,8 +149,9 @@ onKeys("document", {
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-rule py-2 first-of-type:border-t-0">
                 <!-- A file's key where there is a keyboard; on a phone, nothing to press, so no column for it. -->
                 <span class="hidden w-[3ch] text-accent md:inline">{file.index < 9 ? `[${file.index + 1}]` : ""}</span>
-                <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an API URL, not a route -->
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- an API URL, not a route -->
                 <a href={previewFileUrl(doc.id, file.index)} target="_blank" rel="noreferrer" data-sveltekit-reload class="min-w-0 grow break-all text-ink hover:text-accent">{file.filename}</a>
+                <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <span class="text-[12px] {file.locked ? 'text-neg' : 'text-mute'}">
                     {#if file.primary}<Key hint="f" icon={FileText} /> 帳單 ·{/if}
                     {formatBytes(file.sizeBytes)} · {file.contentType !== "application/pdf" ? "下載" : file.locked ? "需要密碼" : "免密碼"}

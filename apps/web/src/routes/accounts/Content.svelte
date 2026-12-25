@@ -32,6 +32,7 @@ import {
     sign,
 } from "#lib/money.js";
 import { overdueBehind } from "#lib/networth.js";
+import { named } from "#lib/notices.js";
 import type { Shown } from "#lib/stream.svelte.js";
 import { goto } from "$app/navigation";
 import { resolve } from "$app/paths";
@@ -137,7 +138,7 @@ function href(account: Account) {
         <ul class="mt-1.5">
             {#each gapped as account (account.id)}
                 <li>
-                    <a href={href(account)}>{institution(account.institution).name} {accountName(account)} {shownNumber(account)}</a>
+                    <a href={href(account)}>{named(account)} {shownNumber(account)}</a>
                     <span class="text-mute">· {account.gaps.length} 段</span>
                 </li>
             {/each}
@@ -173,7 +174,7 @@ function href(account: Account) {
     {#if overdue.length > 0}
         <div class="text-[12px] text-mute">
             {overdue.length} 個帳戶太久沒更新，淨額用的是它們最後一次的餘額 ·
-            {#each overdue as account, i (account.id)}{i > 0 ? "、" : ""}<a href={href(account)} class="text-accent hover:text-accent-soft">{institution(account.institution).name} {accountName(account)}</a>{/each}
+            {#each overdue as account, i (account.id)}{i > 0 ? "、" : ""}<a href={href(account)} class="text-accent hover:text-accent-soft">{named(account)}</a>{/each}
         </div>
     {/if}
 </section>

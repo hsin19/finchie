@@ -44,7 +44,7 @@ describe("the web app manifest", () => {
 
 describe("the page's head", () => {
     it("fetches the manifest with cookies, or Cloudflare Access answers with its login page", () => {
-        expect(html).toMatch(/<link rel="manifest" href="%sveltekit\.assets%\/manifest\.json" crossorigin="use-credentials" \/>/);
+        expect(html).toMatch(/<link\s+rel="manifest"\s+href="%sveltekit\.assets%\/manifest\.json"\s+crossorigin="use-credentials"\s*\/>/);
     });
 
     it("names the Apple touch icon the build makes", async () => {

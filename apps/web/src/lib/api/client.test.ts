@@ -31,8 +31,10 @@ function requests(): unknown[] {
     return [
         // @ts-expect-error a query parameter the API does not have (it is `query`), among ones it has
         client.GET("/api/transactions", { params: { query: { q: "rent", limit: 0 } } }),
-        // @ts-expect-error a body field the API does not have
-        client.POST("/api/payees", { body: { counterparty: "00442168037069", name: "房東", note: "rent" } }),
+        client.POST("/api/payees", {
+            // @ts-expect-error a body field the API does not have
+            body: { counterparty: "00442168037069", name: "房東", note: "rent" },
+        }),
         // @ts-expect-error the path's own parameter is required
         client.GET("/api/accounts/{id}"),
         client.GET("/api/transactions", { params: { query: { query: "rent", limit: 0 } } }),

@@ -197,7 +197,7 @@ const shown = $derived(items.filter(d => !sessionIds.has(d.id)).map(d => live.ge
             <div class="flex flex-wrap items-start gap-x-3 gap-y-1 border-t border-rule py-2.5">
                 <Tag status={state} />
                 <div class="flex min-w-0 grow basis-[20rem] flex-col gap-0.5">
-                    <a href={resolve("/documents/[id]", { id: String(doc.id) })} class="truncate text-ink hover:text-accent">#{doc.id} {doc.filename}</a>
+                    <a href={resolve("/documents/[id]", { id: String(doc.id) })} class="truncate text-ink hover:text-accent">{`#${doc.id} ${doc.filename}`}</a>
                     <!-- What needs doing is read in full; what does not (skipped, duplicate) keeps to a line. -->
                     <span class="text-[12px] {r.tone === 'neg' ? 'break-words text-neg' : r.tone === 'dim' ? 'truncate text-mute' : 'text-dim'}" title={r.tone === "dim" ? r.text : undefined}>
                         {r.text}

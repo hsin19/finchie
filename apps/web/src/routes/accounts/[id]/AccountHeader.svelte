@@ -1,6 +1,5 @@
 <script lang="ts">
 import {
-    accountName,
     type AccountPage,
     describePrice,
     holdingsByWorth,
@@ -14,6 +13,7 @@ import {
     formatAmount,
     sign,
 } from "#lib/money.js";
+import { named } from "#lib/notices.js";
 import { resolve } from "$app/paths";
 import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import AccountNames from "./AccountNames.svelte";
@@ -33,7 +33,7 @@ let editing = $state(false);
 <section class="panel px-3.5 py-2.5">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h1 class="text-[16px] font-bold">
-            {bank.name} {accountName(account)}
+            {named(account)}
             {#if shownNumber(account)}<span class="font-normal text-mute">{shownNumber(account)}</span>{/if}
         </h1>
         <span class="flex gap-3 text-[12px]">

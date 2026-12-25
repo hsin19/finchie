@@ -352,12 +352,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
 
-      - name: Cache dprint plugins
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/dprint
-          key: dprint-${{ runner.os }}-${{ hashFiles('apps/web/dprint.jsonc') }}
-
       - name: Setup Task
         uses: go-task/setup-task@v2
 
@@ -421,12 +415,6 @@ jobs:
           node-version-file: apps/mailbox/.node-version
           cache: pnpm
           cache-dependency-path: apps/mailbox/pnpm-lock.yaml
-
-      - name: Cache dprint plugins
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/dprint
-          key: dprint-${{ runner.os }}-${{ hashFiles('apps/mailbox/dprint.jsonc') }}
 
       - name: Setup Task
         uses: go-task/setup-task@v2

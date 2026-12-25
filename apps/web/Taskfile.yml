@@ -16,7 +16,7 @@ tasks:
       - pnpm run format
 
   lint:
-    desc: dprint, ESLint, and svelte-check
+    desc: Oxfmt, ESLint, and svelte-check
     cmds:
       - pnpm run format:check
       - pnpm run lint
