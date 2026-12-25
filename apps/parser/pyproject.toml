@@ -71,6 +71,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.mypy]
 strict = true
+enable_error_code = ["exhaustive-match", "ignore-without-code", "unused-awaitable"]
 plugins = ["pydantic.mypy"]
 files = ["src/finchie_parser", "tests"]
 mypy_path = ["src", "tests"]

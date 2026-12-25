@@ -2,6 +2,7 @@ version: '3'
 
 vars:
   BUF: go run github.com/bufbuild/buf/cmd/buf@v1.75.0
+  LINT_REPO: uvx --quiet --from git+https://github.com/hsin19/actions@9958a7e0bc0fdb651f24c72d1802c6df66f02a5c lint-repo
 
 includes:
   backend:
@@ -108,10 +109,10 @@ tasks:
     cmds:
       - .github/scripts/parity.sh
 
-  shellcheck:
-    desc: Lint the repository's shell scripts
+  repo:
+    desc: The checks all my repositories share (hsin19/actions), for shell scripts, workflows, documents, and settings
     cmds:
-      - shellcheck .github/scripts/*.sh apps/parser/scripts/*.sh
+      - '{{.LINT_REPO}}'
 
   scripts:
     desc: Run the tests of .github/scripts (<script>-test.sh) on scratch repositories
@@ -128,6 +129,7 @@ tasks:
       - task: mailbox:fix
       - task: cli:fix
       - task: e2e:fix
+      - '{{.LINT_REPO}} --fix'
 
   check:
     desc: Everything CI runs
@@ -140,7 +142,7 @@ tasks:
       - task: mailbox:check
       - task: cli:check
       - task: e2e:check
-      - task: shellcheck
+      - task: repo
       - task: scripts
       - task: private
       - task: adrs

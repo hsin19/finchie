@@ -60,7 +60,8 @@ def _wire(value: Any) -> Any:
             return _fill(pb.Check(balanced=value.balanced), value)
         case _ if is_dataclass(value):
             return _fill(getattr(pb, type(value).__name__)(), value)
-    return value
+        case _:
+            return value
 
 
 def _lapse_rule(rule: LapseRule) -> pb.LapseRule:

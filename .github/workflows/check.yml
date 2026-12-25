@@ -466,9 +466,14 @@ jobs:
       - name: Setup Task
         uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
 
-      # shellcheck ships with the ubuntu runner image.
-      - name: ShellCheck
-        run: task shellcheck
+      # There is no uv.lock for lint-repo here to cache by.
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      - name: Shell scripts, workflows, documents, and shared settings
+        run: task repo
 
       - name: Script tests
         if: ${{ !cancelled() }}

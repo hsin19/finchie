@@ -129,7 +129,7 @@ PY
             "$image" >/dev/null
         wait_for "/healthz answers ok" curl -fsS http://127.0.0.1:8080/healthz
         # Any app route gets the embedded web app's shell, which loads its scripts from /_app/.
-        if ! curl -fsS http://127.0.0.1:8080/statements | grep -q '/_app/immutable/'; then
+        if ! grep -q '/_app/immutable/' <<<"$(curl -fsS http://127.0.0.1:8080/statements)"; then
             echo "::error::backend: the web app is not embedded (no /_app/ scripts in the page)"
             exit 1
         fi
