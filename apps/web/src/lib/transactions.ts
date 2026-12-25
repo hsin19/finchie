@@ -57,8 +57,9 @@ export function rate(t: Pick<Transaction, "amount" | "originalAmount" | "origina
 export function byDay<T extends Pick<Transaction, "transactionDate">>(items: readonly T[]): { date: string; items: T[]; }[] {
     const groups: { date: string; items: T[]; }[] = [];
     for (const t of items) {
-        if (groups.at(-1)?.date !== t.transactionDate) groups.push({ date: t.transactionDate, items: [] });
-        groups.at(-1)!.items.push(t);
+        const last = groups.at(-1);
+        if (last?.date === t.transactionDate) last.items.push(t);
+        else groups.push({ date: t.transactionDate, items: [t] });
     }
     return groups;
 }

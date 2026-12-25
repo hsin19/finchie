@@ -3,7 +3,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import {
     accountPage,
     accountsHref,
@@ -185,9 +185,9 @@ describe("accountPage", () => {
         expect(accountPage({ kind: "securities", institution: "skis" })).toMatchObject({ headline: "worth", positions: true, lines: { trade: true } });
         // Its lines are the money it took from a bank or gave one (ADR 0018).
         expect(accountPage({ kind: "exchange", institution: "max" })).toMatchObject({ headline: "worth", holdings: true, lines: { trade: false }, history: "days" });
-        expect(accountPage({ kind: "points", institution: "esun" })).toMatchObject({ expiring: true, gaps: expect.stringContaining("過期") });
+        expect(accountPage({ kind: "points", institution: "esun" })).toMatchObject({ expiring: true, gaps: expect.stringContaining("過期") as unknown });
         // A card account's bill lines, and why its balances are not joined up.
-        expect(accountPage({ kind: "credit_card", institution: "hsbc" })).toMatchObject({ lines: { trade: false }, form: false, unchecked: expect.stringContaining("每期帳單") });
+        expect(accountPage({ kind: "credit_card", institution: "hsbc" })).toMatchObject({ lines: { trade: false }, form: false, unchecked: expect.stringContaining("每期帳單") as unknown });
     });
 
     it("gives an account the owner keeps, a loan's principal among them, a form and no lines", () => {

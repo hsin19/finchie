@@ -51,6 +51,7 @@ export function readFilters(params: ReadonlyURLSearchParams): Filters {
     const closing = params.get("closing");
     // ?card=: a bank ("hsbc") or one of its cards ("hsbc:4417").
     const [institution = "", card = ""] = (params.get("card") ?? "").split(":");
+    const account = params.get("account") ?? "";
     const sort = params.get("sort");
     return {
         period: m === "all" ? "all" : isMonth(m) ? m : undefined,
@@ -58,7 +59,7 @@ export function readFilters(params: ReadonlyURLSearchParams): Filters {
         kinds: params.getAll("kind").filter(isKind),
         institution,
         card,
-        account: /^\d+$/.test(params.get("account") ?? "") ? params.get("account")! : "",
+        account: /^\d+$/.test(account) ? account : "",
         q: params.get("q") ?? "",
         overseas: params.get("overseas") === "1",
         hideTransfers: params.getAll("hide").includes("transfers"),

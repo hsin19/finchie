@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import type {
     KindTotal,
     Transaction,
@@ -54,7 +54,7 @@ describe("bills", () => {
                 { institution: "esun", amount: "300.5" },
             ],
         });
-        expect(november.parts).toEqual([{ institution: "hsbc", amount: "1200" }]);
+        expect(november!.parts).toEqual([{ institution: "hsbc", amount: "1200" }]);
         expect(december).toEqual({ month: "2026-12", total: "0", parts: [] });
     });
 

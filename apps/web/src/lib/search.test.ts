@@ -6,7 +6,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import {
     focusSearch,
     Search,
@@ -27,7 +27,11 @@ function box(url = "") {
             asked = q;
         },
     });
-    return { search, sent, settle: (q: string) => ((asked = q), search.landed(q)) };
+    const settle = (q: string) => {
+        asked = q;
+        search.landed(q);
+    };
+    return { search, sent, settle };
 }
 
 function type(search: Search, text: string) {
@@ -59,7 +63,7 @@ describe("Search", () => {
         type(search, "ub");
         vi.advanceTimersByTime(250);
         type(search, "uber");
-        settle(sent[0]);
+        settle(sent[0]!);
         expect(search.value).toBe("uber");
         vi.advanceTimersByTime(250);
         expect(sent).toEqual(["ub", "uber"]);

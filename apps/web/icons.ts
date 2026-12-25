@@ -5,7 +5,7 @@
 import { instructions } from "@vite-pwa/assets-generator/api/instructions";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import type { Plugin } from "vite";
+import type { Plugin } from "vite-plus";
 
 const source = fileURLToPath(new URL("./src/icon.svg", import.meta.url));
 
@@ -47,7 +47,10 @@ export function homeScreenIcons(): Plugin {
             server.middlewares.use((req, res, next) => {
                 void (async () => {
                     const icon = (await byPath()).get(req.url?.split("?")[0] ?? "");
-                    if (!icon) return next();
+                    if (!icon) {
+                        next();
+                        return;
+                    }
                     res.setHeader("Content-Type", icon.mimeType);
                     res.end(await icon.buffer());
                 })().catch(next);

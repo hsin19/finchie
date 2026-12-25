@@ -123,7 +123,9 @@ $effect(() => {
 });
 
 function watchEnd(node: HTMLElement) {
-    const observer = new IntersectionObserver(([entry]) => (nearEnd = entry.isIntersecting), { rootMargin: "0px 0px 600px 0px" });
+    const observer = new IntersectionObserver(([entry]) => {
+        if (entry) nearEnd = entry.isIntersecting;
+    }, { rootMargin: "0px 0px 600px 0px" });
     observer.observe(node);
     return () => {
         observer.disconnect();

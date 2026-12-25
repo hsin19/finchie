@@ -19,7 +19,8 @@
     "indentWidth": 2,
     "quotes": "preferSingle"
   },
-  "excludes": ["pnpm-lock.yaml"],
+  // vite.shared.ts is formatted already: the same file, byte for byte, in every repository that has it.
+  "excludes": ["pnpm-lock.yaml", "vite.shared.ts"],
   "plugins": [
     "https://plugins.dprint.dev/typescript-0.96.1.wasm",
     "https://plugins.dprint.dev/json-0.21.3.wasm",

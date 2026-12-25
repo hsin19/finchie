@@ -1,7 +1,7 @@
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import { wholeNumber } from "./numbers.js";
 
 it("reads digits as the number they write", () => {

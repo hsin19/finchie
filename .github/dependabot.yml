@@ -84,13 +84,24 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
-    ignore:
-      # typescript-eslint needs TypeScript 6 (peer <6.1.0; TypeScript 7 has no compiler API before 7.1). In
-      # the one group below, a TypeScript 7 bump would fail lint and hold every other mailbox update back.
-      # Lift once typescript-eslint supports TypeScript 7 (typescript-eslint#10940).
-      - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
     groups:
+      # A Vite+ release is tied to one version of Vite (its own build of it, vite-plus-core) and of Vitest, while
+      # Dependabot takes the newest of each. src/toolchain.test.ts fails on any other and says how to move them.
+      vite-plus-manual:
+        patterns:
+          - "vite-plus"
+          - "vite"
+          - "@voidzero-dev/*"
+          - "vitest"
+          - "@vitest/*"
+      vite-plus-security-manual:
+        applies-to: security-updates
+        patterns:
+          - "vite-plus"
+          - "vite"
+          - "@voidzero-dev/*"
+          - "vitest"
+          - "@vitest/*"
       # Deployed by hand (ADR 0010): a merged bump reaches Cloudflare at the next `task mailbox:deploy`.
       mailbox:
         patterns:
@@ -128,9 +139,20 @@ updates:
           - "svelte"
           - "svelte-*"
           - "@sveltejs/*"
-      vite:
+      # Tied to one another, as in apps/mailbox.
+      vite-plus-manual:
         patterns:
+          - "vite-plus"
           - "vite"
+          - "@voidzero-dev/*"
+          - "vitest"
+          - "@vitest/*"
+      vite-plus-security-manual:
+        applies-to: security-updates
+        patterns:
+          - "vite-plus"
+          - "vite"
+          - "@voidzero-dev/*"
           - "vitest"
           - "@vitest/*"
       tailwind:

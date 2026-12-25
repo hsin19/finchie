@@ -16,6 +16,9 @@ import type { PageLoad } from "./$types";
 export const load = (async ({ fetch, depends }) => {
     const client = ledgerApi({ fetch, depends });
     const months = cashflowMonths(thisMonth());
+    const oldest = months[0];
+    const newest = months.at(-1);
+    if (!oldest || !newest) throw new Error("expected at least one month of cash flow to ask for");
     const content = (async () => {
         const [accounts, netWorth, history, cashflow] = await Promise.all([
             client.GET("/api/accounts"),
@@ -24,7 +27,7 @@ export const load = (async ({ fetch, depends }) => {
             client.GET("/api/net-worth/history", { params: { query: trendQuery(today(), 2) } }),
             // The year's totals only (limit 0), as the backend adds them up, split by month.
             client.GET("/api/transactions", {
-                params: { query: { from: monthRange(months[0]).from, to: monthRange(months.at(-1)!).to, limit: 0, byMonth: true } },
+                params: { query: { from: monthRange(oldest).from, to: monthRange(newest).to, limit: 0, byMonth: true } },
             }),
         ]);
         return {

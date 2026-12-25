@@ -66,7 +66,8 @@ async function receive(message: ForwardableEmailMessage, env: Env): Promise<void
 export default {
     async email(message, env): Promise<void> {
         // What Email Routing does with a Worker that throws is not documented: reject instead, so
-        // the sender (Gmail, for forwarded mail) gets a bounce either way.
+        // the sender (Gmail, for forwarded mail) gets a bounce either way. A promise nobody awaits
+        // escapes this try: its failure rejects nothing, and the mail is lost without a bounce.
         try {
             await receive(message, env);
         } catch (error) {

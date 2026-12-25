@@ -4,7 +4,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import worker, { type Env } from "./index";
 
 const env: Env = {
@@ -27,7 +27,7 @@ interface Mail {
 
 /** Runs the Worker on one mail, by default the owner's, and says what it did with it. */
 async function receive(mail: Mail = {}) {
-    const fetch = vi.fn<(url: URL, init: RequestInit) => Promise<Response>>(mail.fetch ?? (async () => new Response("{}", { status: 201 })));
+    const fetch = vi.fn<(url: URL, init: RequestInit) => Promise<Response>>(mail.fetch ?? (() => Promise.resolve(new Response("{}", { status: 201 }))));
     vi.stubGlobal("fetch", fetch);
     const sent = { fetch, rejected: undefined as string | undefined, forwardedTo: undefined as string | undefined };
     const message = {
@@ -39,8 +39,9 @@ async function receive(mail: Mail = {}) {
         setReject(reason: string) {
             sent.rejected = reason;
         },
-        forward: mail.forward ?? (async (to: string) => {
+        forward: mail.forward ?? ((to: string) => {
             sent.forwardedTo = to;
+            return Promise.resolve();
         }),
         async reply() {},
     };
@@ -97,7 +98,7 @@ describe("mailbox", () => {
     });
 
     it.each<[string, Mail, RegExp]>([
-        ["Finchie does not take it, so the owner knows", { fetch: async () => new Response("", { status: 302 }) }, /HTTP 302.*upload it by hand/],
+        ["Finchie does not take it, so the owner knows", { fetch: () => Promise.resolve(new Response("", { status: 302 })) }, /HTTP 302.*upload it by hand/],
         ["Finchie cannot be reached", { fetch: () => Promise.reject(new Error("connection refused")) }, /could not reach Finchie/],
         ["something unexpected fails", { from: "forwarding-noreply@google.com", headers: { from: "forwarding-noreply@google.com" }, forward: () => Promise.reject(new Error("destination not verified")) }, /failed to handle this mail/],
         ["its settings are not in place yet", { env: { ...env, ACCESS_CLIENT_SECRET: undefined } }, /not set up/],

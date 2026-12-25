@@ -17,8 +17,7 @@ export function monthOf(date: string): Month {
 }
 
 export function shiftMonth(month: Month, delta: number): Month {
-    const [year, m] = month.split("-").map(Number);
-    const shifted = new Date(Date.UTC(year, m - 1 + delta, 1));
+    const shifted = new Date(Date.UTC(wholeNumber(month.slice(0, 4)), wholeNumber(month.slice(5, 7)) - 1 + delta, 1));
     return shifted.toISOString().slice(0, 7) as Month;
 }
 
@@ -63,7 +62,9 @@ export function daysSince(day: string, today: string): number {
 }
 
 export function weekday(date: string): string {
-    return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+    const name = WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
+    if (name === undefined) throw new Error(`not a date: ${JSON.stringify(date)}`);
+    return name;
 }
 
 /** The owner's day, wherever the browser is (ADR 0004). */

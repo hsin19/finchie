@@ -10,7 +10,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import { icons } from "../../icons.js";
 
 const root = new URL("../../", import.meta.url);

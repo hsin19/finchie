@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import { QueryRequests } from "./requests.svelte";
 
 describe("query requests", () => {

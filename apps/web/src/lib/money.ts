@@ -7,9 +7,8 @@ interface Fixed {
 }
 
 function parse(value: string): Fixed {
-    const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
-    if (!match) throw new Error(`not a decimal amount: ${JSON.stringify(value)}`);
-    const [, sign, whole, fraction = ""] = match;
+    const [, sign, whole, fraction = ""] = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(value.trim()) ?? [];
+    if (whole === undefined) throw new Error(`not a decimal amount: ${JSON.stringify(value)}`);
     const units = BigInt(whole + fraction);
     return { units: sign === "-" ? -units : units, scale: fraction.length };
 }
@@ -20,10 +19,16 @@ function rescale(value: Fixed, scale: number): bigint {
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
 
-function render({ units, scale }: Fixed): string {
-    const digits = abs(units).toString().padStart(scale + 1, "0");
-    const fraction = scale > 0 ? `.${digits.slice(-scale)}` : "";
-    return `${units < 0n ? "-" : ""}${digits.slice(0, digits.length - scale)}${fraction}`;
+/** The digits before and after the decimal point, without the sign; none after it at scale 0. */
+function digits({ units, scale }: Fixed): { whole: string; fraction: string; } {
+    const all = abs(units).toString().padStart(scale + 1, "0");
+    const point = all.length - scale;
+    return { whole: all.slice(0, point), fraction: all.slice(point) };
+}
+
+function render(value: Fixed): string {
+    const { whole, fraction } = digits(value);
+    return `${value.units < 0n ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
 }
 
 export function sum(values: Iterable<string>): string {
@@ -110,9 +115,9 @@ export function approx(value: string): number {
  * "23104" → "23,104", "-35.5" → "-35.50", "780.00" → "780". `signed` adds "+" to positive amounts.
  */
 export function formatAmount(value: string, { signed = false } = {}): string {
-    const { units, scale } = parse(value);
-    const [whole, fraction = ""] = render({ units: abs(units), scale }).split(".");
+    const amount = parse(value);
+    const { whole, fraction } = digits(amount);
     const cents = fraction.replace(/0+$/, "");
-    const prefix = units < 0n ? "-" : signed && units > 0n ? "+" : "";
+    const prefix = amount.units < 0n ? "-" : signed && amount.units > 0n ? "+" : "";
     return `${prefix}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${cents ? `.${cents.padEnd(2, "0")}` : ""}`;
 }

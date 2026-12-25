@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import {
     configDefaults,
     defineConfig,
-} from "vitest/config";
+} from "vite-plus";
 import { homeScreenIcons } from "./icons.js";
 
 export default defineConfig({
@@ -30,6 +30,8 @@ export default defineConfig({
         // `task backend:run` listens on :8080.
         proxy: { "/api": "http://localhost:8080" },
     },
+    // `vp check` would lint with Oxlint, which cannot read a component's template: ESLint does (eslint.config.js).
+    check: { lint: false },
     test: {
         expect: { requireAssertions: true },
         include: ["src/**/*.{test,spec}.ts"],

@@ -46,6 +46,9 @@ export const notificationKinds: readonly NotificationKind[] = ["shortfall", "doc
 
 const accountHref = (a: Pick<NotifiedAccount, "id">) => resolve("/accounts/[id]", { id: String(a.id) });
 
+/** A notification about an account, as every kind but a document's is. */
+type AccountNotification = Notification & { account: NotifiedAccount; };
+
 /** Whether a notification still needs the owner: open, and not handled. */
 export const pending = (n: Notification) => !n.resolvedAt && !n.handledAt;
 
@@ -67,11 +70,15 @@ export function needs({ notifications, accounts, today, base }: {
     base: string;
 }): Need[] {
     const open = notifications.filter(pending);
-    const of = (kind: NotificationKind) => open.filter(n => n.kind === kind && (kind === "document" || n.account));
+    const of = (kind: NotificationKind) => open.filter((n): n is AccountNotification => n.kind === kind && !!n.account);
     const ids = (ns: readonly Notification[]) => ns.map(n => n.id);
-    const each = (ns: readonly Notification[]): NeedName[] => ns.map(n => ({ text: `${named(n.account!)} ${describe(n, today, base)}`, href: accountHref(n.account!), ids: [n.id] }));
-    const accountsOf = (ns: readonly Notification[]) => [...new Map(ns.map(n => [n.account!.id, n.account!])).values()];
-    const [short, documents, gaps, overdue, lapsing] = (["shortfall", "document", "gap", "overdue", "lapsing"] as const).map(of);
+    const each = (ns: readonly AccountNotification[]): NeedName[] => ns.map(n => ({ text: `${named(n.account)} ${describe(n, today, base)}`, href: accountHref(n.account), ids: [n.id] }));
+    const accountsOf = (ns: readonly AccountNotification[]) => [...new Map(ns.map(n => [n.account.id, n.account])).values()];
+    const short = of("shortfall");
+    const documents = open.filter(n => n.kind === "document");
+    const gaps = of("gap");
+    const overdue = of("overdue");
+    const lapsing = of("lapsing");
     const review = documents.filter(n => n.document?.status === "needs_review").length;
     const failed = documents.length - review;
     const trouble = [review ? `${review} 份對不起來` : "", failed ? `${failed} 份解析失敗` : ""].filter(Boolean).join("、");
@@ -97,7 +104,7 @@ export function needs({ notifications, accounts, today, base }: {
             text: `${gapped.length} 個帳戶的餘額接不起來：多半是少了一期對帳單`,
             href: resolve("/accounts"),
             ids: ids(gaps),
-            names: gapped.map(a => ({ text: named(a), href: accountHref(a), ids: ids(gaps.filter(n => n.account!.id === a.id)) })),
+            names: gapped.map(a => ({ text: named(a), href: accountHref(a), ids: ids(gaps.filter(n => n.account.id === a.id)) })),
         },
         {
             kind: "overdue",
@@ -105,11 +112,11 @@ export function needs({ notifications, accounts, today, base }: {
             href: resolve("/accounts"),
             ids: ids(overdue),
             names: overdue.map(n => {
-                const account = accounts.find(a => a.id === n.account!.id);
+                const account = accounts.find(a => a.id === n.account.id);
                 const days = n.newest ? `（${daysAgo(daysSince(n.newest, today))}）` : "";
                 return {
-                    text: `${named(n.account!)}${days}`,
-                    href: accountHref(n.account!),
+                    text: `${named(n.account)}${days}`,
+                    href: accountHref(n.account),
                     ids: [n.id],
                     confirm: account ? { id: account.id, checkAgainOn: checkAgainDefault(account, today) } : undefined,
                 };

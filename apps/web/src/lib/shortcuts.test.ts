@@ -1,7 +1,7 @@
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import {
     helpGroups,
     keymap,
@@ -22,6 +22,6 @@ it("lists every scope in the help, keys as they are written in brackets, the way
     expect(transactions.lines).toContainEqual({ shown: "j / k", label: "上下移動" });
     expect(transactions.lines).toContainEqual({ shown: "esc", label: "取消選取" });
     expect(groups.find(g => g.title.startsWith("DOCUMENT ·"))!.lines).toContainEqual({ shown: "1–9", label: "開啟第幾個附件" });
-    expect(groups[0].lines).toContainEqual({ shown: "⌘K", label: "指令" });
+    expect(groups[0]!.lines).toContainEqual({ shown: "⌘K", label: "指令" });
     expect(["Enter", "Escape", "j"].map(keyName)).toEqual(["enter", "esc", "j"]);
 });

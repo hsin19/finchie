@@ -36,8 +36,9 @@ export function reportedThrough(accounts: readonly Account[], today: string): st
     return accounts
         .filter(a => (a.kind === "deposit" || a.kind === "credit_card") && !isOwned(a))
         .map(a => accountStatus(a, today))
-        .filter(status => !status.stale && !status.excused && status.asOf !== undefined)
-        .map(status => status.asOf!)
+        .filter(status => !status.stale && !status.excused)
+        .map(status => status.asOf)
+        .filter(asOf => asOf !== undefined)
         .sort()[0];
 }
 

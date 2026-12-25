@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import type { TransactionLink } from "./api/client";
 import {
     breakdown,

@@ -4,7 +4,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 vi.mock("$app/navigation", () => ({ invalidate: vi.fn(async () => {}), goto: vi.fn(async () => {}) }));
 const { goto, invalidate } = await import("$app/navigation");

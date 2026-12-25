@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import {
     addDays,
     formatBytes,
@@ -49,6 +49,10 @@ describe("days", () => {
     it("ignores the local time zone for a weekday, and takes today as the calendar day in Taipei, wherever the browser is", () => {
         expect(weekday("2026-10-16")).toBe("五");
         expect(today(new Date("2026-11-09T20:00:00Z"))).toBe("2026-11-10");
+    });
+
+    it("refuses a weekday of what is no date", () => {
+        expect(() => weekday("")).toThrow("not a date");
     });
 
     it("tells a time in local time", () => {

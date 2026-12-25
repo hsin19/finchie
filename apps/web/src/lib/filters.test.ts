@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import {
     filterParams,
     type Filters,
@@ -89,7 +89,7 @@ describe("account picker", () => {
             byAccount: [{ institution: "esun", accountId: 7, accountName: "臺幣活存", accountNumber: "··1234", count: 2 }],
         });
         expect(options.map(o => o.value)).toEqual(["esun", "account:7", "hsbc", "hsbc:4417"]);
-        expect(options[0].label).toBe("ESUN (all) · 2");
+        expect(options[0]!.label).toBe("ESUN (all) · 2");
         for (const option of options) {
             const params = new URLSearchParams();
             for (const [key, value] of Object.entries(pickerChanges(option.value))) if (value) params.set(key, String(value));

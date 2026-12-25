@@ -5,7 +5,7 @@ import type {
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import {
     needs,
     notificationHref,
@@ -47,8 +47,8 @@ it("puts what may not be paid first, then documents, gaps, quiet sources, and la
 
 it("lets the owner confirm an overdue account is current, as long from today as its source may take", () => {
     const overdue = note(4, "overdue", { account: { ...savings, id: 2 }, newest: "2026-08-04" });
-    expect(need([overdue], [account({ id: 2, freshFor: 50 })])[0].names[0].confirm).toEqual({ id: 2, checkAgainOn: "2027-01-02" });
-    expect(need([overdue])[0].names[0].confirm).toBeUndefined();
+    expect(need([overdue], [account({ id: 2, freshFor: 50 })])[0]!.names[0]!.confirm).toEqual({ id: 2, checkAgainOn: "2027-01-02" });
+    expect(need([overdue])[0]!.names[0]!.confirm).toBeUndefined();
 });
 
 it("looks into a notification on its account's page, its document's, or the list", () => {
@@ -57,5 +57,5 @@ it("looks into a notification on its account's page, its document's, or the list
 });
 
 it("says only the kind of document trouble there is", () => {
-    expect(need([note(1, "document", { document: { id: 7, filename: "bill.eml", status: "needs_review" } })])[0].text).toBe("1 份文件要處理：1 份對不起來");
+    expect(need([note(1, "document", { document: { id: 7, filename: "bill.eml", status: "needs_review" } })])[0]!.text).toBe("1 份文件要處理：1 份對不起來");
 });

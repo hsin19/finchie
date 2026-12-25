@@ -9,9 +9,11 @@ tasks:
     desc: Regenerate the API types from apps/backend/api/openapi.yaml; commit the output
     cmd: pnpm run api:generate
 
-  fmt:
-    desc: Fix formatting
-    cmd: pnpm run format
+  fix:
+    desc: Fix lint and format
+    cmds:
+      - pnpm run lint:fix
+      - pnpm run format
 
   lint:
     desc: dprint, ESLint, and svelte-check

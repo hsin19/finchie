@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import { line } from "./test/fixtures.js";
 import { signTone } from "./tone";
 import {
