@@ -35,7 +35,7 @@ linters:
     revive:
       enable-default-rules: true
       rules:
-        # internal/ packages: doc comments only where they add something (AGENTS.md).
+        # internal/ packages: doc comments only where they add something.
         - name: exported
           disabled: true
         - name: package-comments
