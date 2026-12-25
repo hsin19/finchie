@@ -256,13 +256,13 @@ func lapseRule(r *parserv2.LapseRule) (dbq.SetLapseRuleParams, error) {
 		if rule.MonthsAfterClosing <= 0 || rule.MonthsAfterClosing > 1200 {
 			return dbq.SetLapseRuleParams{}, fmt.Errorf("%d months after closing", rule.MonthsAfterClosing)
 		}
-		return dbq.SetLapseRuleParams{Months: new(int16(rule.MonthsAfterClosing))}, nil //nolint:gosec // within range
+		return dbq.SetLapseRuleParams{Months: new(int16(rule.MonthsAfterClosing))}, nil
 	case *parserv2.LapseRule_YearlyPurge:
 		last, years := rule.YearlyPurge.GetLastMonth(), rule.YearlyPurge.GetYears()
 		if last < 1 || last > 12 || years <= 0 || years > 100 {
 			return dbq.SetLapseRuleParams{}, fmt.Errorf("a yearly purge after month %d, %d years on", last, years)
 		}
-		return dbq.SetLapseRuleParams{PurgeMonth: new(int16(last)), PurgeYears: new(int16(years))}, nil //nolint:gosec // within range
+		return dbq.SetLapseRuleParams{PurgeMonth: new(int16(last)), PurgeYears: new(int16(years))}, nil
 	default:
 		return dbq.SetLapseRuleParams{}, errors.New("no rule")
 	}

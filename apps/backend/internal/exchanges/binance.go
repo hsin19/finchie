@@ -94,8 +94,11 @@ func (b *Binance) Movements(ctx context.Context, from, to time.Time) ([]Movement
 	for _, deposits := range []bool{true, false} {
 		for page := 1; ; page++ {
 			var reply struct {
-				Data  []binanceFiatOrder `json:"data"`
-				Total int                `json:"total"`
+				Success bool               `json:"success"`
+				Code    string             `json:"code"`
+				Message string             `json:"message"`
+				Data    []binanceFiatOrder `json:"data"`
+				Total   int                `json:"total"`
 			}
 			query := url.Values{
 				"transactionType": {map[bool]string{true: "0", false: "1"}[deposits]},
@@ -106,6 +109,10 @@ func (b *Binance) Movements(ctx context.Context, from, to time.Time) ([]Movement
 			}
 			if err := b.signed(ctx, "/sapi/v1/fiat/orders", query, &reply); err != nil {
 				return nil, err
+			}
+			// Unlike the others, it comes in an envelope, which may refuse with 200.
+			if !reply.Success {
+				return nil, fmt.Errorf("binance: GET /sapi/v1/fiat/orders: %s (code %s)", reply.Message, reply.Code)
 			}
 			for _, o := range reply.Data {
 				pending := o.Status == "Processing"
