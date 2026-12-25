@@ -493,3 +493,11 @@ jobs:
       - name: ADRs numbered and listed in README.md
         if: ${{ !cancelled() }}
         run: task adrs
+
+      - name: One version of each thing pinned in several files
+        if: ${{ !cancelled() }}
+        run: task versions
+
+      - name: The same checks here as in `task check`
+        if: ${{ !cancelled() }}
+        run: task parity

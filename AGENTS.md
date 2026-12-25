@@ -18,7 +18,6 @@ Finchie exists to take work off its owner, never to hand them any. V1 died of a 
 - English everywhere: code, comments, docs, commit messages, log and error strings.
 - Comments only for what the code cannot say: why, constraints, pitfalls. Test names describe behavior (`test_taishin_splits_wrapped_merchant_lines`).
 - Web: every filter belongs in the URL; [`apps/web/README.md`](apps/web/README.md) has the app's pitfalls.
-- A new check goes into a Taskfile and into `.github/workflows/check.yml`, nowhere else.
 - After changing a file, check whether the `README.md` in each parent directory, up to the repository root, needs updating.
 - A flaw left unfixed on purpose goes into [`docs/known-issues.md`](docs/known-issues.md): what the owner sees, why, and why it is left. Look there before fixing what seems a bug; a fix removes its entry.
 - A commit scope is a component (`backend`, `parser`, `web`, `cli`, `mailbox`, `proto`, `docs`), left out for a change across them; `task history` fails on any other.

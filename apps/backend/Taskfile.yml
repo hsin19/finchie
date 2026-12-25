@@ -48,6 +48,7 @@ tasks:
   check:
     desc: Everything CI runs for the backend
     cmds:
+      - task: build
       - task: lint
       - task: test
 
