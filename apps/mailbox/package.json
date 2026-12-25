@@ -3,7 +3,6 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "format": "vp fmt",
     "format:check": "vp fmt --check",
@@ -18,5 +17,6 @@
     "vite-plus": "catalog:",
     "vitest": "catalog:",
     "wrangler": "^4.174.0"
-  }
+  },
+  "packageManager": "pnpm@12.23.0"
 }

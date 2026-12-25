@@ -1,8 +1,4 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import type { Sent } from "./api/upload";
 import { Uploads } from "./upload.svelte";
 
@@ -25,10 +21,16 @@ function uploads(answers: Record<string, Sent>, maxBytes = 100) {
 
 describe("Uploads", () => {
     it("sends files in the order given, listing the newest first", async () => {
-        const { u, order, reloads } = uploads({ "a.eml": { documentId: 1, same: false }, "b.eml": { documentId: 2, same: true } });
+        const { u, order, reloads } = uploads({
+            "a.eml": { documentId: 1, same: false },
+            "b.eml": { documentId: 2, same: true },
+        });
         await u.add([file("a.eml"), file("b.eml")]);
         expect(order).toEqual(["a.eml", "b.eml"]);
-        expect(u.entries.map(e => [e.name, e.documentId, e.same, e.sent])).toEqual([["b.eml", 2, true, 1], ["a.eml", 1, false, 1]]);
+        expect(u.entries.map((e) => [e.name, e.documentId, e.same, e.sent])).toEqual([
+            ["b.eml", 2, true, 1],
+            ["a.eml", 1, false, 1],
+        ]);
         expect(reloads()).toBe(2);
     });
 

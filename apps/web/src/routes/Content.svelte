@@ -1,70 +1,71 @@
 <script lang="ts">
-import { needs } from "#lib/attention.js";
-import {
-    byClosingMonth,
-    dueBills,
-    pendingInstitutions,
-    percentChange,
-    totalDue,
-} from "#lib/bills.js";
-import {
-    monthFlows,
-    otherUnits,
-    reportedThrough,
-    yearFlow,
-} from "#lib/cashflow.js";
-import CashflowChart from "#lib/components/CashflowChart.svelte";
-import Needs from "#lib/components/Needs.svelte";
-import Tile from "#lib/components/Tile.svelte";
-import {
-    type Month,
-    shiftMonth,
-    slashDate,
-    thisMonth,
-    today,
-} from "#lib/dates.js";
-import { institutionNames } from "#lib/institutions.js";
-import {
-    formatAmount,
-    roundWhole,
-    sign,
-} from "#lib/money.js";
-import { netWorthChange } from "#lib/networth.js";
-import { wholeNumber } from "#lib/numbers.js";
-import type { Shown } from "#lib/stream.svelte.js";
-import { statementsHref } from "#lib/urls.js";
-import { resolve } from "$app/paths";
-import type { PageData } from "./$types";
+    import { resolve } from "$app/paths";
+    import { needs } from "#lib/attention.js";
+    import {
+        byClosingMonth,
+        dueBills,
+        pendingInstitutions,
+        percentChange,
+        totalDue,
+    } from "#lib/bills.js";
+    import { monthFlows, otherUnits, reportedThrough, yearFlow } from "#lib/cashflow.js";
+    import CashflowChart from "#lib/components/CashflowChart.svelte";
+    import Needs from "#lib/components/Needs.svelte";
+    import Tile from "#lib/components/Tile.svelte";
+    import { type Month, shiftMonth, slashDate, thisMonth, today } from "#lib/dates.js";
+    import { institutionNames } from "#lib/institutions.js";
+    import { formatAmount, roundWhole, sign } from "#lib/money.js";
+    import { netWorthChange } from "#lib/networth.js";
+    import { wholeNumber } from "#lib/numbers.js";
+    import type { Shown } from "#lib/stream.svelte.js";
+    import { statementsHref } from "#lib/urls.js";
+    import type { PageData } from "./$types";
 
-let { data }: { data: Shown<PageData>; } = $props();
+    let { data }: { data: Shown<PageData> } = $props();
 
-// The page is not open across days.
-const now = thisMonth();
-const day = today();
-const lastMonth = shiftMonth(now, -1);
-const monthNumber = (m: Month) => wholeNumber(m.slice(5));
+    // The page is not open across days.
+    const now = thisMonth();
+    const day = today();
+    const lastMonth = shiftMonth(now, -1);
+    const monthNumber = (m: Month) => wholeNumber(m.slice(5));
 
-// What needs the owner comes first, and only when there is something.
-const found = $derived(needs({ notifications: data.notifications, accounts: data.accounts, today: day, base: data.settings.baseCurrency }));
+    // What needs the owner comes first, and only when there is something.
+    const found = $derived(
+        needs({
+            notifications: data.notifications,
+            accounts: data.accounts,
+            today: day,
+            base: data.settings.baseCurrency,
+        }),
+    );
 
-// This month's card bills and last month's, and what is still due.
-const bills = $derived(byClosingMonth(data.statements));
-const billOf = (m: Month) => bills.get(m) ?? [];
-const current = $derived(billOf(now));
-const pending = $derived(pendingInstitutions(data.statements, now, lastMonth));
-const last = $derived(billOf(lastMonth));
-const lastChange = $derived(percentChange(totalDue(last), totalDue(billOf(shiftMonth(now, -2)))));
-const due = $derived(dueBills(data.statements, day));
+    // This month's card bills and last month's, and what is still due.
+    const bills = $derived(byClosingMonth(data.statements));
+    const billOf = (m: Month) => bills.get(m) ?? [];
+    const current = $derived(billOf(now));
+    const pending = $derived(pendingInstitutions(data.statements, now, lastMonth));
+    const last = $derived(billOf(lastMonth));
+    const lastChange = $derived(
+        percentChange(totalDue(last), totalDue(billOf(shiftMonth(now, -2)))),
+    );
+    const due = $derived(dueBills(data.statements, day));
 
-// Net worth, and how it moved since last month's end.
-const net = $derived(data.netWorth.net);
-const moved = $derived(netWorthChange(data.history ?? []));
+    // Net worth, and how it moved since last month's end.
+    const net = $derived(data.netWorth.net);
+    const moved = $derived(netWorthChange(data.history ?? []));
 
-// A year of what came in and went out, across every account.
-const base = $derived(data.settings.baseCurrency);
-const flows = $derived(monthFlows(data.months, data.cashflow.months ?? [], base, reportedThrough(data.accounts, day)));
-const year = $derived({ name: now.slice(0, 4), ...yearFlow(flows, now.slice(0, 4)) });
-const others = $derived(otherUnits(data.cashflow.flows, base));
+    // A year of what came in and went out, across every account.
+    const base = $derived(data.settings.baseCurrency);
+    const flows = $derived(
+        monthFlows(
+            data.months,
+            data.cashflow.months ?? [],
+            base,
+            reportedThrough(data.accounts, day),
+        ),
+    );
+    const year = $derived({ name: now.slice(0, 4), ...yearFlow(flows, now.slice(0, 4)) });
+    const others = $derived(otherUnits(data.cashflow.flows, base));
 </script>
 
 {#if found.length > 0}<Needs needs={found} />{/if}
@@ -75,14 +76,20 @@ const others = $derived(otherUnits(data.cashflow.flows, base));
         label="THIS_BILL · {monthNumber(now)} 月帳單"
         value={current.length > 0 ? formatAmount(totalDue(current)) : "—"}
         tone={current.length > 0 ? "text-ink-bright" : "text-mute"}
-        note={pending.length > 0 ? `${current.length}/${current.length + pending.length} 家已出 · 等 ${institutionNames(pending)}` : current.length > 0 ? `${current.length} 家都出帳了` : "還沒有帳單"}
+        note={pending.length > 0
+            ? `${current.length}/${current.length + pending.length} 家已出 · 等 ${institutionNames(pending)}`
+            : current.length > 0
+              ? `${current.length} 家都出帳了`
+              : "還沒有帳單"}
     />
     <Tile
         href={statementsHref(lastMonth)}
         label="LAST_BILL · {monthNumber(lastMonth)} 月帳單"
         value={last.length > 0 ? formatAmount(totalDue(last)) : "—"}
         tone={last.length > 0 ? "text-ink-bright" : "text-mute"}
-        note={lastChange === undefined ? "沒有前一個月可比" : `${lastChange > 0 ? "+" : ""}${lastChange.toFixed(1)}% vs ${monthNumber(shiftMonth(now, -2))} 月`}
+        note={lastChange === undefined
+            ? "沒有前一個月可比"
+            : `${lastChange > 0 ? "+" : ""}${lastChange.toFixed(1)}% vs ${monthNumber(shiftMonth(now, -2))} 月`}
         noteTone={lastChange === undefined ? "text-mute" : lastChange > 0 ? "text-neg" : "text-pos"}
     />
     <Tile
@@ -97,7 +104,9 @@ const others = $derived(otherUnits(data.cashflow.flows, base));
         label="NET · 淨值"
         value="≈ {formatAmount(roundWhole(net))}"
         tone={sign(net) < 0 ? "text-neg" : "text-ink-bright"}
-        note={moved === undefined ? "資產減負債" : `${formatAmount(roundWhole(moved), { signed: true })} vs ${monthNumber(lastMonth)} 月底`}
+        note={moved === undefined
+            ? "資產減負債"
+            : `${formatAmount(roundWhole(moved), { signed: true })} vs ${monthNumber(lastMonth)} 月底`}
         noteTone={moved === undefined ? "text-mute" : sign(moved) < 0 ? "text-neg" : "text-pos"}
     />
 </div>

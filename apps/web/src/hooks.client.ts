@@ -1,5 +1,5 @@
-import { reportError } from "#lib/telemetry.js";
 import type { HandleClientError } from "@sveltejs/kit/hooks";
+import { reportError } from "#lib/telemetry.js";
 
 // SvelteKit catches what a load or a navigation throws, so window.onerror never sees it (ADR 0024). A
 // framework error is an address with no route behind it: the owner's typing, not a fault. An app error is a

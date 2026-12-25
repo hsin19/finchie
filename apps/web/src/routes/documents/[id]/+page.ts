@@ -1,11 +1,7 @@
-import {
-    attempt,
-    ledgerApi,
-    need,
-} from "#lib/api/client.js";
+import { error } from "@sveltejs/kit";
+import { attempt, ledgerApi, need } from "#lib/api/client.js";
 import { wholeNumber } from "#lib/numbers.js";
 import { defer } from "#lib/stream.svelte.js";
-import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, params, depends }) => {

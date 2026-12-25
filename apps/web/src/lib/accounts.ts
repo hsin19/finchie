@@ -1,3 +1,5 @@
+import { resolve } from "$app/paths";
+import type { ResolvedPathname } from "$app/types";
 import type {
     Account,
     AccountKind,
@@ -7,32 +9,17 @@ import type {
     PriceSource,
     Transaction,
 } from "#lib/api/client.js";
-import {
-    addDays,
-    daysSince,
-    yearlyDate,
-} from "#lib/dates.js";
-import {
-    cardLabel,
-    institution,
-    OWNER,
-} from "#lib/institutions.js";
+import { addDays, daysSince, yearlyDate } from "#lib/dates.js";
+import { cardLabel, institution, OWNER } from "#lib/institutions.js";
 import { accountKinds } from "#lib/kinds.js";
-import {
-    formatAmount,
-    formatPrice,
-    negate,
-    roundWhole,
-    sign,
-    subtract,
-} from "#lib/money.js";
-import { resolve } from "$app/paths";
-import type { ResolvedPathname } from "$app/types";
+import { formatAmount, formatPrice, negate, roundWhole, sign, subtract } from "#lib/money.js";
 
 export { accountName, daysAgo } from "#lib/names.js";
 
 /** Where a line is: "ESUN··3381" for a card, "ESUN 臺幣活存" for a deposit account, "SKIS 證券" for a brokerage. */
-export function lineAccount(t: Pick<Transaction, "institution" | "cardLast4" | "accountKind" | "accountName">): string {
+export function lineAccount(
+    t: Pick<Transaction, "institution" | "cardLast4" | "accountKind" | "accountName">,
+): string {
     if (t.accountKind === "credit_card") return cardLabel(t.institution, t.cardLast4);
     return `${institution(t.institution).code} ${t.accountName ?? accountKinds[t.accountKind].label}`;
 }
@@ -45,11 +32,14 @@ export function isOwned(account: Pick<Account, "institution">): boolean {
 export type AccountSort = "bank" | "balance";
 
 /** /accounts: by worth unless in the bank order (?sort=bank), and whether small accounts and balances are listed (?all). */
-export function readAccountsView(params: Pick<URLSearchParams, "get" | "has">): { sort: AccountSort; all: boolean; } {
+export function readAccountsView(params: Pick<URLSearchParams, "get" | "has">): {
+    sort: AccountSort;
+    all: boolean;
+} {
     return { sort: params.get("sort") === "bank" ? "bank" : "balance", all: params.has("all") };
 }
 
-export function accountsHref({ sort, all }: { sort: AccountSort; all: boolean; }): ResolvedPathname {
+export function accountsHref({ sort, all }: { sort: AccountSort; all: boolean }): ResolvedPathname {
     const query = [sort === "bank" ? "sort=bank" : "", all ? "all" : ""].filter(Boolean).join("&");
     return query ? resolve(`/accounts?${query}`) : resolve("/accounts");
 }
@@ -59,7 +49,7 @@ export function accountsHref({ sort, all }: { sort: AccountSort; all: boolean; }
  * or as the API lists them, by bank. One without a worth (a unit with no rate) goes last; ties keep the bank order.
  */
 export function sortAccounts(accounts: Account[], by: AccountSort): Account[] {
-    const worth = (a: Account) => a.worth === undefined ? undefined : magnitude(a.worth);
+    const worth = (a: Account) => (a.worth === undefined ? undefined : magnitude(a.worth));
     return by === "bank" ? accounts : [...accounts].sort((a, b) => byWorth(worth(a), worth(b)));
 }
 
@@ -69,7 +59,8 @@ function magnitude(value: string): string {
 
 /** The larger worth first, an unknown one last. */
 function byWorth(a: string | undefined, b: string | undefined): number {
-    if (a === undefined || b === undefined) return Number(a === undefined) - Number(b === undefined);
+    if (a === undefined || b === undefined)
+        return Number(a === undefined) - Number(b === undefined);
     return sign(subtract(b, a));
 }
 
@@ -103,32 +94,40 @@ export interface ListedBalances {
  * nothing once rounded.
  */
 export function listedBalances(account: Account, hideSmall: boolean): ListedBalances {
-    const sorted = holdingsByWorth(account.balances.filter(b => sign(b.amount) !== 0));
+    const sorted = holdingsByWorth(account.balances.filter((b) => sign(b.amount) !== 0));
     if (!hideSmall) return { listed: sorted, others: 0, unpriced: 0 };
-    const priced = sorted.filter((b): b is Balance & { worth: string; } => b.worth !== undefined);
+    const priced = sorted.filter((b): b is Balance & { worth: string } => b.worth !== undefined);
     if (priced.length === 0) {
         // Nothing to weigh by worth, such as a points account's programs (ADR 0019): the first few.
         const listed = sorted.slice(0, LISTED_BALANCES);
         return { listed, others: 0, unpriced: sorted.length - listed.length };
     }
-    const listed = priced.filter(b => !small(b.worth)).slice(0, LISTED_BALANCES);
-    const others = priced.filter(b => !listed.includes(b) && sign(b.worth) !== 0);
-    return { listed, others: others.length, othersAtMost: others[0]?.worth, unpriced: sorted.length - priced.length };
+    const listed = priced.filter((b) => !small(b.worth)).slice(0, LISTED_BALANCES);
+    const others = priced.filter((b) => !listed.includes(b) && sign(b.worth) !== 0);
+    return {
+        listed,
+        others: others.length,
+        othersAtMost: others[0]?.worth,
+        unpriced: sorted.length - priced.length,
+    };
 }
 
 /** "另 11 種 ≤ NT$3,193、32 種沒有價格", or "" when nothing is left out. */
 export function leftOut({ others, othersAtMost, unpriced }: ListedBalances): string {
     const parts: string[] = [];
-    if (others > 0 && othersAtMost !== undefined) parts.push(`${others} 種 ≤ NT$${formatAmount(roundWhole(othersAtMost))}`);
+    if (others > 0 && othersAtMost !== undefined)
+        parts.push(`${others} 種 ≤ NT$${formatAmount(roundWhole(othersAtMost))}`);
     if (unpriced > 0) parts.push(`${unpriced} 種沒有價格`);
     return parts.length > 0 ? `另 ${parts.join("、")}` : "";
 }
 
 /** "另 9 個 ≤ NT$874": the small accounts a kind's list leaves out, as leftOut says it; one worth nothing is none at all. */
 export function leftOutAccounts(hidden: readonly Account[]): string {
-    const worths = hidden.flatMap(a => a.worth !== undefined && sign(a.worth) !== 0 ? [magnitude(a.worth)] : []);
+    const worths = hidden.flatMap((a) =>
+        a.worth !== undefined && sign(a.worth) !== 0 ? [magnitude(a.worth)] : [],
+    );
     if (worths.length === 0) return "";
-    const most = worths.reduce((a, b) => sign(subtract(b, a)) > 0 ? b : a);
+    const most = worths.reduce((a, b) => (sign(subtract(b, a)) > 0 ? b : a));
     return `另 ${worths.length} 個 ≤ NT$${formatAmount(roundWhole(most))}`;
 }
 
@@ -138,8 +137,10 @@ export function holdingsByWorth(balances: Balance[]): Balance[] {
 }
 
 /** A snapshot history by day, newest first, each day's units as the API lists them (ADR 0018); one at 0 sold out that day. */
-export function historyByDay(history: Balance[]): { asOf: string; balances: Balance[]; }[] {
-    return [...Map.groupBy(history, b => b.asOf)].sort(([a], [b]) => b.localeCompare(a)).map(([asOf, balances]) => ({ asOf, balances }));
+export function historyByDay(history: Balance[]): { asOf: string; balances: Balance[] }[] {
+    return [...Map.groupBy(history, (b) => b.asOf)]
+        .sort(([a], [b]) => b.localeCompare(a))
+        .map(([asOf, balances]) => ({ asOf, balances }));
 }
 
 /** Where a price came from (ADR 0020). */
@@ -153,7 +154,11 @@ const priceSources: Record<PriceSource, string> = {
     owner: "自訂",
 };
 
-const taipei = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Taipei", dateStyle: "short", timeStyle: "short" });
+const taipei = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Taipei",
+    dateStyle: "short",
+    timeStyle: "short",
+});
 
 /** When a price held, in Taipei: its day, and its time unless it is the start of the day (a rate's). */
 function pricedAt(price: Price): string {
@@ -165,8 +170,16 @@ function pricedAt(price: Price): string {
  * "1 BGB = 0.85 USDT ≈ NT$27.93 · Bitget 2026-11-09 14:00".
  */
 export function describePrice(unit: string, price: Price, base: string): string {
-    const quoted = price.quote === base ? `≈ NT$${formatPrice(price.quoted)}` : `= ${formatPrice(price.quoted)} ${price.quote}`;
-    const twd = price.quote === base ? "" : price.twd !== undefined ? ` ≈ NT$${formatPrice(price.twd)}` : `（${price.quote} 沒有新臺幣價格）`;
+    const quoted =
+        price.quote === base
+            ? `≈ NT$${formatPrice(price.quoted)}`
+            : `= ${formatPrice(price.quoted)} ${price.quote}`;
+    const twd =
+        price.quote === base
+            ? ""
+            : price.twd !== undefined
+              ? ` ≈ NT$${formatPrice(price.twd)}`
+              : `（${price.quote} 沒有新臺幣價格）`;
     return `1 ${unit} ${quoted}${twd} · ${priceSources[price.source]} ${pricedAt(price)}`;
 }
 
@@ -209,13 +222,22 @@ export function checkAgainDefault(account: Pick<Account, "freshFor">, today: str
 
 /** How current an account is and whether it joins up, as the backend works it out; one kept by hand is as old as it is left. */
 export function accountStatus(account: Account, today: string): AccountStatus {
-    const status: AccountStatus = { stale: account.overdue, excused: account.excused, gaps: account.gaps.length, checked: account.continuity === "checked" };
-    const asOf = account.balances.map(b => b.asOf).sort().at(-1);
+    const status: AccountStatus = {
+        stale: account.overdue,
+        excused: account.excused,
+        gaps: account.gaps.length,
+        checked: account.continuity === "checked",
+    };
+    const asOf = account.balances
+        .map((b) => b.asOf)
+        .sort()
+        .at(-1);
     if (!asOf) return status;
     status.asOf = asOf;
     status.days = daysSince(asOf, today);
     if (isOwned(account)) status.note = "手動";
-    else if (status.excused && account.checkAgainOn) status.note = `確認過沒變 · ${yearlyDate(account.checkAgainOn, today)} 再提醒`;
+    else if (status.excused && account.checkAgainOn)
+        status.note = `確認過沒變 · ${yearlyDate(account.checkAgainOn, today)} 再提醒`;
     return status;
 }
 
@@ -239,7 +261,7 @@ export interface AccountPage {
     /** What will lapse by when (ADR 0019). */
     expiring: boolean;
     /** Its lines, what their amounts mean, and what it means to have none; absent for one kept by hand. */
-    lines?: { note: string; trade: boolean; empty: string; };
+    lines?: { note: string; trade: boolean; empty: string };
     /** Its history: a balance a day (snapshots), or one per statement. */
     history: "days" | "statements";
     /** What a gap in its balances most likely means. */
@@ -250,7 +272,8 @@ export interface AccountPage {
     form: boolean;
 }
 
-const MISSING_STATEMENT = "這兩個日期之間有錢進出、卻沒有任何明細：多半是少了一期對帳單。上傳那期之後就會接起來。";
+const MISSING_STATEMENT =
+    "這兩個日期之間有錢進出、卻沒有任何明細：多半是少了一期對帳單。上傳那期之後就會接起來。";
 const BALANCE_ONLY = "這個帳戶還沒有明細：對帳單只印了它的餘額。";
 const NO_LINES = "來源只給餘額、沒有明細，接不起來";
 
@@ -273,7 +296,11 @@ const pages: Record<AccountKind, Omit<AccountPage, "form">> = {
     // dates its lines by purchase, which can fall before the bill before it closed (ADR 0022).
     credit_card: {
         ...plain,
-        lines: { note: "照帳單印的：消費是正數，繳款與退款是負數", trade: false, empty: BALANCE_ONLY },
+        lines: {
+            note: "照帳單印的：消費是正數，繳款與退款是負數",
+            trade: false,
+            empty: BALANCE_ONLY,
+        },
         unchecked: "每期帳單自己對帳，不接前後期的餘額",
     },
     // A liability (ADR 0022): the principal outstanding, as the owner says, until a loan statement is parsed.
@@ -294,7 +321,11 @@ const pages: Record<AccountKind, Omit<AccountPage, "form">> = {
         noWorth: "有幣種沒有價格",
         holdings: true,
         invested: true,
-        lines: { note: "入金、出金與充幣、提幣，不含買賣：進來是正數", trade: false, empty: "還沒有入金、出金、充幣或提幣。" },
+        lines: {
+            note: "入金、出金與充幣、提幣，不含買賣：進來是正數",
+            trade: false,
+            empty: "還沒有入金、出金、充幣或提幣。",
+        },
         history: "days",
         unchecked: "只讀得到進出，沒有買賣明細，接不起來",
     },
@@ -311,7 +342,12 @@ const pages: Record<AccountKind, Omit<AccountPage, "form">> = {
 export function accountPage(account: Pick<Account, "kind" | "institution">): AccountPage {
     const owned = isOwned(account);
     const page = pages[account.kind];
-    return { ...page, lines: owned ? undefined : page.lines, invested: page.invested && !owned, form: owned };
+    return {
+        ...page,
+        lines: owned ? undefined : page.lines,
+        invested: page.invested && !owned,
+        form: owned,
+    };
 }
 
 /** Kinds an owner can keep by hand: every one but a card's, which its bank's bills report (ADR 0022). */
@@ -319,7 +355,9 @@ export const ownedKinds: AccountKind[] = ["deposit", "securities", "exchange", "
 
 /** A securities account's positions: held first, then those sold out whose sales are known to have gained or lost. */
 export function shownPositions(positions: Position[] = []): Position[] {
-    const held = positions.filter(p => sign(p.shares) !== 0);
-    const soldOut = positions.filter(p => sign(p.shares) === 0 && p.realized !== undefined && sign(p.realized) !== 0);
+    const held = positions.filter((p) => sign(p.shares) !== 0);
+    const soldOut = positions.filter(
+        (p) => sign(p.shares) === 0 && p.realized !== undefined && sign(p.realized) !== 0,
+    );
     return [...held, ...soldOut];
 }

@@ -1,7 +1,7 @@
+import type { Load } from "@sveltejs/kit";
 // What finchie/load-reads-url-first refuses and lets through (rules.test.ts): each line marked as refused is
 // reported, and no other. Left out of `pnpm lint`.
 import { defer } from "#lib/stream.svelte.js";
-import type { Load } from "@sveltejs/kit";
 
 export const load = (async ({ url, params, route, parent }) => {
     const { searchParams } = url;

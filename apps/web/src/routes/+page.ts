@@ -1,14 +1,6 @@
-import {
-    attempt,
-    ledgerApi,
-    need,
-} from "#lib/api/client.js";
+import { attempt, ledgerApi, need } from "#lib/api/client.js";
 import { cashflowMonths } from "#lib/cashflow.js";
-import {
-    monthRange,
-    thisMonth,
-    today,
-} from "#lib/dates.js";
+import { monthRange, thisMonth, today } from "#lib/dates.js";
 import { trendQuery } from "#lib/networth.js";
 import { defer } from "#lib/stream.svelte.js";
 import type { PageLoad } from "./$types";
@@ -27,7 +19,14 @@ export const load = (async ({ fetch, depends }) => {
             client.GET("/api/net-worth/history", { params: { query: trendQuery(today(), 2) } }),
             // The year's totals only (limit 0), as the backend adds them up, split by month.
             client.GET("/api/transactions", {
-                params: { query: { from: monthRange(oldest).from, to: monthRange(newest).to, limit: 0, byMonth: true } },
+                params: {
+                    query: {
+                        from: monthRange(oldest).from,
+                        to: monthRange(newest).to,
+                        limit: 0,
+                        byMonth: true,
+                    },
+                },
             }),
         ]);
         return {

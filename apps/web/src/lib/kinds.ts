@@ -1,16 +1,13 @@
 // What kinds of accounts and lines there are, as the UI names them.
 
-import type {
-    AccountKind,
-    TransactionKind,
-} from "#lib/api/types.js";
+import type { AccountKind, TransactionKind } from "#lib/api/types.js";
 import type { Tone } from "#lib/tone.js";
 
 /**
  * In the order /accounts lists them: assets, then liabilities (ADR 0022). `worth`: the heading of what
  * accounts of the kind are worth together.
  */
-export const accountKinds: Record<AccountKind, { short: string; label: string; worth: string; }> = {
+export const accountKinds: Record<AccountKind, { short: string; label: string; worth: string }> = {
     deposit: { short: "deposit", label: "存款", worth: "DEPOSITS · 存款" },
     securities: { short: "securities", label: "證券", worth: "SECURITIES · 證券市值" },
     exchange: { short: "exchange", label: "交易所", worth: "EXCHANGES · 交易所" },
@@ -23,7 +20,7 @@ export const accountKinds: Record<AccountKind, { short: string; label: string; w
 export const accountKindOrder = Object.keys(accountKinds) as AccountKind[];
 
 /** In the order lists and filters show them; `short` is the column value, terminal style. */
-export const kinds: Record<TransactionKind, { short: string; label: string; tone: Tone; }> = {
+export const kinds: Record<TransactionKind, { short: string; label: string; tone: Tone }> = {
     purchase: { short: "purchase", label: "消費", tone: "ink" },
     foreign_transaction_fee: { short: "fx_fee", label: "海外手續費", tone: "neg" },
     annual_fee: { short: "annual_fee", label: "年費", tone: "neg" },

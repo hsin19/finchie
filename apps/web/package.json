@@ -3,7 +3,6 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.23.0",
   "imports": {
     "#lib/*": "./src/lib/*"
   },
@@ -50,5 +49,6 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
-  }
+  },
+  "packageManager": "pnpm@12.23.0"
 }

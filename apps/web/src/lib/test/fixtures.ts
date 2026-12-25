@@ -26,9 +26,15 @@ export const account = (fields: Partial<Account> = {}): Account => ({
 });
 
 /** An account whose newest balance is of `asOf`. */
-export const reported = (id: number, asOf: string, fields: Partial<Account> = {}): Account => account({ id, balances: [balance("TWD", "1", undefined, asOf)], ...fields });
+export const reported = (id: number, asOf: string, fields: Partial<Account> = {}): Account =>
+    account({ id, balances: [balance("TWD", "1", undefined, asOf)], ...fields });
 
-export const balance = (unit: string, amount: string, worth?: string, asOf = "2026-09-30"): Balance => ({ unit, asOf, amount, worth });
+export const balance = (
+    unit: string,
+    amount: string,
+    worth?: string,
+    asOf = "2026-09-30",
+): Balance => ({ unit, asOf, amount, worth });
 
 export const statement = (fields: Partial<Statement> = {}): Statement => ({
     id: 0,
@@ -44,7 +50,11 @@ export const statement = (fields: Partial<Statement> = {}): Statement => ({
     ...fields,
 });
 
-export const notification = (id: number, kind: NotificationKind, fields: Partial<Notification> = {}): Notification => ({ id, kind, raisedAt: "2026-11-13T01:00:00Z", ...fields });
+export const notification = (
+    id: number,
+    kind: NotificationKind,
+    fields: Partial<Notification> = {},
+): Notification => ({ id, kind, raisedAt: "2026-11-13T01:00:00Z", ...fields });
 
 /** A deposit account whose balance of 5,000 does not cover the 7,000 of two card bills to come out of it. */
 export const shortfall = notification(10, "shortfall", {
@@ -56,8 +66,20 @@ export const shortfall = notification(10, "shortfall", {
         owed: "7000",
         lacks: "2000",
         debits: [
-            { statementId: 1, institution: "hsbc", dueDate: "2026-11-09", unit: "TWD", amount: "3000" },
-            { statementId: 2, institution: "esun", dueDate: "2026-11-23", unit: "TWD", amount: "4000" },
+            {
+                statementId: 1,
+                institution: "hsbc",
+                dueDate: "2026-11-09",
+                unit: "TWD",
+                amount: "3000",
+            },
+            {
+                statementId: 2,
+                institution: "esun",
+                dueDate: "2026-11-23",
+                unit: "TWD",
+                amount: "4000",
+            },
         ],
     },
 });

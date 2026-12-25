@@ -1,7 +1,4 @@
-import {
-    configDefaults,
-    defineConfig,
-} from "vite-plus";
+import { configDefaults, defineConfig } from "vite-plus";
 import { fmt, lint } from "./vite.shared.ts";
 
 export default defineConfig({

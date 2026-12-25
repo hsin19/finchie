@@ -7,5 +7,7 @@ import {
 import { change } from "#lib/api/mutations.js";
 
 export const reads = () => api().GET("/api/accounts");
-export const unseen = () => writer().DELETE("/api/units/{id}/price", { params: { path: { id: 1 } } });
-export const seen = () => change(api => api.DELETE("/api/units/{id}/price", { params: { path: { id: 1 } } }));
+export const unseen = () =>
+    writer().DELETE("/api/units/{id}/price", { params: { path: { id: 1 } } });
+export const seen = () =>
+    change((api) => api.DELETE("/api/units/{id}/price", { params: { path: { id: 1 } } }));

@@ -10,9 +10,14 @@ const conversions = new Set(["Number", "parseFloat", "parseInt"]);
 function convertsWhat(callee) {
     if (callee.type === "Identifier" && conversions.has(callee.name)) return `${callee.name}()`;
     if (
-        callee.type === "MemberExpression" && !callee.computed && callee.object.type === "Identifier" && callee.object.name === "Number"
-        && callee.property.type === "Identifier" && (callee.property.name === "parseFloat" || callee.property.name === "parseInt")
-    ) return `Number.${callee.property.name}()`;
+        callee.type === "MemberExpression" &&
+        !callee.computed &&
+        callee.object.type === "Identifier" &&
+        callee.object.name === "Number" &&
+        callee.property.type === "Identifier" &&
+        (callee.property.name === "parseFloat" || callee.property.name === "parseInt")
+    )
+        return `Number.${callee.property.name}()`;
     return undefined;
 }
 
@@ -35,9 +40,13 @@ function mayBeString(type) {
 export const noNumberFromString = {
     meta: {
         type: "problem",
-        docs: { description: "Disallow turning a string into a number outside #lib/money.js and #lib/numbers.js" },
+        docs: {
+            description:
+                "Disallow turning a string into a number outside #lib/money.js and #lib/numbers.js",
+        },
         messages: {
-            refused: "{{conversion}} turns a value of type {{type}} into a floating-point number. Amounts are decimal strings (ADR 0004), and floating point loses their cents: add, subtract, multiply, divide, round, and format them with #lib/money.js, and use its approx() only for a bar's width or a percentage. A whole number written in digits, such as an id, a page, or a month, is wholeNumber() from #lib/numbers.js.",
+            refused:
+                "{{conversion}} turns a value of type {{type}} into a floating-point number. Amounts are decimal strings (ADR 0004), and floating point loses their cents: add, subtract, multiply, divide, round, and format them with #lib/money.js, and use its approx() only for a bar's width or a percentage. A whole number written in digits, such as an id, a page, or a month, is wholeNumber() from #lib/numbers.js.",
         },
         schema: [],
     },
@@ -54,7 +63,12 @@ export const noNumberFromString = {
         function check(node, value, conversion) {
             if (!value || value.type === "SpreadElement") return;
             const type = services.getTypeAtLocation(value);
-            if (mayBeString(type)) context.report({ node, messageId: "refused", data: { conversion, type: checker.typeToString(type) } });
+            if (mayBeString(type))
+                context.report({
+                    node,
+                    messageId: "refused",
+                    data: { conversion, type: checker.typeToString(type) },
+                });
         }
 
         return {
@@ -67,7 +81,8 @@ export const noNumberFromString = {
                 if (conversion) check(node, node.arguments[0], `new ${conversion}`);
             },
             UnaryExpression(node) {
-                if (node.operator === "+" || node.operator === "-") check(node, node.argument, `Unary ${node.operator}`);
+                if (node.operator === "+" || node.operator === "-")
+                    check(node, node.argument, `Unary ${node.operator}`);
             },
         };
     },
@@ -89,7 +104,8 @@ export const loadReadsUrlFirst = {
         type: "problem",
         docs: { description: "Disallow reading a load's URL in the data it defers" },
         messages: {
-            refused: "`{{read}}` is read inside a function within the load. SvelteKit watches what a load reads only until the load returns, so a read in the data it defers does not rerun the load when the URL changes, and the page keeps the old data. Read what you need of it into a const at the top of the load (const filters = readFilters(url.searchParams)) and use that inside.",
+            refused:
+                "`{{read}}` is read inside a function within the load. SvelteKit watches what a load reads only until the load returns, so a read in the data it defers does not rerun the load when the URL changes, and the page keeps the old data. Read what you need of it into a const at the top of the load (const filters = readFilters(url.searchParams)) and use that inside.",
         },
         schema: [],
     },
@@ -105,30 +121,40 @@ export const loadReadsUrlFirst = {
          * @returns {string | undefined}
          */
         function reads(identifier, handed) {
-            if (urls.has(services.getTypeAtLocation(identifier).getSymbol()?.getName() ?? "")) return identifier.name;
+            if (urls.has(services.getTypeAtLocation(identifier).getSymbol()?.getName() ?? ""))
+                return identifier.name;
             if (!handed) return undefined;
             if (watched.has(identifier.name)) return identifier.name;
             const { parent } = identifier;
-            return parent.type === "MemberExpression" && parent.object === identifier && watched.has(parent.property.name) ? `${identifier.name}.${parent.property.name}` : undefined;
+            return parent.type === "MemberExpression" &&
+                parent.object === identifier &&
+                watched.has(parent.property.name)
+                ? `${identifier.name}.${parent.property.name}`
+                : undefined;
         }
 
         /** @param {any} load */
         function check(load) {
             const scope = sourceCode.scopeManager.acquire(load);
             for (const variable of scope?.variables ?? []) {
-                const handed = variable.defs.some(d => d.type === "Parameter");
+                const handed = variable.defs.some((d) => d.type === "Parameter");
                 for (const { identifier, from } of variable.references) {
-                    const read = from.variableScope === scope ? undefined : reads(identifier, handed);
-                    if (read) context.report({ node: identifier, messageId: "refused", data: { read } });
+                    const read =
+                        from.variableScope === scope ? undefined : reads(identifier, handed);
+                    if (read)
+                        context.report({ node: identifier, messageId: "refused", data: { read } });
                 }
             }
         }
 
         return {
-            "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name='load']"(/** @type {any} */ node) {
+            "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name='load']"(
+                /** @type {any} */ node,
+            ) {
                 // `(async () => { ... }) satisfies PageLoad`
                 const load = node.init?.expression ?? node.init;
-                if (load?.type === "ArrowFunctionExpression" || load?.type === "FunctionExpression") check(load);
+                if (load?.type === "ArrowFunctionExpression" || load?.type === "FunctionExpression")
+                    check(load);
             },
         };
     },

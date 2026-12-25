@@ -17,20 +17,25 @@ export function monthOf(date: string): Month {
 }
 
 export function shiftMonth(month: Month, delta: number): Month {
-    const shifted = new Date(Date.UTC(wholeNumber(month.slice(0, 4)), wholeNumber(month.slice(5, 7)) - 1 + delta, 1));
+    const shifted = new Date(
+        Date.UTC(wholeNumber(month.slice(0, 4)), wholeNumber(month.slice(5, 7)) - 1 + delta, 1),
+    );
     return shifted.toISOString().slice(0, 7) as Month;
 }
 
 /** First and last day of the month, inclusive. */
-export function monthRange(month: Month): { from: string; to: string; } {
-    const last = new Date(Date.UTC(wholeNumber(month.slice(0, 4)), wholeNumber(month.slice(5, 7)), 0));
+export function monthRange(month: Month): { from: string; to: string } {
+    const last = new Date(
+        Date.UTC(wholeNumber(month.slice(0, 4)), wholeNumber(month.slice(5, 7)), 0),
+    );
     return { from: `${month}-01`, to: last.toISOString().slice(0, 10) };
 }
 
 /** Newest first, from `newest` back to `oldest`, inclusive. */
 export function monthsBetween(oldest: Month, newest: Month): Month[] {
     const months: Month[] = [];
-    for (let month = newest; month >= oldest && months.length < 240; month = shiftMonth(month, -1)) months.push(month);
+    for (let month = newest; month >= oldest && months.length < 240; month = shiftMonth(month, -1))
+        months.push(month);
     return months;
 }
 

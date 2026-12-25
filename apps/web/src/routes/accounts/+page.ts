@@ -1,9 +1,5 @@
 import { readAccountsView } from "#lib/accounts.js";
-import {
-    attempt,
-    ledgerApi,
-    need,
-} from "#lib/api/client.js";
+import { attempt, ledgerApi, need } from "#lib/api/client.js";
 import { today } from "#lib/dates.js";
 import { investmentQuery } from "#lib/investments.js";
 import { trendQuery } from "#lib/networth.js";

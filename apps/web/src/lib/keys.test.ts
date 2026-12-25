@@ -1,26 +1,27 @@
 // @vitest-environment happy-dom
-import {
-    afterEach,
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
-import {
-    claims,
-    listen,
-} from "./keys";
+import { afterEach, describe, expect, it } from "vite-plus/test";
+import { claims, listen } from "./keys";
 
 /** Dispatches a keydown on `target` and reports whether a shortcut listener on window would take it. */
-function press(target: EventTarget, key: string, init: KeyboardEventInit = {}): boolean | undefined {
+function press(
+    target: EventTarget,
+    key: string,
+    init: KeyboardEventInit = {},
+): boolean | undefined {
     let claimed: boolean | undefined;
     const listener = (event: KeyboardEvent) => (claimed = claims(event));
     window.addEventListener("keydown", listener);
-    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+    target.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }),
+    );
     window.removeEventListener("keydown", listener);
     return claimed;
 }
 
-function add<K extends keyof HTMLElementTagNameMap>(tag: K, setup: (el: HTMLElementTagNameMap[K]) => void = () => {}) {
+function add<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    setup: (el: HTMLElementTagNameMap[K]) => void = () => {},
+) {
     const el = document.createElement(tag);
     setup(el);
     document.body.append(el);
@@ -32,22 +33,50 @@ afterEach(() => document.body.replaceChildren());
 describe("claims", () => {
     it("takes plain keys on the page, but none with a modifier", () => {
         expect([press(document.body, "j"), press(document.body, "Enter")]).toEqual([true, true]);
-        expect([press(document.body, "k", { metaKey: true }), press(document.body, "t", { ctrlKey: true })]).toEqual([false, false]);
+        expect([
+            press(document.body, "k", { metaKey: true }),
+            press(document.body, "t", { ctrlKey: true }),
+        ]).toEqual([false, false]);
     });
 
     it("leaves Enter and Space on a focused control to the browser, but not letters", () => {
         const button = add("button");
-        expect([press(button, "Enter"), press(button, " "), press(add("a", a => (a.href = "/statements")), "Enter"), press(button, "j")]).toEqual([false, false, false, true]);
+        expect([
+            press(button, "Enter"),
+            press(button, " "),
+            press(
+                add("a", (a) => (a.href = "/statements")),
+                "Enter",
+            ),
+            press(button, "j"),
+        ]).toEqual([false, false, false, true]);
     });
 
     it("never takes keys while typing", () => {
-        const typing: [HTMLElement, string][] = [[add("input"), "j"], [add("input", i => (i.type = "search")), "j"], [add("input", i => (i.type = "number")), "n"], [add("textarea"), "Escape"], [add("select"), "t"]];
-        expect(typing.map(([field, key]) => press(field, key))).toEqual([false, false, false, false, false]);
+        const typing: [HTMLElement, string][] = [
+            [add("input"), "j"],
+            [add("input", (i) => (i.type = "search")), "j"],
+            [add("input", (i) => (i.type = "number")), "n"],
+            [add("textarea"), "Escape"],
+            [add("select"), "t"],
+        ];
+        expect(typing.map(([field, key]) => press(field, key))).toEqual([
+            false,
+            false,
+            false,
+            false,
+            false,
+        ]);
     });
 
     it("keeps working on a focused checkbox, but leaves it Space and Enter", () => {
-        const checkbox = add("input", i => (i.type = "checkbox"));
-        expect(["j", "/", " ", "Enter"].map(key => press(checkbox, key))).toEqual([true, true, false, false]);
+        const checkbox = add("input", (i) => (i.type = "checkbox"));
+        expect(["j", "/", " ", "Enter"].map((key) => press(checkbox, key))).toEqual([
+            true,
+            true,
+            false,
+            false,
+        ]);
     });
 
     it("leaves keys that belong to an IME composition alone", () => {
@@ -60,7 +89,7 @@ describe("claims", () => {
     });
 
     it("leaves every key to an open dialog, Esc included", () => {
-        const dialog = add("dialog", d => d.setAttribute("open", ""));
+        const dialog = add("dialog", (d) => d.setAttribute("open", ""));
         const close = document.createElement("button");
         dialog.append(close);
         expect(press(close, "s")).toBe(false);
@@ -76,7 +105,9 @@ describe("listen", () => {
         const calls: string[] = [];
         const stopLayout = listen(window, { "/": () => calls.push("layout") }, { global: true });
         const stopPage = listen(window, { [key]: () => calls.push("page") }, { active });
-        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }));
+        document.body.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }),
+        );
         stopPage();
         stopLayout();
         return calls;

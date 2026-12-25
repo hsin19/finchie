@@ -13,7 +13,7 @@ interface Scope {
     title: string;
     shortcuts: readonly Shortcut[];
     /** Keys the help lists that are no page shortcuts: a chord, or a key inside a text field. */
-    also?: readonly { shown: string; label: string; }[];
+    also?: readonly { shown: string; label: string }[];
 }
 
 const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
@@ -80,15 +80,18 @@ export type KeyOf<S extends ScopeName> = (typeof keymap)[S]["shortcuts"][number]
 
 /** How a key is written in brackets: "enter", "esc", "j". */
 export function keyName(key: string): string {
-    return ({ "Enter": "enter", "Escape": "esc", " ": "space" } as Record<string, string>)[key] ?? key;
+    return ({ Enter: "enter", Escape: "esc", " ": "space" } as Record<string, string>)[key] ?? key;
 }
 
 /** The help dialog's lines, scope by scope: "[j / k] 上下移動". */
-export function helpGroups(): { title: string; lines: { shown: string; label: string; }[]; }[] {
+export function helpGroups(): { title: string; lines: { shown: string; label: string }[] }[] {
     return Object.values(keymap).map((scope: Scope) => ({
         title: scope.title,
         lines: [
-            ...scope.shortcuts.map(s => ({ shown: s.shown ?? s.keys.map(keyName).join(" / "), label: s.label })),
+            ...scope.shortcuts.map((s) => ({
+                shown: s.shown ?? s.keys.map(keyName).join(" / "),
+                label: s.label,
+            })),
             ...(scope.also ?? []),
         ],
     }));

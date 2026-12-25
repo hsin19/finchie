@@ -2,9 +2,9 @@
 // the repository. static/manifest.json and src/app.html name them; src/lib/install.test.ts checks
 // that those names are icons made here.
 
-import { instructions } from "@vite-pwa/assets-generator/api/instructions";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { instructions } from "@vite-pwa/assets-generator/api/instructions";
 import type { Plugin } from "vite-plus";
 
 const source = fileURLToPath(new URL("./src/icon.svg", import.meta.url));
@@ -30,16 +30,29 @@ export async function icons() {
         },
         htmlLinks: { xhtml: false, includeId: false },
         basePath: "/",
-        resolveSvgName: name => name,
+        resolveSvgName: (name) => name,
     });
-    return { plain: Object.values(made.transparent), maskable: Object.values(made.maskable), apple: Object.values(made.apple) };
+    return {
+        plain: Object.values(made.transparent),
+        maskable: Object.values(made.maskable),
+        apple: Object.values(made.apple),
+    };
 }
 
 /** Serves the icons while developing, and writes them into the build. */
 export function homeScreenIcons(): Plugin {
-    const load = () => icons().then(made => new Map([...made.plain, ...made.maskable, ...made.apple].map(icon => [`/${icon.name}`, icon])));
+    const load = () =>
+        icons().then(
+            (made) =>
+                new Map(
+                    [...made.plain, ...made.maskable, ...made.apple].map((icon) => [
+                        `/${icon.name}`,
+                        icon,
+                    ]),
+                ),
+        );
     let all: ReturnType<typeof load> | undefined;
-    const byPath = () => all ??= load();
+    const byPath = () => (all ??= load());
 
     return {
         name: "finchie:home-screen-icons",
@@ -59,7 +72,8 @@ export function homeScreenIcons(): Plugin {
         async generateBundle() {
             // SvelteKit builds twice; the browser's build is the one whose files are served.
             if (this.environment.name !== "client") return;
-            for (const icon of (await byPath()).values()) this.emitFile({ type: "asset", fileName: icon.name, source: await icon.buffer() });
+            for (const icon of (await byPath()).values())
+                this.emitFile({ type: "asset", fileName: icon.name, source: await icon.buffer() });
         },
     };
 }

@@ -20,8 +20,10 @@ function rescale(value: Fixed, scale: number): bigint {
 const abs = (n: bigint) => (n < 0n ? -n : n);
 
 /** The digits before and after the decimal point, without the sign; none after it at scale 0. */
-function digits({ units, scale }: Fixed): { whole: string; fraction: string; } {
-    const all = abs(units).toString().padStart(scale + 1, "0");
+function digits({ units, scale }: Fixed): { whole: string; fraction: string } {
+    const all = abs(units)
+        .toString()
+        .padStart(scale + 1, "0");
     const point = all.length - scale;
     return { whole: all.slice(0, point), fraction: all.slice(point) };
 }
@@ -75,7 +77,10 @@ export function divide(value: string, n: number, places = 0): string {
     const remainder = (units * 10n ** BigInt(extra)) % BigInt(n);
     // The digits below the quotient's last only matter for an exact half: a remainder tips it over.
     const tipped = remainder === 0n ? quotient : quotient * 10n + (units < 0n ? -1n : 1n);
-    return roundTo(render({ units: tipped, scale: scale + extra + (remainder === 0n ? 0 : 1) }), places);
+    return roundTo(
+        render({ units: tipped, scale: scale + extra + (remainder === 0n ? 0 : 1) }),
+        places,
+    );
 }
 
 /** To the nearest whole unit, halves away from zero: "296380.87" → "296381", "-2.5" → "-3". */
@@ -100,7 +105,10 @@ export function formatPrice(value: string): string {
     const { units, scale } = parse(value);
     const magnitude = abs(units);
     // Below 1: the fraction's leading zeros, then four digits.
-    const places = magnitude === 0n || magnitude >= 10n ** BigInt(scale) ? 2 : scale - magnitude.toString().length + 4;
+    const places =
+        magnitude === 0n || magnitude >= 10n ** BigInt(scale)
+            ? 2
+            : scale - magnitude.toString().length + 4;
     return formatAmount(roundTo(value, places));
 }
 

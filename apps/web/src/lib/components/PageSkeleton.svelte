@@ -1,17 +1,18 @@
 <script lang="ts">
-/**
- * The page being opened, roughly as it will look, while its data loads (the layout shows it once that
- * takes longer than a glance): panels where its panels go, bars where its figures and rows go. `route` is
- * the page's route id.
- */
-let { route }: { route: string | null; } = $props();
+    /**
+     * The page being opened, roughly as it will look, while its data loads (the layout shows it once that
+     * takes longer than a glance): panels where its panels go, bars where its figures and rows go. `route` is
+     * the page's route id.
+     */
+    let { route }: { route: string | null } = $props();
 
-const kind = $derived.by(() => {
-    if (route === "/") return "overview";
-    if (route === "/statements" || route === "/accounts" || route === "/transactions") return route.slice(1);
-    if (route?.endsWith("/[id]")) return "detail";
-    return "list";
-});
+    const kind = $derived.by(() => {
+        if (route === "/") return "overview";
+        if (route === "/statements" || route === "/accounts" || route === "/transactions")
+            return route.slice(1);
+        if (route?.endsWith("/[id]")) return "detail";
+        return "list";
+    });
 </script>
 
 {#snippet bar(width: string, height = "h-3")}

@@ -1,10 +1,4 @@
-import {
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // Whether the app has drawn its first page is the module's own state: each test starts from a fresh one.
 let stream: typeof import("./stream.svelte.js");
@@ -32,7 +26,7 @@ describe("defer", () => {
         process.on("unhandledRejection", unhandled);
         try {
             const deferred = await stream.defer(Promise.reject(new Error("down")));
-            await new Promise(resolve => setTimeout(resolve, 0));
+            await new Promise((resolve) => setTimeout(resolve, 0));
             expect(unhandled).not.toHaveBeenCalled();
             await expect(stream.valueOf(deferred)).rejects.toThrow("down");
         } finally {

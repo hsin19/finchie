@@ -1,19 +1,15 @@
+import { describe, expect, it } from "vite-plus/test";
 import type { UnitFlow } from "#lib/api/client.js";
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
-import {
-    cashflowMonths,
-    monthFlows,
-    otherUnits,
-    reportedThrough,
-    yearFlow,
-} from "./cashflow";
+import { cashflowMonths, monthFlows, otherUnits, reportedThrough, yearFlow } from "./cashflow";
 import { reported } from "./test/fixtures.js";
 
-const flow = (unit: string, received: string, spent: string): UnitFlow => ({ unit, received, spent, moved: "0", movedCount: 0 });
+const flow = (unit: string, received: string, spent: string): UnitFlow => ({
+    unit,
+    received,
+    spent,
+    moved: "0",
+    movedCount: 0,
+});
 
 it("shows the last twelve months, oldest first, this one last", () => {
     const months = cashflowMonths("2026-11");
@@ -50,7 +46,17 @@ describe("reportedThrough", () => {
 describe("monthFlows", () => {
     it("takes each month's base currency, complete once every source reported past its end", () => {
         // October has no line: no month of its own.
-        const flows = monthFlows(["2026-09", "2026-10"], [{ month: "2026-09", flows: [flow("TWD", "80766", "-95707"), flow("USD", "3.89", "0")] }], "TWD", "2026-09-30");
+        const flows = monthFlows(
+            ["2026-09", "2026-10"],
+            [
+                {
+                    month: "2026-09",
+                    flows: [flow("TWD", "80766", "-95707"), flow("USD", "3.89", "0")],
+                },
+            ],
+            "TWD",
+            "2026-09-30",
+        );
         expect(flows).toEqual([
             { month: "2026-09", received: "80766", spent: "-95707", net: "-14941", complete: true },
             { month: "2026-10", received: "0", spent: "0", net: "0", complete: false },
@@ -58,15 +64,29 @@ describe("monthFlows", () => {
     });
 
     it("names every unit but the base one that moved at all", () => {
-        expect(otherUnits([flow("JPY", "0.00", "0.00"), flow("TWD", "1", "-1"), flow("USD", "9.69", "-9.00")], "TWD")).toEqual([{ unit: "USD", received: "9.69", spent: "-9.00" }]);
+        expect(
+            otherUnits(
+                [flow("JPY", "0.00", "0.00"), flow("TWD", "1", "-1"), flow("USD", "9.69", "-9.00")],
+                "TWD",
+            ),
+        ).toEqual([{ unit: "USD", received: "9.69", spent: "-9.00" }]);
     });
 
     it("adds up the year's months only", () => {
-        const months = monthFlows(["2025-12", "2026-01", "2026-02"], [
-            { month: "2025-12", flows: [flow("TWD", "92071", "-76753")] },
-            { month: "2026-01", flows: [flow("TWD", "81399", "-36170")] },
-            { month: "2026-02", flows: [flow("TWD", "336902", "-60829")] },
-        ], "TWD");
-        expect(yearFlow(months, "2026")).toEqual({ received: "418301", spent: "-96999", net: "321302", months: 2 });
+        const months = monthFlows(
+            ["2025-12", "2026-01", "2026-02"],
+            [
+                { month: "2025-12", flows: [flow("TWD", "92071", "-76753")] },
+                { month: "2026-01", flows: [flow("TWD", "81399", "-36170")] },
+                { month: "2026-02", flows: [flow("TWD", "336902", "-60829")] },
+            ],
+            "TWD",
+        );
+        expect(yearFlow(months, "2026")).toEqual({
+            received: "418301",
+            spent: "-96999",
+            net: "321302",
+            months: 2,
+        });
     });
 });

@@ -1,27 +1,21 @@
 // A card bill as every page shows it: its status tag and whether it adds up. One rule each, so a bill
 // reads the same on the overview, the month, the list, its own page, and a transaction's detail.
 
-import type {
-    AccountDetail,
-    Check,
-    Document,
-    Statement,
-    Transaction,
-} from "#lib/api/client.js";
+import type { AccountDetail, Check, Document, Statement, Transaction } from "#lib/api/client.js";
 import { slashDate } from "#lib/dates.js";
 import { isPoints } from "#lib/flows.js";
-import {
-    formatAmount,
-    sign,
-    subtract,
-} from "#lib/money.js";
+import { formatAmount, sign, subtract } from "#lib/money.js";
 
 /**
  * The bill's tag: what became of its document when it is known, since a re-parse that failed leaves the
  * statement of the parse before it (and its document says so); else whether every check balances. A
  * re-parse the page asked for and has not seen start yet is `pending` as well.
  */
-export function statementStatus(statement: Pick<Statement, "balanced">, doc?: Pick<Document, "status">, { reparsing = false } = {}): Document["status"] {
+export function statementStatus(
+    statement: Pick<Statement, "balanced">,
+    doc?: Pick<Document, "status">,
+    { reparsing = false } = {},
+): Document["status"] {
     if (reparsing) return "pending";
     return doc?.status ?? (statement.balanced ? "parsed" : "needs_review");
 }
@@ -32,7 +26,7 @@ export function checkDelta(check: Pick<Check, "stated" | "computed">): string {
 }
 
 export function failingChecks(statement: Pick<Statement, "checks">): Check[] {
-    return statement.checks.filter(c => !c.balanced);
+    return statement.checks.filter((c) => !c.balanced);
 }
 
 /** "本期新增款項 Δ +120", with the check's unit where it is not the bill's currency ("e point Δ -20"). */
@@ -46,7 +40,9 @@ export function checksText(statement: Pick<Statement, "balanced" | "checks" | "c
     if (statement.balanced) return "balanced";
     const failing = failingChecks(statement);
     // Unbalanced without a failing check should not happen; say so rather than nothing.
-    return failing.length > 0 ? failing.map(c => checkText(c, statement.currency)).join("；") : "對不上";
+    return failing.length > 0
+        ? failing.map((c) => checkText(c, statement.currency)).join("；")
+        : "對不上";
 }
 
 /** Why a check does not add up, in words. */
@@ -55,7 +51,12 @@ export function deltaMeaning(delta: string): string {
 }
 
 /** A bill in a line: "12 筆 · 本期新增款項 Δ +120 · 需確認 · 11/25 到期 23,104 · 已繳 11/20". */
-export function statementSummary(s: Pick<Statement, "transactionCount" | "balanced" | "checks" | "currency" | "dueDate" | "totalDue" | "paidOn">): string {
+export function statementSummary(
+    s: Pick<
+        Statement,
+        "transactionCount" | "balanced" | "checks" | "currency" | "dueDate" | "totalDue" | "paidOn"
+    >,
+): string {
     const reconciled = s.balanced ? "balanced" : `${checksText(s)} · 需確認`;
     const paid = s.paidOn ? ` · 已繳 ${slashDate(s.paidOn)}` : "";
     return `${s.transactionCount} 筆 · ${reconciled} · ${slashDate(s.dueDate)} 到期 ${formatAmount(s.totalDue)}${paid}`;
@@ -68,16 +69,19 @@ export function statementSummary(s: Pick<Statement, "transactionCount" | "balanc
  * empty on an older one. Account history is newest first (the API's order).
  */
 export function billPoints(statementId: number, accounts: AccountDetail[], lines: Transaction[]) {
-    return accounts.flatMap(account => {
-        const own = lines.filter(t => isPoints(t) && t.accountId === account.id);
-        const balances = account.history.filter(b => b.statementId === statementId);
-        const units = [...new Set([...own.map(t => t.unit), ...balances.map(b => b.unit)])];
-        return units.map(unit => ({
+    return accounts.flatMap((account) => {
+        const own = lines.filter((t) => isPoints(t) && t.accountId === account.id);
+        const balances = account.history.filter((b) => b.statementId === statementId);
+        const units = [...new Set([...own.map((t) => t.unit), ...balances.map((b) => b.unit)])];
+        return units.map((unit) => ({
             account,
             unit,
-            lines: own.filter(t => t.unit === unit),
-            balance: balances.find(b => b.unit === unit),
-            expiries: account.history.find(b => b.unit === unit)?.statementId === statementId ? account.expiries.filter(e => e.unit === unit) : [],
+            lines: own.filter((t) => t.unit === unit),
+            balance: balances.find((b) => b.unit === unit),
+            expiries:
+                account.history.find((b) => b.unit === unit)?.statementId === statementId
+                    ? account.expiries.filter((e) => e.unit === unit)
+                    : [],
         }));
     });
 }
