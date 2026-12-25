@@ -21,6 +21,7 @@ arrives twice.
 
 ```bash
 task mailbox:install
+task mailbox:fix
 task mailbox:check
 task mailbox:deploy    # by hand; `pnpm exec wrangler login` once first
 ```

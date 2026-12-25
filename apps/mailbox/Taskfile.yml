@@ -6,9 +6,10 @@ tasks:
     cmds:
       - pnpm install --frozen-lockfile
 
-  fmt:
-    desc: Fix formatting
+  fix:
+    desc: Fix lint and format
     cmds:
+      - pnpm run lint:fix
       - pnpm run format
 
   lint:

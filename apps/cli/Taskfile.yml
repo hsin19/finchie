@@ -13,7 +13,7 @@ tasks:
       - uv run ruff format --check .
       - uv run mypy
 
-  fmt:
+  fix:
     desc: Fix lint and format
     cmds:
       - uv run ruff check --fix .

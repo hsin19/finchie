@@ -65,6 +65,7 @@ Prerequisites: Go 1.27+, [uv](https://docs.astral.sh/uv/), Node 26 and pnpm, [Ta
 ```sh
 task --list              # everything you can run
 task web:install         # web dependencies
+task fix                 # fix lint and format, as far as the tools can by themselves
 task check               # what CI runs: proto checks, lint, tests, the web build, and e2e (needs docker buildx)
 docker compose up -d     # local Postgres
 task parser:run          # gRPC on :50051

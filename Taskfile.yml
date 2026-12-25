@@ -118,6 +118,17 @@ tasks:
     cmds:
       - for test in .github/scripts/*-test.sh; do "$test" || exit 1; done
 
+  fix:
+    desc: Fix lint and format in every component, as far as the tools can by themselves
+    cmds:
+      - '{{.BUF}} format -w'
+      - task: parser:fix
+      - task: backend:fix
+      - task: web:fix
+      - task: mailbox:fix
+      - task: cli:fix
+      - task: e2e:fix
+
   check:
     desc: Everything CI runs
     cmds:
