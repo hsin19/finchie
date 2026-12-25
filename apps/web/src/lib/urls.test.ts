@@ -1,7 +1,7 @@
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import {
     readLine,
     readStatementsView,

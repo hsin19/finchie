@@ -4,7 +4,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import {
     claims,
     listen,

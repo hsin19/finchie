@@ -2,7 +2,7 @@ import {
     describe,
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import type { Sent } from "./api/upload";
 import { Uploads } from "./upload.svelte";
 

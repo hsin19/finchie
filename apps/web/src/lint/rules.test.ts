@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 
 // The project's own configuration, which leaves these files out of `pnpm lint`.
 const eslint = new ESLint({ cwd: fileURLToPath(new URL("../..", import.meta.url)), ignore: false });

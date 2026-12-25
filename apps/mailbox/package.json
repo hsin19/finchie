@@ -10,18 +10,19 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vp test run",
+    "test:watch": "vp test watch"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",
     "@eslint/js": "^10.0.1",
-    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/coverage-v8": "catalog:",
     "dprint": "^0.67.1",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^5.1.2",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:",
     "wrangler": "^4.174.0"
   }
 }

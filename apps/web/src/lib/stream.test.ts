@@ -4,7 +4,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 
 // Whether the app has drawn its first page is the module's own state: each test starts from a fresh one.
 let stream: typeof import("./stream.svelte.js");

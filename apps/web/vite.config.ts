@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import {
     configDefaults,
     defineConfig,
-} from "vitest/config";
+} from "vite-plus";
 import { homeScreenIcons } from "./icons.js";
 
 export default defineConfig({

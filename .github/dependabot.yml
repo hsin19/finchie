@@ -91,6 +91,23 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
+      # A Vite+ release is tied to one version of Vite (its own build of it, vite-plus-core) and of Vitest, while
+      # Dependabot takes the newest of each. src/toolchain.test.ts fails on any other and says how to move them.
+      vite-plus-manual:
+        patterns:
+          - "vite-plus"
+          - "vite"
+          - "@voidzero-dev/*"
+          - "vitest"
+          - "@vitest/*"
+      vite-plus-security-manual:
+        applies-to: security-updates
+        patterns:
+          - "vite-plus"
+          - "vite"
+          - "@voidzero-dev/*"
+          - "vitest"
+          - "@vitest/*"
       # Deployed by hand (ADR 0010): a merged bump reaches Cloudflare at the next `task mailbox:deploy`.
       mailbox:
         patterns:
@@ -128,9 +145,20 @@ updates:
           - "svelte"
           - "svelte-*"
           - "@sveltejs/*"
-      vite:
+      # Tied to one another, as in apps/mailbox.
+      vite-plus-manual:
         patterns:
+          - "vite-plus"
           - "vite"
+          - "@voidzero-dev/*"
+          - "vitest"
+          - "@vitest/*"
+      vite-plus-security-manual:
+        applies-to: security-updates
+        patterns:
+          - "vite-plus"
+          - "vite"
+          - "@voidzero-dev/*"
           - "vitest"
           - "@vitest/*"
       tailwind:

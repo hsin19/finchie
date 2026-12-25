@@ -6,7 +6,7 @@ import {
     expect,
     it,
     vi,
-} from "vitest";
+} from "vite-plus/test";
 import { load } from "./+page";
 
 type Event = Parameters<typeof load>[0];

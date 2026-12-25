@@ -1,7 +1,7 @@
 import {
     expect,
     it,
-} from "vitest";
+} from "vite-plus/test";
 import { applicationServerKey } from "./push";
 
 it("reads a base64url key, padding and all, as its bytes", () => {

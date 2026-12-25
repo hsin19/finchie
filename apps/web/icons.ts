@@ -5,7 +5,7 @@
 import { instructions } from "@vite-pwa/assets-generator/api/instructions";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import type { Plugin } from "vite";
+import type { Plugin } from "vite-plus";
 
 const source = fileURLToPath(new URL("./src/icon.svg", import.meta.url));
 
