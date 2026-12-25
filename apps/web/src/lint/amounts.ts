@@ -17,7 +17,6 @@ export function figures(rows: Transaction[], page: string | null, stored: unknow
         parseInt(amount, 10), // refused
         Number.parseInt(amount, 10), // refused
         +amount, // refused
-        -amount, // refused
         new Number(balance ?? "0").valueOf(), // refused
         Number(stored), // refused
         Number(page), // refused

@@ -21,7 +21,7 @@ vi.mock("@grafana/faro-web-sdk", () => ({
     getWebInstrumentations: () => [],
     initializeFaro: () => ({ api: { pushError, setPage: vi.fn() } }),
 }));
-vi.mock("@grafana/faro-web-tracing", () => ({ TracingInstrumentation: class {} }));
+vi.mock("@grafana/faro-web-tracing", () => ({ TracingInstrumentation: vi.fn() }));
 
 describe("withoutQuery", () => {
     it("drops the query and fragment of every URL in the text", () => {

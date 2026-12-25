@@ -27,7 +27,11 @@ function box(url = "") {
             asked = q;
         },
     });
-    return { search, sent, settle: (q: string) => ((asked = q), search.landed(q)) };
+    const settle = (q: string) => {
+        asked = q;
+        search.landed(q);
+    };
+    return { search, sent, settle };
 }
 
 function type(search: Search, text: string) {

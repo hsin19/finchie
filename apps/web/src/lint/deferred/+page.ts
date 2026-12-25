@@ -3,13 +3,14 @@
 import { defer } from "#lib/stream.svelte.js";
 import type { Load } from "@sveltejs/kit";
 
-export const load = (async ({ url, params, route }) => {
+export const load = (async ({ url, params, route, parent }) => {
     const { searchParams } = url;
     const query = searchParams.get("q");
     const { id } = params;
     const content = (async () => ({
         query,
         id,
+        above: await parent(),
         page: url.searchParams.get("page"), // refused
         sort: searchParams.get("sort"), // refused
         same: params.id, // refused

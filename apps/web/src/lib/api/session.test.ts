@@ -67,7 +67,7 @@ describe("reloader", () => {
         const state = { now: 1_000_000, reloads: 0, stored: new Map<string, string>() };
         const storage = { getItem: (key: string) => state.stored.get(key) ?? null, setItem: (key: string, value: string) => void state.stored.set(key, value) };
         // A new one for each page: the one a reload gives starts afresh.
-        const page = () => reloader({ now: () => state.now, storage: () => storage, reload: () => void state.reloads++ });
+        const page = () => reloader({ now: () => state.now, storage: () => storage, reload: () => state.reloads++ });
         return { state, page };
     }
 
@@ -103,7 +103,7 @@ describe("reloader", () => {
             storage: () => {
                 throw new Error("storage is blocked");
             },
-            reload: () => void reloads++,
+            reload: () => reloads++,
         });
         expect(signIn()).toBe(false);
         expect(reloads).toBe(0);

@@ -53,8 +53,10 @@ describe("claims", () => {
     it("leaves keys that belong to an IME composition alone", () => {
         expect(press(document.body, "Enter", { isComposing: true })).toBe(false);
         // Safari: the Enter that confirms a candidate comes after compositionend, as keyCode 229.
-        expect(press(document.body, "Enter", { keyCode: 229 })).toBe(false);
-        expect(press(document.body, "j", { keyCode: 74 })).toBe(true);
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- what composing() has to go by there
+        const code = (keyCode: number): KeyboardEventInit => ({ keyCode });
+        expect(press(document.body, "Enter", code(229))).toBe(false);
+        expect(press(document.body, "j", code(74))).toBe(true);
     });
 
     it("leaves every key to an open dialog, Esc included", () => {

@@ -26,7 +26,7 @@ describe("unwrap", () => {
 
 // Never called: each line only has to type-check, or fail to where it says so. If one of the errors stops
 // happening, its @ts-expect-error is unused and fails the check instead.
-function requests() {
+function requests(): unknown[] {
     const client = writer();
     return [
         // @ts-expect-error a query parameter the API does not have (it is `query`), among ones it has
@@ -38,7 +38,7 @@ function requests() {
         client.GET("/api/transactions", { params: { query: { query: "rent", limit: 0 } } }),
         client.GET("/api/settings", { signal: new AbortController().signal }),
         // @ts-expect-error pages and components only read: a change goes through change(), which reloads the ledger
-        api().POST("/api/payees", { body: { counterparty: "00442168037069", name: "房東" } }),
+        api().POST,
     ];
 }
 
@@ -66,9 +66,9 @@ it("reads the ledger with the load's own fetch, and has it read again when the l
             }
         },
     );
-    const fetch = async (input: RequestInfo | URL) => {
+    const fetch = (input: RequestInfo | URL) => {
         requested.push(input as Request);
-        return Response.json([]);
+        return Promise.resolve(Response.json([]));
     };
     const { data } = await ledgerApi({ fetch, depends: (...deps) => void depended.push(...deps) }).GET("/api/accounts");
     vi.unstubAllGlobals();

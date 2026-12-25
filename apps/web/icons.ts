@@ -47,7 +47,10 @@ export function homeScreenIcons(): Plugin {
             server.middlewares.use((req, res, next) => {
                 void (async () => {
                     const icon = (await byPath()).get(req.url?.split("?")[0] ?? "");
-                    if (!icon) return next();
+                    if (!icon) {
+                        next();
+                        return;
+                    }
                     res.setHeader("Content-Type", icon.mimeType);
                     res.end(await icon.buffer());
                 })().catch(next);

@@ -82,8 +82,8 @@ describe("outcome", () => {
     });
 
     it("tells a failure to fix from a file no parser handles, by what the backend says has to change", () => {
-        expect(outcome(doc("failed", { failure: "layout", error: "layout changed" }))).toMatchObject({ text: "layout changed", tone: "neg", hint: expect.stringContaining("重新解析") });
-        expect(outcome(doc("skipped", { failure: "unsupported", error: "no parser claims it" }))).toMatchObject({ tone: "dim", hint: expect.stringContaining("沒有 parser") });
+        expect(outcome(doc("failed", { failure: "layout", error: "layout changed" }))).toMatchObject({ text: "layout changed", tone: "neg", hint: expect.stringContaining("重新解析") as unknown });
+        expect(outcome(doc("skipped", { failure: "unsupported", error: "no parser claims it" }))).toMatchObject({ tone: "dim", hint: expect.stringContaining("沒有 parser") as unknown });
         expect(outcome(doc("failed", { failure: "unavailable" })).hint).toContain("自己再試");
     });
 

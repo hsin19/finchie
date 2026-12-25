@@ -25,7 +25,9 @@
     ".svelte-kit/**",
     "build/**",
     "src/lib/api/schema.d.ts",
-    "**/*.svg"
+    "**/*.svg",
+    // Formatted already: the same file, byte for byte, in every repository that has it.
+    "eslint.shared.js"
   ],
   "plugins": [
     "https://plugins.dprint.dev/typescript-0.96.1.wasm",

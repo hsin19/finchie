@@ -13,12 +13,12 @@ function uploads(answers: Record<string, Sent>, maxBytes = 100) {
     let reloads = 0;
     const u = new Uploads({
         maxBytes,
-        send: async (f, progress) => {
+        send: (f, progress) => {
             order.push(f.name);
             progress(0.5);
-            return answers[f.name]!;
+            return Promise.resolve(answers[f.name]!);
         },
-        done: async () => reloads++,
+        done: () => Promise.resolve(reloads++),
     });
     return { u, order, reloads: () => reloads };
 }

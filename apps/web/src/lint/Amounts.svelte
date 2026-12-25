@@ -14,4 +14,6 @@ const share = $derived(approx(row.amount));
 <!-- refused: the next line -->
 <p>{Number(row.amount) * 2}</p>
 <!-- refused: the next line -->
+<p>{-row.amount}</p>
+<!-- refused: the next line -->
 {#each rows as t (t.id)}<span>{+t.amount}</span>{/each}

@@ -15,6 +15,7 @@ const CONTROL = "button, a[href], summary, input, [role='button'], [role='link']
  * Safari sends that Enter with isComposing already false, but still with keyCode 229.
  */
 export function composing(event: KeyboardEvent): boolean {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else tells that Enter from one that sends
     return event.isComposing || event.keyCode === 229;
 }
 

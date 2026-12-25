@@ -105,14 +105,14 @@ export interface ListedBalances {
 export function listedBalances(account: Account, hideSmall: boolean): ListedBalances {
     const sorted = holdingsByWorth(account.balances.filter(b => sign(b.amount) !== 0));
     if (!hideSmall) return { listed: sorted, others: 0, unpriced: 0 };
-    const priced = sorted.filter(b => b.worth !== undefined);
+    const priced = sorted.filter((b): b is Balance & { worth: string; } => b.worth !== undefined);
     if (priced.length === 0) {
         // Nothing to weigh by worth, such as a points account's programs (ADR 0019): the first few.
         const listed = sorted.slice(0, LISTED_BALANCES);
         return { listed, others: 0, unpriced: sorted.length - listed.length };
     }
-    const listed = priced.filter(b => !small(b.worth!)).slice(0, LISTED_BALANCES);
-    const others = priced.filter(b => !listed.includes(b) && sign(b.worth!) !== 0);
+    const listed = priced.filter(b => !small(b.worth)).slice(0, LISTED_BALANCES);
+    const others = priced.filter(b => !listed.includes(b) && sign(b.worth) !== 0);
     return { listed, others: others.length, othersAtMost: others[0]?.worth, unpriced: sorted.length - priced.length };
 }
 
@@ -215,7 +215,7 @@ export function accountStatus(account: Account, today: string): AccountStatus {
     status.asOf = asOf;
     status.days = daysSince(asOf, today);
     if (isOwned(account)) status.note = "手動";
-    else if (status.excused) status.note = `確認過沒變 · ${yearlyDate(account.checkAgainOn!, today)} 再提醒`;
+    else if (status.excused && account.checkAgainOn) status.note = `確認過沒變 · ${yearlyDate(account.checkAgainOn, today)} 再提醒`;
     return status;
 }
 

@@ -30,6 +30,8 @@ export default defineConfig({
         // `task backend:run` listens on :8080.
         proxy: { "/api": "http://localhost:8080" },
     },
+    // `vp check` would lint with Oxlint, which cannot read a component's template: ESLint does (eslint.config.js).
+    check: { lint: false },
     test: {
         expect: { requireAssertions: true },
         include: ["src/**/*.{test,spec}.ts"],

@@ -16,11 +16,10 @@ function polling(waitingFor: string, answers: (string | Error)[], options: Param
     const start = Date.now();
     /** Milliseconds from the start to each look. */
     const looks: number[] = [];
-    const p = poll(async () => {
+    const p = poll(() => {
         looks.push(Date.now() - start);
         const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
-        if (answer instanceof Error) throw answer;
-        return answer;
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     }, options);
     p.update(waitingFor);
     return { p, looks };

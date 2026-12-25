@@ -3,6 +3,6 @@
 import type { Load } from "@sveltejs/kit";
 
 export const load = (async event => {
-    const later = async () => event.url.href; // refused
+    const later = () => Promise.resolve(event.url.href); // refused
     return { now: event.url.href, later: await later(), depends: () => event.depends("app:ledger") };
 }) satisfies Load;
