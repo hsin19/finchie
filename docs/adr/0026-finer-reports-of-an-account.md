@@ -6,12 +6,12 @@ Finchie reads Shin Kong Securities' daily trade reports (證券帳務回報通�
 
 ### The daily report
 
-| Part | |
-|---|---|
-| E-mail | From `ebill.sk88.com.tw` (`SKSED@`; the monthly statement comes from `SKSEM@`), subject `新光證券2026/11/20證券帳務回報通知`, sent the evening of each trading day with trades. The PDF (`RKDSTXBILL20261120.pdf`) opens with the national ID, letters upper case, like the monthly statement's |
-| Header | `以下是 2026 年 11 月 20 日的綜合證券帳務回報通知 交割日期：2026 年 11 月 24 日`: the trading day, in the Gregorian calendar, and the day it settles |
-| Trades (交易資料明細) | The monthly statement's columns, and each security's code (股票) and currency (幣別). Every margin and short-selling column prints, as 0 for a cash trade. Categories read 現買 and 現賣. The totals row is 台幣合計 |
-| Holdings (庫存資料明細) | Headed with the day (`庫存資料明細 115/11/20`, Minguo): the whole account at that day's end, each security with its code |
+| Part                    |                                                                                                                                                                                                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E-mail                  | From `ebill.sk88.com.tw` (`SKSED@`; the monthly statement comes from `SKSEM@`), subject `新光證券2026/11/20證券帳務回報通知`, sent the evening of each trading day with trades. The PDF (`RKDSTXBILL20261120.pdf`) opens with the national ID, letters upper case, like the monthly statement's |
+| Header                  | `以下是 2026 年 11 月 20 日的綜合證券帳務回報通知 交割日期：2026 年 11 月 24 日`: the trading day, in the Gregorian calendar, and the day it settles                                                                                                                                            |
+| Trades (交易資料明細)   | The monthly statement's columns, and each security's code (股票) and currency (幣別). Every margin and short-selling column prints, as 0 for a cash trade. Categories read 現買 and 現賣. The totals row is 台幣合計                                                                            |
+| Holdings (庫存資料明細) | Headed with the day (`庫存資料明細 115/11/20`, Minguo): the whole account at that day's end, each security with its code                                                                                                                                                                        |
 
 A report is one statement: its period and its closing date are the trading day, its trades are lines, its holdings balances on that day, each column of 台幣合計 a check. Units stay names: the reports spell them as the monthly statements do, so their holdings join the ones already stored. Codes and the settlement day are not kept. Nothing uses them yet, and a re-parse reads them once something does, such as the link between a day's trades and its settlement line (ADR 0017).
 

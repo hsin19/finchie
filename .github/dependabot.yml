@@ -8,230 +8,230 @@
 # merges, non-conflicting PRs fall back to `@dependabot rebase`, which Dependabot sometimes ignores.
 version: 2
 updates:
-  - package-ecosystem: "uv"
+  - package-ecosystem: 'uv'
     directories:
-      - "/apps/*"
-      - "/e2e"
+      - '/apps/*'
+      - '/e2e'
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: 'weekly'
+      day: 'monday'
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     groups:
       # The generated gRPC code checks these at import time; move them together.
       grpc:
         patterns:
-          - "grpcio*"
-          - "protobuf"
-          - "googleapis-common-protos"
+          - 'grpcio*'
+          - 'protobuf'
+          - 'googleapis-common-protos'
       ocr:
         patterns:
-          - "rapidocr"
-          - "onnxruntime"
+          - 'rapidocr'
+          - 'onnxruntime'
       non-major:
         patterns:
-          - "*"
+          - '*'
         update-types:
-          - "minor"
-          - "patch"
+          - 'minor'
+          - 'patch'
       security:
         applies-to: security-updates
         patterns:
-          - "*"
+          - '*'
 
-  - package-ecosystem: "gomod"
+  - package-ecosystem: 'gomod'
     directories:
-      - "/apps/*"
+      - '/apps/*'
     schedule:
-      interval: "weekly"
-      day: "tuesday"
+      interval: 'weekly'
+      day: 'tuesday'
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     groups:
       grpc:
         patterns:
-          - "google.golang.org/*"
+          - 'google.golang.org/*'
       river:
         patterns:
-          - "github.com/riverqueue/*"
+          - 'github.com/riverqueue/*'
       testcontainers:
         patterns:
-          - "github.com/testcontainers/*"
+          - 'github.com/testcontainers/*'
       non-major:
         patterns:
-          - "*"
+          - '*'
         update-types:
-          - "minor"
-          - "patch"
+          - 'minor'
+          - 'patch'
       security:
         applies-to: security-updates
         patterns:
-          - "*"
+          - '*'
 
-  - package-ecosystem: "npm"
-    directory: "/apps/mailbox"
+  - package-ecosystem: 'npm'
+    directory: '/apps/mailbox'
     schedule:
-      interval: "weekly"
-      day: "wednesday"
+      interval: 'weekly'
+      day: 'wednesday'
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     groups:
       # A Vite+ release is tied to one version of Vite (its own build of it, vite-plus-core) and of Vitest, while
       # Dependabot takes the newest of each. src/toolchain.test.ts fails on any other and says how to move them.
       vite-plus-manual:
         patterns:
-          - "vite-plus"
-          - "vite"
-          - "@voidzero-dev/*"
-          - "vitest"
-          - "@vitest/*"
+          - 'vite-plus'
+          - 'vite'
+          - '@voidzero-dev/*'
+          - 'vitest'
+          - '@vitest/*'
       vite-plus-security-manual:
         applies-to: security-updates
         patterns:
-          - "vite-plus"
-          - "vite"
-          - "@voidzero-dev/*"
-          - "vitest"
-          - "@vitest/*"
+          - 'vite-plus'
+          - 'vite'
+          - '@voidzero-dev/*'
+          - 'vitest'
+          - '@vitest/*'
       # Deployed by hand (ADR 0010): a merged bump reaches Cloudflare at the next `task mailbox:deploy`.
       mailbox:
         patterns:
-          - "*"
+          - '*'
       security:
         applies-to: security-updates
         patterns:
-          - "*"
+          - '*'
 
-  - package-ecosystem: "npm"
-    directory: "/apps/web"
+  - package-ecosystem: 'npm'
+    directory: '/apps/web'
     schedule:
-      interval: "weekly"
-      day: "thursday"
+      interval: 'weekly'
+      day: 'thursday'
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     ignore:
       # @types/node follows the Node major in apps/web/.node-version (an LTS line).
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       # Its output is committed (apps/web/src/lib/api/schema.d.ts), so a bump can need `task web:generate`.
       codegen-manual:
         patterns:
-          - "openapi-typescript"
+          - 'openapi-typescript'
       codegen-security-manual:
         applies-to: security-updates
         patterns:
-          - "openapi-typescript"
+          - 'openapi-typescript'
       svelte:
         patterns:
-          - "svelte"
-          - "svelte-*"
-          - "@sveltejs/*"
+          - 'svelte'
+          - 'svelte-*'
+          - '@sveltejs/*'
       # Tied to one another, as in apps/mailbox.
       vite-plus-manual:
         patterns:
-          - "vite-plus"
-          - "vite"
-          - "@voidzero-dev/*"
-          - "vitest"
-          - "@vitest/*"
+          - 'vite-plus'
+          - 'vite'
+          - '@voidzero-dev/*'
+          - 'vitest'
+          - '@vitest/*'
       vite-plus-security-manual:
         applies-to: security-updates
         patterns:
-          - "vite-plus"
-          - "vite"
-          - "@voidzero-dev/*"
-          - "vitest"
-          - "@vitest/*"
+          - 'vite-plus'
+          - 'vite'
+          - '@voidzero-dev/*'
+          - 'vitest'
+          - '@vitest/*'
       tailwind:
         patterns:
-          - "tailwindcss"
-          - "@tailwindcss/*"
+          - 'tailwindcss'
+          - '@tailwindcss/*'
       eslint:
         patterns:
-          - "eslint"
-          - "eslint-*"
-          - "@eslint/*"
-          - "typescript-eslint"
+          - 'eslint'
+          - 'eslint-*'
+          - '@eslint/*'
+          - 'typescript-eslint'
       non-major:
         patterns:
-          - "*"
+          - '*'
         update-types:
-          - "minor"
-          - "patch"
+          - 'minor'
+          - 'patch'
       security:
         applies-to: security-updates
         patterns:
-          - "*"
+          - '*'
 
   # check.yml does not build images, so a green PR says nothing about a new base image; release.yml
   # is the first to build and smoke-check it. Left for a human.
-  - package-ecosystem: "docker"
+  - package-ecosystem: 'docker'
     directories:
-      - "/apps/*"
+      - '/apps/*'
     schedule:
-      interval: "weekly"
-      day: "friday"
+      interval: 'weekly'
+      day: 'friday'
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     groups:
       images-manual:
         patterns:
-          - "*"
+          - '*'
     ignore:
       # A new Python moves the parser's image and its .python-version, which the tests run on, together
       # (`task versions`) and by hand. Dependabot would bump the image alone, before the wheels exist: onnxruntime had none
       # for Python 3.15 when it proposed it.
-      - dependency-name: "python"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: 'python'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
 
-  - package-ecosystem: "docker-compose"
-    directory: "/"
+  - package-ecosystem: 'docker-compose'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "saturday"
+      interval: 'weekly'
+      day: 'saturday'
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     # Its Postgres moves with the one the backend's tests pin (`task versions`), though the end-to-end tests
     # start compose.yaml. Left for a human.
     groups:
       compose-manual:
         patterns:
-          - "*"
+          - '*'
 
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "sunday"
+      interval: 'weekly'
+      day: 'sunday'
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     groups:
       actions:
         patterns:
-          - "*"
+          - '*'
       security:
         applies-to: security-updates
         patterns:
-          - "*"
+          - '*'

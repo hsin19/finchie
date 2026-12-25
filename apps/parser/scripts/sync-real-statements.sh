@@ -26,26 +26,26 @@ finchie list-documents --state parsed --all | jq -r '[.id, .sha256, .filename] |
 
 : >"$work/known"
 for file in "$dir"/*.eml; do
-  [ -e "$file" ] && sha256 "$file" >>"$work/known"
+    [ -e "$file" ] && sha256 "$file" >>"$work/known"
 done
 
 total=$(wc -l <"$work/documents" | tr -d ' ')
 fetched=0
 while IFS=$'\t' read -r id sha name; do
-  grep -qx "$sha" "$work/known" && continue
-  name=${name//\//_}
-  case $name in *.eml) ;; *) name="$name.eml" ;; esac
-  # The id keeps statements whose e-mails share a subject apart, and finds the document in the web app.
-  target="$dir/$id $name"
-  finchie get-document-content "$id" >"$work/content"
-  if [ "$(sha256 "$work/content")" != "$sha" ]; then
-    echo "document $id: the bytes received do not match its sha256; nothing written for it" >&2
-    exit 1
-  fi
-  mv "$work/content" "$target"
-  echo "$sha" >>"$work/known"
-  fetched=$((fetched + 1))
-  echo "  + $id $name"
+    grep -qx "$sha" "$work/known" && continue
+    name=${name//\//_}
+    case $name in *.eml) ;; *) name="$name.eml" ;; esac
+    # The id keeps statements whose e-mails share a subject apart, and finds the document in the web app.
+    target="$dir/$id $name"
+    finchie get-document-content "$id" >"$work/content"
+    if [ "$(sha256 "$work/content")" != "$sha" ]; then
+        echo "document $id: the bytes received do not match its sha256; nothing written for it" >&2
+        exit 1
+    fi
+    mv "$work/content" "$target"
+    echo "$sha" >>"$work/known"
+    fetched=$((fetched + 1))
+    echo "  + $id $name"
 done <"$work/documents"
 
 echo "$total parsed in the deployment: fetched $fetched, $((total - fetched)) already in $dir"

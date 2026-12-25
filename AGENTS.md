@@ -11,7 +11,6 @@ Finchie exists to take work off its owner, never to hand them any. V1 died of a 
 - Quiet unless action is needed: an unbalanced statement, money that moved unseen between two balances of an account, a card bill not paid automatically. Nothing else notifies.
 - Manual input is an optional supplement, never what a feature depends on. A feature that needs someone to keep rules up to date, such as card promotions, stays out unless its data can come by itself.
 
-
 ## Working here
 
 - Changed behavior needs a test. When fixing a bug, first make sure the new test fails without the fix.
@@ -26,12 +25,12 @@ Finchie exists to take work off its owner, never to hand them any. V1 died of a 
 
 None of these are under version control. Don't add them, and don't print their contents.
 
-| Path / variable | Contents |
-|---|---|
-| `.local/` | Real statements, local env files, anything personal |
-| `PARSER_IDENTITY__*` | The owner's details the banks' password rules use, such as the national ID (ADR 0014). Check whether one is set by name only |
-| `PARSER_PDF_PASSWORDS__<INSTITUTION>` | PDF passwords for the parser. Check whether one is set by name only |
-| `PARSER_TOKEN`, `BACKEND_PARSER_TOKEN` | The secret the backend sends the parser |
-| `BACKEND_DATABASE_URL` | Postgres connection string |
-| `BACKEND_MAX_*`, `BACKEND_BINANCE_*`, `BACKEND_BITGET_*` | Exchanges' read-only API keys (ADR 0018). Check whether one is set by name only |
-| `~/.config/finchie/config.toml`, `FINCHIE_CLIENT_SECRET` | The CLI's service token, which reads the whole ledger |
+| Path / variable                                          | Contents                                                                                                                     |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `.local/`                                                | Real statements, local env files, anything personal                                                                          |
+| `PARSER_IDENTITY__*`                                     | The owner's details the banks' password rules use, such as the national ID (ADR 0014). Check whether one is set by name only |
+| `PARSER_PDF_PASSWORDS__<INSTITUTION>`                    | PDF passwords for the parser. Check whether one is set by name only                                                          |
+| `PARSER_TOKEN`, `BACKEND_PARSER_TOKEN`                   | The secret the backend sends the parser                                                                                      |
+| `BACKEND_DATABASE_URL`                                   | Postgres connection string                                                                                                   |
+| `BACKEND_MAX_*`, `BACKEND_BINANCE_*`, `BACKEND_BITGET_*` | Exchanges' read-only API keys (ADR 0018). Check whether one is set by name only                                              |
+| `~/.config/finchie/config.toml`, `FINCHIE_CLIENT_SECRET` | The CLI's service token, which reads the whole ledger                                                                        |

@@ -12,10 +12,10 @@ An upload that is not an e-mail is refused before it is stored, and the web app'
 
 Before any parser looks, a shared step reduces an e-mail the owner forwarded by hand to the one the bank sent. The forward's own sender is the owner; the bank's sender, subject, and date are inside it:
 
-| Forwarded as | Where the original is |
-|---|---|
-| An attachment (`message/rfc822`) | The attached message, whole: headers, body, and attachments |
-| Inline, as Gmail forwards | The header block after `---------- Forwarded message ---------` (or `---------- 轉寄的郵件 ---------`, as the Gmail app writes it in Chinese), its labels in Gmail's language (`寄件者：` or `From:`); the attachments are the forward's own |
+| Forwarded as                     | Where the original is                                                                                                                                                                                                                        |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An attachment (`message/rfc822`) | The attached message, whole: headers, body, and attachments                                                                                                                                                                                  |
+| Inline, as Gmail forwards        | The header block after `---------- Forwarded message ---------` (or `---------- 轉寄的郵件 ---------`, as the Gmail app writes it in Chinese), its labels in Gmail's language (`寄件者：` or `From:`); the attachments are the forward's own |
 
 Forwarded more than once, the innermost original counts. Previews (ADR 0012) go through the same step and show the bank's headers. An e-mail a Gmail filter forwards needs none of this: it arrives with the bank's headers (ADR 0010).
 
@@ -25,18 +25,18 @@ The header block is plain text and proves nothing by itself, no more than a file
 
 Each parser declares the sender domains and subject of its e-mail; the subject also tells one bank's card bill from its deposit statement. Domains, not addresses: banks send from hosts other than the address they tell customers to expect (Next Bank asks for `eStatement@nextbank.com.tw` to be trusted and sends from `no_reply@eblsdr.nextbank.com.tw`), and change them without notice. The parser then picks its statement among the attachments: the PDFs whose names it knows first, then the others, each opened with its own passwords only and accepted when its text carries the parser's marker (e-mails also carry payment slips and notices).
 
-| Outcome | Status (ADR 0005) |
-|---|---|
-| No parser claims it | `UNIMPLEMENTED`, as before |
+| Outcome                                                           | Status (ADR 0005)                                                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| No parser claims it                                               | `UNIMPLEMENTED`, as before                                                                        |
 | A parser claims it, but none of its passwords opens its statement | `FAILED_PRECONDITION`, naming what is missing: `esun.deposit: needs PARSER_IDENTITY__NATIONAL_ID` |
 
 ### Passwords come from personal details, by each bank's rule
 
 Banks build statement passwords from details they already hold, and say how in the e-mail. The national ID with a capital letter is the rule E.SUN, Taishin, CTBC, Fubon, and Next Bank state for their deposit statements, Shin Kong Securities for its statements, and Cathay United for its card bill. (HSBC states it for its card bill too, and Cathay United for its e-passbook.) The rule is public and lives in the parser's code. The details are secrets and live in the parser's environment only (ADR 0006).
 
-| Variable | Contents |
-|---|---|
-| `PARSER_IDENTITY__NATIONAL_ID` | National ID (身分證字號) |
+| Variable                              | Contents                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `PARSER_IDENTITY__NATIONAL_ID`        | National ID (身分證字號)                                                                                                         |
 | `PARSER_PDF_PASSWORDS__<INSTITUTION>` | Only for a bank whose password the owner changed. Tried before the rule, which still opens the statements from before the change |
 
 A detail such as a birth date or a mobile number is added when a parser first needs it. (The birth date came with Taishin's card bill: `PARSER_IDENTITY__BIRTH_DATE`, its month and day after the national ID's last two characters.) A new bank whose rule uses details already set needs no configuration. Each rule cites where the bank states it; a rule the bank's e-mail does not state is marked as such.
@@ -45,11 +45,11 @@ A detail such as a birth date or a mobile number is added when a parser first ne
 
 Which e-mails reach Finchie is decided by the Gmail filter that forwards them (ADR 0010); which ones Finchie can read, by its parsers' claims. Kept apart, they drift: a filter on `帳單 信用卡` forwards no deposit statement. So the filter is generated from the claims, in Gmail's filter export format, and committed like other generated code (`task parser:generate`, checked in CI). (A parser can stay out of it and still read what is uploaded: Shin Kong Securities' monthly statement, ADR 0026.) The backend embeds it and serves it at `/api/mail-filters.xml`, linked from the web app.
 
-| Filter part | Value |
-|---|---|
-| Matches | From any domain a parser claims, with an attachment. Coarse on purpose: the parser's claim is the precise test (corrected: the banks send sign-in alerts, card applications, and campaigns from the same domains, with images attached, and a domain forwarded them all. The filter now searches for each claim, a parser's domains together with its subject terms, the same test the parser makes) |
-| Label | `Finchie`, so that "apply to matching conversations" also labels the statements already in Gmail, and a Takeout export of that label backfills them |
-| Forwards to | A placeholder in the repository; the download puts in the deployment's mailbox address (`BACKEND_MAILBOX_ADDRESS`), which is not published (ADR 0010) |
+| Filter part | Value                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Matches     | From any domain a parser claims, with an attachment. Coarse on purpose: the parser's claim is the precise test (corrected: the banks send sign-in alerts, card applications, and campaigns from the same domains, with images attached, and a domain forwarded them all. The filter now searches for each claim, a parser's domains together with its subject terms, the same test the parser makes) |
+| Label       | `Finchie`, so that "apply to matching conversations" also labels the statements already in Gmail, and a Takeout export of that label backfills them                                                                                                                                                                                                                                                  |
+| Forwards to | A placeholder in the repository; the download puts in the deployment's mailbox address (`BACKEND_MAILBOX_ADDRESS`), which is not published (ADR 0010)                                                                                                                                                                                                                                                |
 
 It is a filter of its own, next to whatever filters the owner keeps for themselves; a filter of theirs that forwarded statements before stops forwarding, or each statement arrives twice. Importing it (Gmail settings, Filters, Import filters) is the one step a new kind of statement asks of the owner. Gmail adds imported filters next to existing ones, so the previous Finchie filter is deleted there by hand.
 

@@ -8,11 +8,11 @@ A unit has been text on every row that holds an amount (ADR 0013), and three tab
 
 `units (id, kind, symbol, code, market)`: what an amount is counted in.
 
-| Kind | What | Symbol | Also |
-|---|---|---|---|
-| `money` | Currencies and coins, one kind: an exchange's TWD is the bank's TWD, and the rate feed lists both alike | ISO 4217 or the ticker, upper case | |
-| `security` | A listed security | Its name as statements print it (ADR 0017) | `code` and `market` (`twse`, `tpex`) from the exchanges' lists |
-| `points` | A rewards program | Its name as its source prints it, or as the owner types it (ADR 0019) | |
+| Kind       | What                                                                                                    | Symbol                                                                | Also                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `money`    | Currencies and coins, one kind: an exchange's TWD is the bank's TWD, and the rate feed lists both alike | ISO 4217 or the ticker, upper case                                    |                                                                |
+| `security` | A listed security                                                                                       | Its name as statements print it (ADR 0017)                            | `code` and `market` (`twse`, `tpex`) from the exchanges' lists |
+| `points`   | A rewards program                                                                                       | Its name as its source prints it, or as the owner types it (ADR 0019) |                                                                |
 
 - A unit is identified by kind and symbol: the same text in two kinds is two units, so a security and a coin can never be taken for each other.
 - Like accounts (ADR 0013), a unit is found or created when a source first reports it, its kind by what reports it: card and deposit statements and exchanges report money, securities statements securities, bills' points tables and the owner's points accounts points. A unit is never deleted.
@@ -23,12 +23,12 @@ A unit has been text on every row that holds an amount (ADR 0013), and three tab
 
 `prices (unit_id, as_of, amount, quote_unit_id, quote_amount, source)`: `amount` of the unit was worth `quote_amount` of the quote unit at `as_of`.
 
-| Source | Writes | `as_of` | As given |
-|---|---|---|---|
-| `fawaz` (ADR 0015) | Each money unit some account holds or held, every fetch | The feed's day, at its start in Taipei | `per_twd` of the unit = 1 TWD |
-| `twse`, `tpex` (ADR 0017) | Each security some account holds or held | The trading day's close, 13:30 Taipei | 1 = the close in TWD |
-| `max`, `binance`, `bitget` (ADR 0018) | Each coin the exchange's snapshot holds, at the exchange's own market | The fetch | 1 = the last price in TWD (MAX) or USDT |
-| `owner` (ADR 0019) | What the owner says one unit is worth | When said | 1 = the value, in a unit that has a price (NT$ unless the owner picks another) |
+| Source                                | Writes                                                                | `as_of`                                | As given                                                                       |
+| ------------------------------------- | --------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
+| `fawaz` (ADR 0015)                    | Each money unit some account holds or held, every fetch               | The feed's day, at its start in Taipei | `per_twd` of the unit = 1 TWD                                                  |
+| `twse`, `tpex` (ADR 0017)             | Each security some account holds or held                              | The trading day's close, 13:30 Taipei  | 1 = the close in TWD                                                           |
+| `max`, `binance`, `bitget` (ADR 0018) | Each coin the exchange's snapshot holds, at the exchange's own market | The fetch                              | 1 = the last price in TWD (MAX) or USDT                                        |
+| `owner` (ADR 0019)                    | What the owner says one unit is worth                                 | When said                              | 1 = the value, in a unit that has a price (NT$ unless the owner picks another) |
 
 - **The newest price counts, whatever its source**: a later price is fresher information, and there is no reason to doubt it. `as_of` is when the price held, not when Finchie stored it: fetching the same day's rate again does not displace what the owner said that afternoon; the next day's rate does.
 - `source` says where a price came from, for showing it and for clearing the owner's; it never decides which price counts.
@@ -45,12 +45,12 @@ A unit has been text on every row that holds an amount (ADR 0013), and three tab
 
 ### What this changes
 
-| ADR | Was | Now |
-|---|---|---|
-| 0013 | A unit is text on each row | A row refers to a unit |
-| 0015 | `exchange_rates`, every unit the feed lists | Prices from `fawaz`, for money units some account holds or held |
-| 0017 | `quotes` by name, worth chosen by the account's kind | Prices from `twse` and `tpex`; code and market on the unit |
-| 0018 | Coins the feed does not list have no worth of their own | Each coin's price at the exchange, kept with the snapshot |
+| ADR  | Was                                                         | Now                                                                   |
+| ---- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| 0013 | A unit is text on each row                                  | A row refers to a unit                                                |
+| 0015 | `exchange_rates`, every unit the feed lists                 | Prices from `fawaz`, for money units some account holds or held       |
+| 0017 | `quotes` by name, worth chosen by the account's kind        | Prices from `twse` and `tpex`; code and market on the unit            |
+| 0018 | Coins the feed does not list have no worth of their own     | Each coin's price at the exchange, kept with the snapshot             |
 | 0019 | `unit_values`, counting only for a unit nothing else prices | Prices from `owner`, for any unit, counting while they are the newest |
 
 ### Migration

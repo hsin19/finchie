@@ -16,11 +16,11 @@ That runs the latest commit on `main`, not a checkout; `task cli:run -- <command
 
 From `FINCHIE_*` environment variables, which take precedence, or `~/.config/finchie/config.toml` (`$XDG_CONFIG_HOME/finchie/config.toml`).
 
-| Key | Variable | |
-|---|---|---|
-| `url` | `FINCHIE_URL` | The backend: the deployment's address, or `http://localhost:8080` |
-| `client_id` | `FINCHIE_CLIENT_ID` | The agents' Access service token (below). Leave both out for a backend without Access, such as one running locally |
-| `client_secret` | `FINCHIE_CLIENT_SECRET` | |
+| Key             | Variable                |                                                                                                                    |
+| --------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `url`           | `FINCHIE_URL`           | The backend: the deployment's address, or `http://localhost:8080`                                                  |
+| `client_id`     | `FINCHIE_CLIENT_ID`     | The agents' Access service token (below). Leave both out for a backend without Access, such as one running locally |
+| `client_secret` | `FINCHIE_CLIENT_SECRET` |                                                                                                                    |
 
 The file holds a secret that reads the whole ledger: `chmod 600` it.
 

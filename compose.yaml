@@ -12,12 +12,12 @@ services:
       POSTGRES_PASSWORD: finchie
       POSTGRES_DB: finchie
     ports:
-      - "127.0.0.1:5432:5432"
+      - '127.0.0.1:5432:5432'
     volumes:
       # Postgres 18 images keep data under /var/lib/postgresql/<major>/docker.
       - postgres:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "finchie"]
+      test: ['CMD', 'pg_isready', '-U', 'finchie']
       interval: 2s
       retries: 30
 
@@ -46,7 +46,7 @@ services:
       BACKEND_PARSER_ADDR: parser:50051
       BACKEND_LOG_FORMAT: text
     ports:
-      - "127.0.0.1:8080:8080"
+      - '127.0.0.1:8080:8080'
     # The image's check, every second while it starts, so depends_on and up --wait wait no longer than they must.
     # Compose takes start_interval only with a start_period.
     healthcheck:

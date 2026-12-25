@@ -4,11 +4,11 @@
 
 A line that adjusts another points at it: `transactions.parent_id`. A foreign transaction fee's parent is the purchase it was charged for; a refund's or a points redemption's is the purchase it takes back, possibly on an earlier statement. One level only: a parent has no parent. The statement's lines stay exactly as printed, so reconciliation and a bill's amount are untouched; parents only change how lines are added up and shown.
 
-| Child | Parent, when clear | Otherwise |
-|---|---|---|
-| Foreign transaction fee | The purchase on the same statement, day, and card: by the merchant named in the fee line, else the one the fee is closest to 1.5% of. One fee per purchase, best pairs first | No parent |
-| Refund | Within 90 days before, same bank, card, and merchant: the latest purchase of the same amount in NT$ or in its foreign currency, each purchase refunded in full once; or several refunds of one day adding up to such a purchase | No parent: part of one of several purchases, tax-free refunds, card balance refunds |
-| Points redemption (`點數折抵_…`) | The one purchase of that merchant on the same day | No parent |
+| Child                            | Parent, when clear                                                                                                                                                                                                              | Otherwise                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Foreign transaction fee          | The purchase on the same statement, day, and card: by the merchant named in the fee line, else the one the fee is closest to 1.5% of. One fee per purchase, best pairs first                                                    | No parent                                                                           |
+| Refund                           | Within 90 days before, same bank, card, and merchant: the latest purchase of the same amount in NT$ or in its foreign currency, each purchase refunded in full once; or several refunds of one day adding up to such a purchase | No parent: part of one of several purchases, tax-free refunds, card balance refunds |
+| Points redemption (`點數折抵_…`) | The one purchase of that merchant on the same day                                                                                                                                                                               | No parent                                                                           |
 
 **Worked out, not stored by hand.** Banks print no link, so the backend derives it from the lines. Every time a statement is stored, and once at start, every link is cleared and worked out again from all the lines, under an advisory lock. Statements can arrive in any order and a re-parse gives a statement's lines new IDs; working everything out again is cheap at a person's volume and leaves no stale or order-dependent links.
 

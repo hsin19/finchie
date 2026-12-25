@@ -4,11 +4,11 @@
 
 An account is an asset or a liability. A card account and a loan are liabilities: what they hold is owed, and it counts against the owner. Both are accounts like any other, with balances on the days their sources report them and lines between.
 
-| Kind | Side | Balance | Source |
-|---|---|---|---|
-| `deposit`, `securities`, `exchange`, `points` | asset | What it holds | Statements, snapshots, the owner (ADR 0013, 0017, 0018, 0019) |
-| `credit_card` | liability | What a bill says is owed, on its closing date | Card bills (ADR 0021) |
-| `loan` | liability | The principal outstanding | The owner (ADR 0019) for now; a loan statement once one is parsed |
+| Kind                                          | Side      | Balance                                       | Source                                                            |
+| --------------------------------------------- | --------- | --------------------------------------------- | ----------------------------------------------------------------- |
+| `deposit`, `securities`, `exchange`, `points` | asset     | What it holds                                 | Statements, snapshots, the owner (ADR 0013, 0017, 0018, 0019)     |
+| `credit_card`                                 | liability | What a bill says is owed, on its closing date | Card bills (ADR 0021)                                             |
+| `loan`                                        | liability | The principal outstanding                     | The owner (ADR 0019) for now; a loan statement once one is parsed |
 
 - **Balances stay as printed; the side gives the sign.** A balance is stored as its source prints it: a bill's total due, a loan's principal, positive. Its worth, and the account's, is negative for a liability (`domain.AccountKind.Liability`). Net worth is every account's worth added up; there is no separate sum of what is owed.
 - **A card account is the bank's.** One per bank, as before (ADR 0013), now listed among the owner's accounts, with its balance from each bill. ADR 0013 kept card accounts unlisted and without balances because a bill's amount due counted until the next bill even after it was paid, and the payment counted again from the deposit account it left. That is no card's problem alone: every source reports on its own day, and a transfer between two deposit accounts is counted twice or not at all until both have reported. Net worth is exact on the day every account has reported, and an estimate after it (ADR 0023).
