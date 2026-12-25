@@ -12,11 +12,11 @@
     "test:watch": "vp test watch"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261214.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@vitest/coverage-v8": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
-    "wrangler": "^4.174.0"
+    "wrangler": "^4.176.0"
   },
   "packageManager": "pnpm@12.23.0"
 }
