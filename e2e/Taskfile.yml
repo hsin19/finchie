@@ -23,9 +23,3 @@ tasks:
     desc: Build the images, start them with Postgres (compose.yaml), and drive them through the API (README.md)
     cmds:
       - uv run pytest {{.CLI_ARGS}}
-
-  check:
-    desc: Everything CI runs for the end-to-end tests
-    cmds:
-      - task: lint
-      - task: test

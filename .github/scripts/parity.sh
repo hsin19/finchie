@@ -13,12 +13,22 @@ checks() {
     sed -E 's/^task ([^ ]+).*/\1/' | awk '$1 ~ /generated\.sh$/ { for (i = 2; i <= NF; i++) print "generated.sh " $i; next } { print }' | sort -u
 }
 
-# HEAD: proto:breaking leaves itself out when the ref it compares with is not there, as in CI's shallow clone.
-plan=$(task --dry --color=false check AGAINST=HEAD 2>&1) || {
-    echo "$plan"
-    exit 1
+# The commands that the given tasks would run, as `task: [<task>] <command>`.
+plan() {
+    local out
+    # --verbose: check:slim is silent. HEAD: proto:breaking leaves itself out when the ref it compares with is not
+    # there, as in CI's shallow clone.
+    if ! out=$(task --dry --verbose --color=false "$@" AGAINST=HEAD 2>&1); then
+        echo "$out" >&2
+        return 1
+    fi
+    echo "$out"
 }
-here=$(sed -nE -e 's/^task: \[generated\] //p' -e t -e 's/^task: \[([^]]+)\].*/task \1/p' <<<"$plan" | checks)
+all=$(plan check)
+# Task cannot see what run-checks starts for check:slim, so ask it about those tasks by name.
+read -ra slim < <(sed -nE 's/^task: \[check:slim\] .* run-checks task //p' <<<"$all" | sed 's/ then / /g')
+all+=$'\n'$(plan "${slim[@]}")
+here=$(sed -nE -e '/^task: \[check:slim\]/d' -e 's/^task: \[generated\] //p' -e t -e 's/^task: \[([^]]+)\].*/task \1/p' <<<"$all" | checks)
 # `run: |` blocks work out what a step needs; installing is no check.
 ci=$(sed -nE 's/^ +(- )?run: ([^|].*)/\2/p' "$workflow" | grep -vE '^task [a-z0-9]+:install$' | checks)
 
@@ -28,8 +38,8 @@ if [[ -n $only_here || -n $only_ci ]]; then
     [[ -z $only_here ]] || printf 'Only task check runs:\n%s\n' "$only_here"
     [[ -z $only_ci ]] || printf 'Only %s runs:\n%s\n' "$workflow" "$only_ci"
     cat <<MESSAGE
-A check is a task, in a Taskfile's \`check\` (the root one's, or a component's, which that runs) and in a step
-of $workflow, \`run: task <name>\`, so passing here means passing there.
+A check is a task, in the list of \`check:slim\` (an end-to-end test: in \`check\`) and in a step of
+$workflow, \`run: task <name>\`, so passing here means passing there.
 MESSAGE
     exit 1
 fi

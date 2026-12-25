@@ -368,6 +368,10 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: task web:lint
 
+      - name: Types
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: task web:typecheck
+
       - name: Tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: task web:test

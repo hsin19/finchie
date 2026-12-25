@@ -1,6 +1,6 @@
 # AGENTS.md
 
-What a coding agent in this repository needs and no check enforces. `task fix` fixes lint and format, as far as the tools can by themselves; `task check` runs everything CI runs, and its failures say what to do; `task --list` shows every task.
+What a coding agent in this repository needs and no check enforces. Run `task check:slim` after every change. `task check`, for before a pull request, adds the end-to-end tests, so it runs everything CI runs. Their failures say what to do. `task fix` fixes lint and format, as far as the tools can by themselves; `task --list` shows every task.
 
 ## Product principle: no work for the owner
 

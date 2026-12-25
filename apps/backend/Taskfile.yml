@@ -45,13 +45,6 @@ tasks:
       # -coverpkg: code counts as covered whichever package's tests ran it, not only its own package's.
       - '{{.GOTESTSUM}} --junitfile junit.xml -- ./... -coverpkg=./... -coverprofile=coverage.out {{.CLI_ARGS}}'
 
-  check:
-    desc: Everything CI runs for the backend
-    cmds:
-      - task: build
-      - task: lint
-      - task: test
-
   web:
     desc: Build the web app into internal/web/dist, so the next build or `task backend:run` serves it
     cmds:

@@ -2,7 +2,7 @@ version: '3'
 
 vars:
   BUF: go run github.com/bufbuild/buf/cmd/buf@v1.75.0
-  LINT_REPO: uvx --quiet --from git+https://github.com/hsin19/actions@9958a7e0bc0fdb651f24c72d1802c6df66f02a5c lint-repo
+  SHARED: uvx --quiet --from git+https://github.com/hsin19/actions@a119ddf9824147f6db498cb3df5611317d5ab302
 
 includes:
   backend:
@@ -36,12 +36,6 @@ tasks:
     desc: Update buf.lock (googleapis)
     cmds:
       - '{{.BUF}} dep update'
-
-  proto:check:
-    desc: Fail on unformatted, unlinted, or backward-incompatible proto changes
-    cmds:
-      - task: proto:lint
-      - task: proto:breaking
 
   proto:lint:
     desc: Fail on unformatted or unlinted proto files
@@ -112,7 +106,7 @@ tasks:
   repo:
     desc: The checks all my repositories share (hsin19/actions), for shell scripts, workflows, documents, and settings
     cmds:
-      - '{{.LINT_REPO}}'
+      - '{{.SHARED}} lint-repo'
 
   scripts:
     desc: Run the tests of .github/scripts (<script>-test.sh) on scratch repositories
@@ -129,23 +123,27 @@ tasks:
       - task: mailbox:fix
       - task: cli:fix
       - task: e2e:fix
-      - '{{.LINT_REPO}} --fix'
+      - '{{.SHARED}} lint-repo --fix'
 
   check:
-    desc: Everything CI runs
+    desc: Before a pull request; everything CI runs
     cmds:
-      - task: proto:check
-      - task: generated
-      - task: parser:check
-      - task: backend:check
-      - task: web:check
-      - task: mailbox:check
-      - task: cli:check
-      - task: e2e:check
-      - task: repo
-      - task: scripts
-      - task: private
-      - task: adrs
-      - task: versions
-      - task: parity
-      - task: history
+      - task: check:slim
+      - task: e2e:test
+
+  check:slim:
+    desc: After every change; all of check but the end-to-end tests, at the same time
+    silent: true
+    cmds:
+      # generated and web:build come first: they bring files up to date that the others read, the generated code
+      # and the types of the web app's routes.
+      - >-
+        {{.SHARED}} run-checks task generated web:build then
+        proto:lint proto:breaking
+        parser:lint parser:test
+        backend:build backend:lint backend:test
+        web:lint web:typecheck web:test
+        mailbox:lint mailbox:test mailbox:build
+        cli:lint cli:test
+        e2e:lint
+        repo scripts private adrs versions parity history

@@ -45,12 +45,6 @@ tasks:
     cmds:
       - scripts/sync-real-statements.sh '{{.REAL_STATEMENTS_DIR}}'
 
-  check:
-    desc: Everything CI runs for the parser
-    cmds:
-      - task: lint
-      - task: test
-
   run:
     desc: Start the gRPC server on :50051 (reads ../../.local/parser.env)
     dotenv: ['../../.local/parser.env']
