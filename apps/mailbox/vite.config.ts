@@ -1,7 +1,8 @@
 import {
     configDefaults,
     defineConfig,
-} from "vitest/config";
+} from "vite-plus";
+import { lint } from "./vite.shared.ts";
 
 export default defineConfig({
     test: {
@@ -14,4 +15,5 @@ export default defineConfig({
             reporter: ["text-summary", ["lcovonly", { projectRoot: "../.." }]],
         },
     },
+    lint: { ...lint, ignorePatterns: [".wrangler", "coverage"] },
 });
