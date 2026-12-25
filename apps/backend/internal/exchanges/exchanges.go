@@ -234,6 +234,12 @@ func (a api) get(ctx context.Context, what, path string, header map[string]strin
 	return nil
 }
 
+// noWallets is the error of an exchange that lists no wallet at all. The owner's accounts hold something, so
+// that is a reply gone wrong, and stored it would read as every coin sold; one listed at zero is emptied.
+func (a api) noWallets() error {
+	return fmt.Errorf("%s: lists no wallets", a.institution)
+}
+
 // decimal is an amount as an API prints it, a JSON string or number, kept as text until read exactly;
 // null is empty.
 type decimal string

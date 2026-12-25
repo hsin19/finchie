@@ -44,6 +44,9 @@ func (b *Binance) Fetch(ctx context.Context) (Snapshot, error) {
 	if err := b.signed(ctx, "/sapi/v1/asset/wallet/balance", query, &balances); err != nil {
 		return Snapshot{}, err
 	}
+	if len(balances) == 0 {
+		return Snapshot{}, b.noWallets()
+	}
 	markets, err := b.markets(ctx)
 	if err != nil {
 		return Snapshot{}, err

@@ -34,6 +34,9 @@ func (g *Bitget) Fetch(ctx context.Context) (Snapshot, error) {
 	if err := g.send(ctx, "/api/v2/account/all-account-balance", nil, &accounts, false); err != nil {
 		return Snapshot{}, err
 	}
+	if len(accounts) == 0 {
+		return Snapshot{}, g.noWallets()
+	}
 	// The accounts that list their coins, by the accountType that values them. A coin's total is what is
 	// available and what orders or the exchange hold of it.
 	listings := map[string]string{

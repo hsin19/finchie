@@ -94,3 +94,28 @@ func TestAnyCallThatFailsFailsTheFetchWhateverTheReply(t *testing.T) {
 		}
 	}
 }
+
+func TestAnExchangeThatListsNoWalletsFailsAndOneThatListsThemEmptyDoesNot(t *testing.T) {
+	for _, c := range []struct {
+		listing func(wallets string) Exchange
+		emptied string
+	}{
+		{func(wallets string) Exchange { return fakeBinance(t, wallets, nil, nil, "[]", "[]") }, `[{"walletName": "Spot", "balance": "0"}]`},
+		{func(wallets string) Exchange {
+			g := fakeBitget(t, nil, nil)
+			g.client = &http.Client{Transport: &answering{
+				path: "/api/v2/account/all-account-balance", status: http.StatusOK, body: `{"code": "00000", "data": ` + wallets + `}`,
+			}}
+			return g
+		}, `[{"accountType": "futures", "usdtBalance": "0"}]`},
+		{func(wallets string) Exchange { return fakeMAX(t, wallets) }, `[{"currency": "btc", "balance": "0"}]`},
+	} {
+		none := c.listing(`[]`)
+		if snapshot, err := none.Fetch(t.Context()); err == nil {
+			t.Errorf("%s: no wallets read as %+v: every coin sold", none.Institution(), snapshot)
+		}
+		if snapshot, err := c.listing(c.emptied).Fetch(t.Context()); err != nil || len(snapshot.Holdings) != 0 {
+			t.Errorf("%s: an emptied account = %+v, %v", none.Institution(), snapshot, err)
+		}
+	}
+}
