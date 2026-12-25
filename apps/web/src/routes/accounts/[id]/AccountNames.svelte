@@ -1,8 +1,5 @@
 <script lang="ts">
-import {
-    type AccountDetail,
-    api,
-} from "#lib/api/client.js";
+import type { AccountDetail } from "#lib/api/client.js";
 import { change } from "#lib/api/mutations.js";
 import { accountKinds } from "#lib/kinds.js";
 
@@ -18,7 +15,7 @@ let error = $state<string>();
 
 async function save(event: SubmitEvent) {
     event.preventDefault();
-    const outcome = await change(api().PATCH("/api/accounts/{id}", { params: { path: { id: account.id } }, body: { name, fullNumber } }));
+    const outcome = await change(api => api.PATCH("/api/accounts/{id}", { params: { path: { id: account.id } }, body: { name, fullNumber } }));
     if (outcome.error) error = outcome.error;
     else onclose();
 }

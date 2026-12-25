@@ -72,3 +72,64 @@ export const noNumberFromString = {
         };
     },
 };
+
+/** What SvelteKit hands a load and watches being read. */
+const watched = new Set(["url", "params", "route"]);
+const urls = new Set(["URL", "URLSearchParams"]);
+
+/**
+ * SvelteKit reruns a load when what it read of the URL changes, but watches only until the load returns. On
+ * the app's first page a load returns its data still coming (defer(), stream.svelte.ts), so what it reads in
+ * the function that fetches that data is not watched, and the page keeps the old data when the URL changes.
+ * A URL is told by its type too, so `url.searchParams` is found under a name of its own as well.
+ * @type {Rule.RuleModule}
+ */
+export const loadReadsUrlFirst = {
+    meta: {
+        type: "problem",
+        docs: { description: "Disallow reading a load's URL in the data it defers" },
+        messages: {
+            refused: "`{{read}}` is read inside a function within the load. SvelteKit watches what a load reads only until the load returns, so a read in the data it defers does not rerun the load when the URL changes, and the page keeps the old data. Read what you need of it into a const at the top of the load (const filters = readFilters(url.searchParams)) and use that inside.",
+        },
+        schema: [],
+    },
+    create(context) {
+        const { sourceCode } = context;
+        const services = sourceCode.parserServices;
+        if (!services?.program) return {};
+
+        /**
+         * What the identifier reads of the URL, if anything: the URL itself, or `event.url` of a load that takes its event whole.
+         * @param {any} identifier
+         * @param {boolean} handed
+         * @returns {string | undefined}
+         */
+        function reads(identifier, handed) {
+            if (urls.has(services.getTypeAtLocation(identifier).getSymbol()?.getName() ?? "")) return identifier.name;
+            if (!handed) return undefined;
+            if (watched.has(identifier.name)) return identifier.name;
+            const { parent } = identifier;
+            return parent.type === "MemberExpression" && parent.object === identifier && watched.has(parent.property.name) ? `${identifier.name}.${parent.property.name}` : undefined;
+        }
+
+        /** @param {any} load */
+        function check(load) {
+            const scope = sourceCode.scopeManager.acquire(load);
+            for (const variable of scope?.variables ?? []) {
+                const handed = variable.defs.some(d => d.type === "Parameter");
+                for (const { identifier, from } of variable.references) {
+                    const read = from.variableScope === scope ? undefined : reads(identifier, handed);
+                    if (read) context.report({ node: identifier, messageId: "refused", data: { read } });
+                }
+            }
+        }
+
+        return {
+            "ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[id.name='load']"(/** @type {any} */ node) {
+                // `(async () => { ... }) satisfies PageLoad`
+                const load = node.init?.expression ?? node.init;
+                if (load?.type === "ArrowFunctionExpression" || load?.type === "FunctionExpression") check(load);
+            },
+        };
+    },
+};

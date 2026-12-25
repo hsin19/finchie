@@ -1,6 +1,5 @@
 import {
-    api,
-    LEDGER,
+    ledgerApi,
     need,
     type TransactionQuery,
 } from "#lib/api/client.js";
@@ -22,10 +21,9 @@ import type { PageLoad } from "./$types";
 // ?all lists every statement; otherwise one month's bill: the statements that closed in it (?m=,
 // the newest such month by default) and the transactions on them.
 export const load = (async ({ fetch, url, parent, depends }) => {
-    depends(LEDGER);
+    const client = ledgerApi({ fetch, depends });
     const { ledger } = await parent();
     const view = readStatementsView(url.searchParams);
-    const client = api(fetch);
     const content = (async () => {
         if (view.all) return { view: "all" as const };
         const { statements } = await valueOf(ledger);

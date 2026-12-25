@@ -1,7 +1,6 @@
 import {
-    api,
     attempt,
-    LEDGER,
+    ledgerApi,
     need,
 } from "#lib/api/client.js";
 import { cashflowMonths } from "#lib/cashflow.js";
@@ -15,8 +14,7 @@ import { defer } from "#lib/stream.svelte.js";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, depends }) => {
-    depends(LEDGER);
-    const client = api(fetch);
+    const client = ledgerApi({ fetch, depends });
     const months = cashflowMonths(thisMonth());
     const content = (async () => {
         const [accounts, netWorth, history, cashflow] = await Promise.all([

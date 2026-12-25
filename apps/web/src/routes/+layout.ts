@@ -1,7 +1,7 @@
 import {
-    api,
-    LEDGER,
+    ledgerApi,
     need,
+    type Reads,
     type Settings,
 } from "#lib/api/client.js";
 import {
@@ -31,8 +31,7 @@ const WINDOW = 500;
 let settings: Promise<Settings> | undefined;
 
 export const load = (async ({ fetch, depends }) => {
-    depends(LEDGER);
-    const client = api(fetch);
+    const client = ledgerApi({ fetch, depends });
     if (!settings) {
         settings = client.GET("/api/settings").then(need);
         // Telemetry starts once the deployment says where it goes; failing, it leaves the app as it is.
@@ -42,7 +41,7 @@ export const load = (async ({ fetch, depends }) => {
     return { ledger: await defer(ledger(client, settings)) };
 }) satisfies LayoutLoad;
 
-async function ledger(client: ReturnType<typeof api>, deployment: Promise<Settings>) {
+async function ledger(client: Reads, deployment: Promise<Settings>) {
     const [statements, documents, pending, newest, notifications, settled] = await Promise.all([
         client.GET("/api/statements", { params: { query: { limit: WINDOW } } }),
         client.GET("/api/documents", { params: { query: { limit: WINDOW } } }),

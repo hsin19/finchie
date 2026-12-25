@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -28,6 +29,36 @@ func TestJSONIsTheContractWithItsKeysInOrder(t *testing.T) {
 	// The top level as openapi.yaml writes it, not sorted. JSON is YAML, which keeps the order.
 	if got, want := topKeys(t, asJSON), topKeys(t, document); !slices.Equal(got, want) {
 		t.Fatalf("top-level keys = %v, want %v", got, want)
+	}
+}
+
+func TestNoEndpointRedirects(t *testing.T) {
+	asJSON, err := JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]struct {
+			Responses map[string]json.RawMessage `json:"responses"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(asJSON, &spec); err != nil {
+		t.Fatal(err)
+	}
+	responses := 0
+	for path, operations := range spec.Paths {
+		for method, operation := range operations {
+			for status := range operation.Responses {
+				responses++
+				if strings.HasPrefix(status, "3") {
+					t.Errorf("%s %s answers %s: the web app takes any redirect for Cloudflare Access asking to sign in "+
+						"(apps/web/src/lib/api/session.ts), so this would read as the session having ended. Answer with the address instead", method, path, status)
+				}
+			}
+		}
+	}
+	if responses == 0 {
+		t.Fatal("no responses read from the contract")
 	}
 }
 
