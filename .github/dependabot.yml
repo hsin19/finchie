@@ -173,7 +173,7 @@ updates:
           - "*"
     ignore:
       # A new Python moves the parser's image and its .python-version, which the tests run on, together
-      # and by hand. Dependabot would bump the image alone, before the wheels exist: onnxruntime had none
+      # (`task versions`) and by hand. Dependabot would bump the image alone, before the wheels exist: onnxruntime had none
       # for Python 3.15 when it proposed it.
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
@@ -188,8 +188,8 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
-    # Its Postgres moves with the one the backend's tests and smoke.sh pin, though the end-to-end tests start
-    # compose.yaml. Left for a human.
+    # Its Postgres moves with the one the backend's tests pin (`task versions`), though the end-to-end tests
+    # start compose.yaml. Left for a human.
     groups:
       compose-manual:
         patterns:

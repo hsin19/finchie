@@ -120,7 +120,7 @@ PY
     # The backend applies migrations at startup and /healthz pings the database, so it needs a real one.
     docker run -d --name smoke-postgres --network "$network" \
       -e POSTGRES_USER=finchie -e POSTGRES_PASSWORD=finchie -e POSTGRES_DB=finchie \
-      postgres:18.6 >/dev/null
+      "$(sed -n 's/^ *image: *\(postgres:.*\)$/\1/p' "$(dirname "$0")/../../compose.yaml")" >/dev/null
     # Over TCP: during initdb the server only listens on its Unix socket.
     wait_for "postgres accepts TCP connections" docker exec smoke-postgres pg_isready -h 127.0.0.1 -U finchie
     docker run -d --name smoke --network "$network" -p 127.0.0.1:8080:8080 \

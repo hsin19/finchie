@@ -221,6 +221,10 @@ func (a api) get(ctx context.Context, what, path string, header map[string]strin
 	if response.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s: GET %s: %s: %s", a.institution, request.URL.Path, response.Status, detail(body))
 	}
+	// Decoded, null would leave a list empty: every coin sold, or a span in which nothing moved (Exchange).
+	if string(bytes.TrimSpace(body)) == "null" {
+		return fmt.Errorf("%s: GET %s: no data", a.institution, request.URL.Path)
+	}
 	// Amounts stay strings until read exactly (ADR 0004).
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
@@ -228,6 +232,12 @@ func (a api) get(ctx context.Context, what, path string, header map[string]strin
 		return fmt.Errorf("%s: GET %s: decode: %w", a.institution, request.URL.Path, err)
 	}
 	return nil
+}
+
+// noWallets is the error of an exchange that lists no wallet at all. The owner's accounts hold something, so
+// that is a reply gone wrong, and stored it would read as every coin sold; one listed at zero is emptied.
+func (a api) noWallets() error {
+	return fmt.Errorf("%s: lists no wallets", a.institution)
 }
 
 // decimal is an amount as an API prints it, a JSON string or number, kept as text until read exactly;

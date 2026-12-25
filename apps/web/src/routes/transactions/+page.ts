@@ -1,6 +1,5 @@
 import {
-    api,
-    LEDGER,
+    ledgerApi,
     need,
     type TransactionQuery,
     TRANSACTIONS_PAGE_SIZE as PAGE_SIZE,
@@ -11,8 +10,7 @@ import {
     pageCount,
     readFilters,
     searchPeriod,
-    transactionsQueryHref,
-    withChanges,
+    transactionsHref,
 } from "#lib/filters.js";
 import { wholeNumber } from "#lib/numbers.js";
 import {
@@ -23,7 +21,7 @@ import { redirect } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, url, parent, depends }) => {
-    depends(LEDGER);
+    const client = ledgerApi({ fetch, depends });
     const { ledger } = await parent();
     const filters = readFilters(url.searchParams);
     const content = (async () => {
@@ -47,13 +45,12 @@ export const load = (async ({ fetch, url, parent, depends }) => {
             limit: PAGE_SIZE,
             offset: (filters.page - 1) * PAGE_SIZE,
         };
-        const result = need(await api(fetch).GET("/api/transactions", { params: { query } }));
+        const result = need(await client.GET("/api/transactions", { params: { query } }));
 
         // A page past the end, from an old link or a page change made while a filter was loading.
         const pages = pageCount(result.total);
         if (filters.page > pages) {
-            const clamped = withChanges(url.searchParams, { page: pages === 1 ? null : String(pages) }).toString();
-            redirect(307, transactionsQueryHref(clamped));
+            redirect(307, transactionsHref({ ...filters, page: pages }));
         }
         return { filters, result };
     })();

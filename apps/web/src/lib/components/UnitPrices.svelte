@@ -1,9 +1,6 @@
 <script lang="ts">
 import { describePrice } from "#lib/accounts.js";
-import {
-    api,
-    type Balance,
-} from "#lib/api/client.js";
+import type { Balance } from "#lib/api/client.js";
 import { change } from "#lib/api/mutations.js";
 import Panel from "#lib/components/Panel.svelte";
 
@@ -19,12 +16,12 @@ let values = $state<Record<number, string>>({});
 let error = $state<string>();
 
 async function save(id: number, value: string) {
-    ({ error } = await change(api().PUT("/api/units/{id}/price", { params: { path: { id } }, body: { value: value.trim() } })));
+    ({ error } = await change(api => api.PUT("/api/units/{id}/price", { params: { path: { id } }, body: { value: value.trim() } })));
     if (!error) values[id] = "";
 }
 
 async function clear(id: number) {
-    ({ error } = await change(api().DELETE("/api/units/{id}/price", { params: { path: { id } } })));
+    ({ error } = await change(api => api.DELETE("/api/units/{id}/price", { params: { path: { id } } })));
 }
 </script>
 

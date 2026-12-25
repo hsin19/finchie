@@ -1,8 +1,7 @@
 import { readAccountsView } from "#lib/accounts.js";
 import {
-    api,
     attempt,
-    LEDGER,
+    ledgerApi,
     need,
 } from "#lib/api/client.js";
 import { today } from "#lib/dates.js";
@@ -12,9 +11,7 @@ import { defer } from "#lib/stream.svelte.js";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, depends, url }) => {
-    depends(LEDGER);
-    const client = api(fetch);
-    // Read before the load returns: SvelteKit only sees what the load reads until then.
+    const client = ledgerApi({ fetch, depends });
     const view = readAccountsView(url.searchParams);
     const content = (async () => {
         const [accounts, netWorth, history, investments] = await Promise.all([

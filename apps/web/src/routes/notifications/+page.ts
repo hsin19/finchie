@@ -1,6 +1,5 @@
 import {
-    api,
-    LEDGER,
+    ledgerApi,
     need,
 } from "#lib/api/client.js";
 import { defer } from "#lib/stream.svelte.js";
@@ -10,7 +9,6 @@ import type { PageLoad } from "./$types";
 const RECENT = 200;
 
 export const load = (async ({ fetch, depends }) => {
-    depends(LEDGER);
-    const content = api(fetch).GET("/api/notifications", { params: { query: { limit: RECENT } } }).then(list => ({ all: need(list).items }));
+    const content = ledgerApi({ fetch, depends }).GET("/api/notifications", { params: { query: { limit: RECENT } } }).then(list => ({ all: need(list).items }));
     return { content: await defer(content) };
 }) satisfies PageLoad;

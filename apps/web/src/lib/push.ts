@@ -2,8 +2,8 @@
 // backend told of this device's subscription, which a browser may renew and a push service may drop.
 
 import {
-    api,
     unwrap,
+    writer,
 } from "#lib/api/client.js";
 
 /** Where this device stands: its browser cannot take pushes, the owner blocked them, or they are off or on. */
@@ -34,7 +34,7 @@ export async function pushState(): Promise<PushState> {
 async function send(s: PushSubscription): Promise<void> {
     const { endpoint, keys } = s.toJSON();
     if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error("瀏覽器給的訂閱不完整");
-    unwrap(await api().POST("/api/push/subscribe", { body: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } }));
+    unwrap(await writer().POST("/api/push/subscribe", { body: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } }));
 }
 
 /** Asks for pushes on this device, from a click, as browsers require, and tells the backend. */
@@ -50,7 +50,7 @@ export async function turnOn(publicKey: string): Promise<PushState> {
 export async function turnOff(): Promise<PushState> {
     const s = await subscription();
     if (s) {
-        unwrap(await api().POST("/api/push/unsubscribe", { body: { endpoint: s.endpoint } }));
+        unwrap(await writer().POST("/api/push/unsubscribe", { body: { endpoint: s.endpoint } }));
         await s.unsubscribe();
     }
     return pushState();
@@ -58,7 +58,7 @@ export async function turnOff(): Promise<PushState> {
 
 /** Pushes a test to every device subscribed; how many took it. */
 export async function testPush(): Promise<number> {
-    return unwrap(await api().POST("/api/push/test")).sent;
+    return unwrap(await writer().POST("/api/push/test")).sent;
 }
 
 /**

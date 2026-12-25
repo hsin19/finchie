@@ -1,4 +1,7 @@
-import { error } from "@sveltejs/kit";
+import {
+    error,
+    type LoadEvent,
+} from "@sveltejs/kit";
 import createClient, {
     type FetchResponse,
     type MaybeOptionalInit,
@@ -12,8 +15,8 @@ import {
 export type * from "./types.js";
 
 /**
- * What every load that reads the ledger depends on (declared with depends(), never only through
- * parent()): a change to it (mutations.ts) or a parse that finished (the layout's poll) reloads them all.
+ * What every load that reads the ledger depends on (ledgerApi() declares it): a change to it (mutations.ts)
+ * or a parse that finished (the layout's poll) reloads them all.
  */
 export const LEDGER = "app:ledger";
 
@@ -43,13 +46,35 @@ type Call<M extends Method> = <P extends PathsWith<M>>(
 
 export type Api = { [M in Method as Uppercase<M>]: Call<M>; };
 
+/** The API as pages and components have it: a change goes through change() (mutations.ts). */
+export type Reads = Pick<Api, "GET">;
+
 /**
- * In a load function pass its `fetch`, so SvelteKit can track and replay the requests. No redirect is
- * followed: the API has none of its own, so one is Cloudflare Access asking to sign in (session.ts).
+ * No redirect is followed: the API has none of its own (api/openapi_test.go on the backend), so one is
+ * Cloudflare Access asking to sign in (session.ts).
  */
-export function api(fetchFn: typeof fetch = fetch): Api {
+function client(fetchFn: typeof fetch): Api {
     // The same client: Api only types its requests more strictly than openapi-fetch's methods.
     return createClient<paths>({ fetch: withSession(fetchFn, signIn), redirect: "manual" }) as unknown as Api;
+}
+
+export function api(fetchFn: typeof fetch = fetch): Reads {
+    return client(fetchFn);
+}
+
+/**
+ * The API for a load function: read with the load's own `fetch`, so SvelteKit can track and replay the
+ * requests, and read again whenever the ledger changes (LEDGER). Called before the load returns, not in the
+ * data it defers.
+ */
+export function ledgerApi({ fetch, depends }: Pick<LoadEvent, "fetch" | "depends">): Reads {
+    depends(LEDGER);
+    return api(fetch);
+}
+
+/** Every method, for change() (mutations.ts) and for push.ts, whose subscriptions are no part of the ledger. */
+export function writer(): Api {
+    return client(fetch);
 }
 
 export interface Result {

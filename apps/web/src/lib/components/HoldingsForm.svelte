@@ -81,7 +81,7 @@ async function save(event: SubmitEvent) {
         amount: r.amount.trim(),
         expiries: r.lapses.filter(l => l.amount.trim() !== "").map(l => ({ amount: l.amount.trim(), by: l.by })),
     }));
-    ({ error } = await change(api().PUT("/api/accounts/{id}/holdings", { params: { path: { id: accountId } }, body: { holdings } })));
+    ({ error } = await change(api => api.PUT("/api/accounts/{id}/holdings", { params: { path: { id: accountId } }, body: { holdings } })));
     if (error) return;
     // Again from what the account now has (change() returns once the page has reloaded): amounts as
     // stored, units at 0 gone, and only what is still to lapse.

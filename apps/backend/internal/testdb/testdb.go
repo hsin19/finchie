@@ -18,7 +18,7 @@ import (
 	"github.com/hsin19/finchie/apps/backend/internal/db"
 )
 
-// Same major version as the homelab.
+// The one compose.yaml starts (`task versions`).
 const image = "postgres:18.6"
 
 var (

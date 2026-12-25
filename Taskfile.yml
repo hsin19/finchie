@@ -98,6 +98,16 @@ tasks:
     cmds:
       - .github/scripts/private.sh
 
+  versions:
+    desc: Fail when files that pin the same Postgres, Python, or Node pin different versions of it
+    cmds:
+      - .github/scripts/versions.sh
+
+  parity:
+    desc: Fail when `task check` and .github/workflows/check.yml do not run the same checks
+    cmds:
+      - .github/scripts/parity.sh
+
   shellcheck:
     desc: Lint the repository's shell scripts
     cmds:
@@ -123,4 +133,6 @@ tasks:
       - task: scripts
       - task: private
       - task: adrs
+      - task: versions
+      - task: parity
       - task: history

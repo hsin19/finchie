@@ -1,6 +1,5 @@
 import {
-    api,
-    LEDGER,
+    ledgerApi,
     need,
 } from "#lib/api/client.js";
 import { wholeNumber } from "#lib/numbers.js";
@@ -9,12 +8,11 @@ import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, params, depends }) => {
-    // A re-parse keeps the statement's id: once it is done, the ledger reloads and so does this page.
-    depends(LEDGER);
     const id = wholeNumber(params.id);
     if (!Number.isSafeInteger(id) || id <= 0) error(404, `statement ${params.id} not found`);
 
-    const client = api(fetch);
+    // A re-parse keeps the statement's id: once it is done, the ledger reloads and so does this page.
+    const client = ledgerApi({ fetch, depends });
     const content = (async () => {
         // All asked at once: two round trips, not three. Should the statement be gone, the others' answers
         // are thrown away.

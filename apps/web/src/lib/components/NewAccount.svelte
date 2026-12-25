@@ -1,9 +1,6 @@
 <script lang="ts">
 import { ownedKinds } from "#lib/accounts.js";
-import {
-    type AccountKind,
-    api,
-} from "#lib/api/client.js";
+import type { AccountKind } from "#lib/api/client.js";
 import { change } from "#lib/api/mutations.js";
 import { accountKinds } from "#lib/kinds.js";
 import { goto } from "$app/navigation";
@@ -23,7 +20,7 @@ let error = $state<string>();
 
 async function create(event: SubmitEvent) {
     event.preventDefault();
-    const created = await change(api().POST("/api/accounts", { body: { kind, name: name.trim() } }));
+    const created = await change(api => api.POST("/api/accounts", { body: { kind, name: name.trim() } }));
     if (created.error !== undefined) error = created.error;
     else await goto(resolve("/accounts/[id]", { id: String(created.data.id) }));
 }

@@ -1,8 +1,7 @@
 import { accountPage } from "#lib/accounts.js";
 import {
-    api,
     attempt,
-    LEDGER,
+    ledgerApi,
     need,
 } from "#lib/api/client.js";
 import { today } from "#lib/dates.js";
@@ -13,11 +12,10 @@ import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, params, depends }) => {
-    depends(LEDGER);
     const id = wholeNumber(params.id);
     if (!Number.isSafeInteger(id) || id <= 0) error(404, `account ${params.id} not found`);
 
-    const client = api(fetch);
+    const client = ledgerApi({ fetch, depends });
     const content = (async () => {
         const [response, lines] = await Promise.all([
             client.GET("/api/accounts/{id}", { params: { path: { id } } }),

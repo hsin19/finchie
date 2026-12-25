@@ -1,4 +1,5 @@
 import {
+    // eslint-disable-next-line no-restricted-imports -- reloaded with the ledger, the list would lose the pages scrolled in since; each document's state comes from the layout, which has the newest and every pending one
     api,
     need,
 } from "#lib/api/client.js";
@@ -9,9 +10,7 @@ import {
 import { defer } from "#lib/stream.svelte.js";
 import type { PageLoad } from "./$types";
 
-// The first page; the page itself loads the rest as the list scrolls. Not reloaded with the ledger
-// (LEDGER), which would drop the pages loaded since: the page takes each document's state from the
-// layout, which has the newest and every pending one.
+// The first page; the page itself loads the rest as the list scrolls.
 export const load = (async ({ fetch, url }) => {
     const filters = readDocumentFilters(url.searchParams);
     const content = api(fetch).GET("/api/documents", { params: { query: documentQuery(filters) } }).then(first => ({ filters, first: need(first) }));

@@ -39,6 +39,9 @@ func (m *MAX) Fetch(ctx context.Context) (Snapshot, error) {
 	if err := m.signed(ctx, "/api/v3/wallet/spot/accounts", nil, &accounts); err != nil {
 		return Snapshot{}, err
 	}
+	if len(accounts) == 0 {
+		return Snapshot{}, m.noWallets()
+	}
 	prices, err := m.prices(ctx)
 	if err != nil {
 		return Snapshot{}, err
