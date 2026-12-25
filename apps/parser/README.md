@@ -23,13 +23,6 @@ Settings are `PARSER_*` environment variables, the fields of `src/finchie_parser
   see `task compare` change that statement's documents and no others, and parse the statement again (`r` on its
   page). Raise a case up front only when it would change data without failing reconciliation.
 
-## Adding a parser
-
-Beyond what the registry and the tests refuse:
-
-- Add it to `PARSERS`.
-- Test it with synthetic fixtures in `tests/test_<module>.py`, and add its claim and password rule to `tests/test_claims.py`.
-
 ## Image
 
-Expose its port only on the internal network (`auth.py`). The `Dockerfile`'s Python and `.python-version` move together, by hand: Dependabot leaves Python alone.
+Expose its port only on the internal network (`auth.py`).
