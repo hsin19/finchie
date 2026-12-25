@@ -3,8 +3,8 @@
 gRPC contracts, managed with [buf](https://buf.build/) (`buf.yaml` and `buf.gen.yaml` at the repository root): `finchie.parser.v2`, which `apps/parser` serves and `apps/backend` calls.
 
 ```sh
-task proto          # format, lint, regenerate Go and Python code
-task proto:check    # format, lint, and breaking-change check against main
+task proto             # format, lint, regenerate Go and Python code
+task proto:breaking    # fail on a change that breaks what main has
 ```
 
 ## Conventions

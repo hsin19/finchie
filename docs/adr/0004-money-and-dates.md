@@ -4,12 +4,12 @@
 
 **Amounts are never floating point.**
 
-| Layer | Type |
-|---|---|
-| Postgres | `NUMERIC` (no fixed scale: crypto needs more decimals than TWD) |
-| Wire (proto) | `google.type.Decimal`, a decimal string |
-| Python | `decimal.Decimal` |
-| Go | `pgtype.Numeric` for storage; a decimal type, never `float64`, if arithmetic is ever needed (it came with worth and net worth: exact `math/big.Rat`, converted at the edges by `internal/numeric`) |
+| Layer        | Type                                                                                                                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Postgres     | `NUMERIC` (no fixed scale: crypto needs more decimals than TWD)                                                                                                                                    |
+| Wire (proto) | `google.type.Decimal`, a decimal string                                                                                                                                                            |
+| Python       | `decimal.Decimal`                                                                                                                                                                                  |
+| Go           | `pgtype.Numeric` for storage; a decimal type, never `float64`, if arithmetic is ever needed (it came with worth and net worth: exact `math/big.Rat`, converted at the edges by `internal/numeric`) |
 
 **Each amount carries its currency** (ISO 4217 code). (Since ADR 0013 and ADR 0020, its unit in `units`: a currency or coin by its code, a security or a points program by its name.) A transaction stores the amount billed on the statement, in the statement's currency, and, for foreign transactions, the original amount and currency as printed.
 

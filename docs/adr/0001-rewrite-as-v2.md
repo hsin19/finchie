@@ -8,14 +8,14 @@ Rebuild Finchie as V2 on `main` in the same repository. V1 is frozen at tag `v1.
 
 V1 was a Python batch job (`statement-fetcher`) that fetched Gmail, parsed statements, and posted JSON to a Go REST API (`ledger-svc`) on MongoDB, with Azure Functions, Cosmos DB, GitHub Pages, and scheduled GitHub Actions as the deployment plan. It never ran unattended:
 
-| Problem | Detail |
-|---|---|
-| Gmail OAuth | An OAuth app in *Testing* status gets refresh tokens that expire after 7 days. Publishing an app that requests the restricted `gmail.readonly` scope requires Google's verification (privacy policy, demo video, review). The IMAP fetcher avoids this but needs an App Password, which grants full mailbox access to whatever host runs it. |
-| Silent parser failures | The Taishin parser was written against a 2025 statement. On 2026 statements, which list several Richart cards per bill, it found 1 card and 17 of 50 transactions (2 of 55 and 12 of 47 on the next two months) and still reported success. Nothing compared the result with the statement total. |
-| Money as `float64` | Both services stored amounts as floating point. |
-| Deployment target | Services now run on a self-hosted homelab (Postgres, Cloudflare Tunnel and Access) that already hosts other projects. The Azure plan was never built. |
-| Scope | Finchie becomes a personal finance platform that also takes over InTheGreenYet, an investment tracker whose Notion backend was too slow to use. |
-| Coupling | Fetching, parsing, and storing were one job. A parser bug meant re-fetching mail; there was no stored original to re-parse. |
+| Problem                | Detail                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gmail OAuth            | An OAuth app in _Testing_ status gets refresh tokens that expire after 7 days. Publishing an app that requests the restricted `gmail.readonly` scope requires Google's verification (privacy policy, demo video, review). The IMAP fetcher avoids this but needs an App Password, which grants full mailbox access to whatever host runs it. |
+| Silent parser failures | The Taishin parser was written against a 2025 statement. On 2026 statements, which list several Richart cards per bill, it found 1 card and 17 of 50 transactions (2 of 55 and 12 of 47 on the next two months) and still reported success. Nothing compared the result with the statement total.                                            |
+| Money as `float64`     | Both services stored amounts as floating point.                                                                                                                                                                                                                                                                                              |
+| Deployment target      | Services now run on a self-hosted homelab (Postgres, Cloudflare Tunnel and Access) that already hosts other projects. The Azure plan was never built.                                                                                                                                                                                        |
+| Scope                  | Finchie becomes a personal finance platform that also takes over InTheGreenYet, an investment tracker whose Notion backend was too slow to use.                                                                                                                                                                                              |
+| Coupling               | Fetching, parsing, and storing were one job. A parser bug meant re-fetching mail; there was no stored original to re-parse.                                                                                                                                                                                                                  |
 
 ## What carries over
 

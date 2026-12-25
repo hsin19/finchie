@@ -10,11 +10,11 @@ Fetching is a backend job, as ADR 0002 planned for investment providers: the par
 
 ### Fetching
 
-| Part | |
-|---|---|
-| Job | `fetch_exchange`, one River periodic job per exchange whose keys are set, at start and every 6 hours like the rates (ADR 0015) and the quotes (ADR 0017) |
+| Part         |                                                                                                                                                                                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job          | `fetch_exchange`, one River periodic job per exchange whose keys are set, at start and every 6 hours like the rates (ADR 0015) and the quotes (ADR 0017)                                            |
 | Per exchange | Each retries on its own: one that fails leaves the others' snapshots stored. Within an exchange, every call succeeds or nothing is stored: a snapshot missing a wallet would read as its coins sold |
-| Day | The fetch's date in Taipei (ADR 0004). A later fetch on the same day replaces that day's snapshot |
+| Day          | The fetch's date in Taipei (ADR 0004). A later fetch on the same day replaces that day's snapshot                                                                                                   |
 
 ### What each exchange reports
 
@@ -22,11 +22,11 @@ A snapshot is what the account holds in each unit, its holdings, and its valuati
 
 The exchanges leave much of this undocumented: which fields make a coin's total, whether margin is net of what is borrowed, whether an earn product also shows in spot. So a wallet is listed by coin only when its coins, at the exchange's own market prices, come to the value the exchange gives it, within 1% (or 1 USDT for a small wallet: the prices and the value are read moments apart). Otherwise, and for a wallet that lists no coins (futures, trading bots), it goes in by its value in USDT. Read wrong, a wallet loses its coins, never its worth.
 
-| Exchange | Keys (`BACKEND_…`) | Wallets and their coins | Valuation |
-|---|---|---|---|
-| MAX | `MAX_ACCESS_KEY`, `MAX_SECRET_KEY` | The spot wallet only (`/api/v3/wallet/spot/accounts`): each currency's balance, locked, and staked | MAX prints no total: NT$ at MAX's own markets (`/api/v2/tickers`), `<coin>twd`, else `<coin>usdt` × `usdttwd`. A coin with neither leaves the snapshot without a valuation |
-| Binance | `BINANCE_API_KEY`, `BINANCE_API_SECRET` | `/sapi/v1/asset/wallet/balance` with `needBalanceDetail`: every wallet's value and the coins it lists (free, locked, frozen, and withdrawing), priced at the spot markets (`/api/v3/ticker/price`) | The wallets' values added up |
-| Bitget | `BITGET_API_KEY`, `BITGET_API_SECRET`, `BITGET_PASSPHRASE` | `/api/v2/account/all-account-balance` values each account; spot (`/api/v2/spot/account/assets`), funding (`/api/v2/account/funding-assets`), and earn (`/api/v2/earn/account/assets`) list their coins, priced at the spot markets (`/api/v2/spot/market/tickers`) | The accounts' values added up |
+| Exchange | Keys (`BACKEND_…`)                                         | Wallets and their coins                                                                                                                                                                                                                                            | Valuation                                                                                                                                                                  |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MAX      | `MAX_ACCESS_KEY`, `MAX_SECRET_KEY`                         | The spot wallet only (`/api/v3/wallet/spot/accounts`): each currency's balance, locked, and staked                                                                                                                                                                 | MAX prints no total: NT$ at MAX's own markets (`/api/v2/tickers`), `<coin>twd`, else `<coin>usdt` × `usdttwd`. A coin with neither leaves the snapshot without a valuation |
+| Binance  | `BINANCE_API_KEY`, `BINANCE_API_SECRET`                    | `/sapi/v1/asset/wallet/balance` with `needBalanceDetail`: every wallet's value and the coins it lists (free, locked, frozen, and withdrawing), priced at the spot markets (`/api/v3/ticker/price`)                                                                 | The wallets' values added up                                                                                                                                               |
+| Bitget   | `BITGET_API_KEY`, `BITGET_API_SECRET`, `BITGET_PASSPHRASE` | `/api/v2/account/all-account-balance` values each account; spot (`/api/v2/spot/account/assets`), funding (`/api/v2/account/funding-assets`), and earn (`/api/v2/earn/account/assets`) list their coins, priced at the spot markets (`/api/v2/spot/market/tickers`) | The accounts' values added up                                                                                                                                              |
 
 ### Storage
 

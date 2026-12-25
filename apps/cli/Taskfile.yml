@@ -24,12 +24,6 @@ tasks:
     cmds:
       - uv run pytest --cov --cov-report=xml --junitxml=junit.xml {{.CLI_ARGS}}
 
-  check:
-    desc: Everything CI runs for the CLI
-    cmds:
-      - task: lint
-      - task: test
-
   run:
     desc: Run the CLI from this checkout, e.g. `task cli:run -- get-net-worth` (settings from ~/.config/finchie/config.toml or FINCHIE_*)
     cmds:

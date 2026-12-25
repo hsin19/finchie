@@ -1,4 +1,4 @@
-version: "2"
+version: '2'
 linters:
   enable:
     - bodyclose
@@ -17,25 +17,25 @@ linters:
     depguard:
       rules:
         domain:
-          files: ["**/internal/domain/*.go"]
+          files: ['**/internal/domain/*.go']
           list-mode: strict
           allow: [$gostd, golang.org/x/text/]
           deny:
             - pkg: github.com/
-              desc: "domain is the model every other package builds on, so it imports only the standard library and golang.org/x/text: no database, HTTP, parser, or jobs. Put what needs this import in the package that uses domain (ledger, ingest, api...)"
+              desc: 'domain is the model every other package builds on, so it imports only the standard library and golang.org/x/text: no database, HTTP, parser, or jobs. Put what needs this import in the package that uses domain (ledger, ingest, api...)'
     forbidigo:
       analyze-types: true
       forbid:
         - pattern: ^.*\.(Exec|Query|QueryRow|SendBatch|CopyFrom)$
           pkg: ^github\.com/jackc/pgx/v5(/pgxpool|/pgconn)?$
-          msg: "SQL lives in internal/db/queries/*.sql for sqlc (then `task backend:generate`), not in Go strings; only backup and testdb, which build statements from identifiers, may send SQL themselves"
+          msg: 'SQL lives in internal/db/queries/*.sql for sqlc (then `task backend:generate`), not in Go strings; only backup and testdb, which build statements from identifiers, may send SQL themselves'
     nolintlint:
       require-explanation: true
       require-specific: true
     revive:
       enable-default-rules: true
       rules:
-        # internal/ packages: doc comments only where they add something (AGENTS.md).
+        # internal/ packages: doc comments only where they add something.
         - name: exported
           disabled: true
         - name: package-comments
@@ -50,7 +50,7 @@ linters:
       # Tests check the database directly; backup and testdb build statements from table names.
       - path: (_test\.go$|^internal/backup/|^internal/testdb/)
         linters: [forbidigo]
-        text: "SQL lives in"
+        text: 'SQL lives in'
     paths:
       - internal/gen
       - internal/db/dbq

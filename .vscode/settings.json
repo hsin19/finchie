@@ -1,29 +1,25 @@
 {
-    "cSpell.words": [
-        "finchie"
-    ],
-    // apps/web: ESLint's config and packages live there, not at the root; its CSS is Tailwind.
-    "eslint.workingDirectories": [
-        "apps/web"
-    ],
-    "files.associations": {
-        "*.css": "tailwindcss"
-    },
-    "python.testing.unittestEnabled": false,
-    "python.testing.pytestEnabled": true,
-    "python-envs.pythonProjects": [
-        {
-            "path": "apps/parser",
-            "envManager": "ms-python.python:venv",
-            "packageManager": "ms-python.python:pip"
-        }
-    ],
-    "[python]": {
-        "editor.formatOnSave": true,
-        "editor.codeActionsOnSave": {
-          "source.fixAll": "explicit",
-          "source.organizeImports": "explicit"
-        },
-        "editor.defaultFormatter": "charliermarsh.ruff"
+  "cSpell.words": ["finchie"],
+  // apps/web: ESLint's config and packages live there, not at the root; its CSS is Tailwind.
+  "eslint.workingDirectories": ["apps/web"],
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestEnabled": true,
+  "python-envs.pythonProjects": [
+    {
+      "path": "apps/parser",
+      "envManager": "ms-python.python:venv",
+      "packageManager": "ms-python.python:pip"
     }
+  ],
+  "[python]": {
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll": "explicit",
+      "source.organizeImports": "explicit"
+    },
+    "editor.defaultFormatter": "charliermarsh.ruff"
+  }
 }

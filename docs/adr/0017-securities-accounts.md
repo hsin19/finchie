@@ -6,23 +6,23 @@ A brokerage account is an account (ADR 0013) of kind `securities`: what it holds
 
 ### The monthly statement
 
-| Part | |
-|---|---|
-| E-mail | From `ebill.sk88.com.tw`, subject `新光證券115/07證券月對帳單`, sent only for months with trades (ADR 0013). The PDF opens with the national ID, letters upper case, as the e-mail says |
-| Trades (交易資料明細) | Per trade: the date (month and day), the security's name, shares, price, category (集買, 集賣, …), amount (價金), fee, tax, and the net paid or received (應收付, marked `(付)` or `(收)`). A buy paid in advance (預繳) prints 0 to pay, with the amount prepaid (預繳金) on the row below. A 合計 row totals each column |
+| Part                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E-mail                  | From `ebill.sk88.com.tw`, subject `新光證券115/07證券月對帳單`, sent only for months with trades (ADR 0013). The PDF opens with the national ID, letters upper case, as the e-mail says                                                                                                                                                                                                                                                                                                            |
+| Trades (交易資料明細)   | Per trade: the date (month and day), the security's name, shares, price, category (集買, 集賣, …), amount (價金), fee, tax, and the net paid or received (應收付, marked `(付)` or `(收)`). A buy paid in advance (預繳) prints 0 to pay, with the amount prepaid (預繳金) on the row below. A 合計 row totals each column                                                                                                                                                                         |
 | Holdings (庫存資料明細) | On the month's last day (corrected: on the day the statement prints, a few days into the next month, counting that day's trades, which the next month's statement lists; continuity still holds, since it goes by the lines' dates, but only once that statement is in; until then the holdings show a gap, a known issue: [`docs/known-issues.md`](../known-issues.md)): each security's name and its shares, in four columns: ordinary (普通), margin (融資), short (融券), pledged (借貸擔保品) |
-| Not printed | Codes, prices, market values, cash. The money settles in a bank account (交割戶), one net amount per day |
+| Not printed             | Codes, prices, market values, cash. The money settles in a bank account (交割戶), one net amount per day                                                                                                                                                                                                                                                                                                                                                                                           |
 
 The parser reconciles its trades against the 合計 row: amounts, fees, taxes, and the net paid or received must each add up (ADR 0005). The owner trades ordinary shares only. A statement with margin, short, or pledged shares raises a layout error until one has been seen; reading them as ordinary shares would be wrong.
 
 ### Lines, balances, units
 
-| Part | |
-|---|---|
-| Account | One per brokerage account, identified by the masked number the statement prints beside the owner's name; institution `skis` |
-| Unit | The security's name as the statement prints it, Unicode-normalized (the PDF's text writes 一 as the compatibility form ⼀): `台積電`, `統一`. Names, not codes, because the statement prints no code; the exchanges' lists give a name's code for display |
-| Line | A trade: shares bought (positive) or sold (negative) in the security's unit, kind `buy` or `sell`. Its money (price, amount, fee, tax, net paid or received, prepaid) goes into `trades`, one row per line, since no other kind of line has it |
-| Balance | Each holding, on the statement's holdings date. The holdings are the whole account: a security held before and not listed now is at 0 on that day |
+| Part    |                                                                                                                                                                                                                                                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account | One per brokerage account, identified by the masked number the statement prints beside the owner's name; institution `skis`                                                                                                                               |
+| Unit    | The security's name as the statement prints it, Unicode-normalized (the PDF's text writes 一 as the compatibility form ⼀): `台積電`, `統一`. Names, not codes, because the statement prints no code; the exchanges' lists give a name's code for display |
+| Line    | A trade: shares bought (positive) or sold (negative) in the security's unit, kind `buy` or `sell`. Its money (price, amount, fee, tax, net paid or received, prepaid) goes into `trades`, one row per line, since no other kind of line has it            |
+| Balance | Each holding, on the statement's holdings date. The holdings are the whole account: a security held before and not listed now is at 0 on that day                                                                                                         |
 
 Continuity (ADR 0013) then checks shares. Between two statements, trades must explain every change. Stock dividends (配股), splits, capital reductions, a renamed security, and a missing statement are not trades, so each shows as a gap.
 

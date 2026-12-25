@@ -28,13 +28,6 @@ tasks:
     cmds:
       - pnpm exec wrangler deploy --dry-run --outdir .wrangler/dry-run
 
-  check:
-    desc: Everything CI runs for the mailbox
-    cmds:
-      - task: lint
-      - task: test
-      - task: build
-
   deploy:
     desc: Deploy the Worker to Cloudflare by hand (`pnpm exec wrangler login` once first); its settings are secrets set where it is deployed
     cmds:

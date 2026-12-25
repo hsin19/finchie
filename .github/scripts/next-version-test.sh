@@ -16,27 +16,27 @@ git config user.name test
 git config user.email test@example.com
 
 commit() { # commit <file> <message> [<body>]
-  mkdir -p "$(dirname "$1")"
-  echo "$RANDOM" >>"$1"
-  git add "$1"
-  git commit -q -m "$2" ${3:+-m "$3"}
+    mkdir -p "$(dirname "$1")"
+    echo "$RANDOM" >>"$1"
+    git add "$1"
+    git commit -q -m "$2" ${3:+-m "$3"}
 }
 
 failures=0
 expect() { # expect <case> <a version | none | breaking>
-  local out status=0 ok=false
-  out=$("$script" 2>"$work/err") || status=$?
-  case $2 in
-    none) [[ $status == 0 && -z $out ]] && ok=true ;;
-    breaking) [[ $status == 1 ]] && grep -q "Breaking since" "$work/err" && ok=true ;;
-    *) [[ $status == 0 && $out == "$2" ]] && ok=true ;;
-  esac
-  if $ok; then
-    echo "ok: $1"
-  else
-    echo "FAIL: $1: expected $2, got exit $status, output '$out', stderr: $(cat "$work/err")"
-    failures=$((failures + 1))
-  fi
+    local out status=0 ok=false
+    out=$("$script" 2>"$work/err") || status=$?
+    case $2 in
+        none) [[ $status == 0 && -z $out ]] && ok=true ;;
+        breaking) [[ $status == 1 ]] && grep -q "Breaking since" "$work/err" && ok=true ;;
+        *) [[ $status == 0 && $out == "$2" ]] && ok=true ;;
+    esac
+    if $ok; then
+        echo "ok: $1"
+    else
+        echo "FAIL: $1: expected $2, got exit $status, output '$out', stderr: $(cat "$work/err")"
+        failures=$((failures + 1))
+    fi
 }
 
 commit apps/backend/main.go "feat(backend): start"
@@ -58,8 +58,8 @@ git tag v2.5.0
 commit apps/parser/src/parse.py "feat(parser)!: drop the old reply"
 expect "a breaking subject" breaking
 grep -q "drop the old reply" "$work/err" || {
-  echo "FAIL: the error names the breaking commit: $(cat "$work/err")"
-  failures=$((failures + 1))
+    echo "FAIL: the error names the breaking commit: $(cat "$work/err")"
+    failures=$((failures + 1))
 }
 
 git tag v3.0.0

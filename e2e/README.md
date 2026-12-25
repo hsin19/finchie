@@ -11,6 +11,6 @@ E2E_PARSER_IMAGE=ghcr.io/hsin19/finchie-parser:2.22.2 E2E_BACKEND_IMAGE=ghcr.io/
   task e2e:test           # test images built elsewhere, both or neither
 ```
 
-Building needs BuildKit (`docker buildx`): the Dockerfiles cache with `RUN --mount`. CI runs the tests in `check.yml`'s "End to end" job, so on every PR, push to `main`, and release. A failing test's report ends with the stack's logs.
+Building needs BuildKit (`docker buildx`): the Dockerfiles cache with `RUN --mount`. With Colima, `failed to lookup address information` while building means that the computer has changed networks since Colima started, and it still asks the old network's DNS server: `colima restart`. CI runs the tests in `check.yml`'s "End to end" job, so on every PR, push to `main`, and release. A failing test's report ends with the stack's logs.
 
 A test uploads through `Api` ([`tests/stack.py`](tests/stack.py)) and asserts on what the API returns, never on the database. A statement of another bank or another flow is built in `tests/statements.py`, from rows its parser reads.

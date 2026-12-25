@@ -26,17 +26,17 @@ paths:
               properties:
                 file: &binary { type: string, format: binary }
       responses:
-        "201":
+        '201':
           description: Stored and queued
           content: &document
             application/json:
-              schema: { $ref: "#/components/schemas/Document" }
-        "200":
+              schema: { $ref: '#/components/schemas/Document' }
+        '200':
           description: The same bytes were uploaded before; nothing changed
           content: *document
-        "400": &problem { $ref: "#/components/responses/Problem" }
-        "413": *problem
-        "415": *problem
+        '400': &problem { $ref: '#/components/responses/Problem' }
+        '413': *problem
+        '415': *problem
     get:
       operationId: listDocuments
       summary: Uploaded documents, newest first, a page at a time
@@ -44,7 +44,7 @@ paths:
         Filters combine with AND. A page shorter than `limit` is the last; the next one starts
         `before` the last document of this one.
       parameters:
-        - $ref: "#/components/parameters/Limit"
+        - $ref: '#/components/parameters/Limit'
         - name: before
           in: query
           description: The last document of the page before; the list continues after it
@@ -55,7 +55,7 @@ paths:
           explode: true
           schema:
             type: array
-            items: { $ref: "#/components/schemas/DocumentStatus" }
+            items: { $ref: '#/components/schemas/DocumentStatus' }
         - name: query
           in: query
           description: Case-insensitive substring of the filename
@@ -69,23 +69,23 @@ paths:
             type: array
             items: { type: integer, format: int64 }
       responses:
-        "200":
+        '200':
           description: One page of documents, and how many match in each state
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/DocumentPage" }
+              schema: { $ref: '#/components/schemas/DocumentPage' }
 
   /api/documents/{id}:
     get:
       operationId: getDocument
       summary: One document, with what parsing it came to
       parameters: &byId
-        - $ref: "#/components/parameters/Id"
+        - $ref: '#/components/parameters/Id'
       responses:
-        "200":
+        '200':
           description: The document
           content: *document
-        "404": *problem
+        '404': *problem
     delete:
       operationId: deleteDocument
       summary: Delete a document that holds nothing of the ledger, its original included
@@ -94,10 +94,10 @@ paths:
         duplicates of this one are parsed again, so that one of them holds the statement.
       parameters: *byId
       responses:
-        "204":
+        '204':
           description: Deleted
-        "404": *problem
-        "409": *problem
+        '404': *problem
+        '409': *problem
 
   /api/documents/{id}/reparse:
     post:
@@ -105,10 +105,10 @@ paths:
       summary: Parse the stored original again, e.g. after a parser fix
       parameters: *byId
       responses:
-        "202":
+        '202':
           description: Queued
           content: *document
-        "404": *problem
+        '404': *problem
 
   /api/documents/{id}/content:
     get:
@@ -120,7 +120,7 @@ paths:
         browser could run as a page is ever shown in place.
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: The stored bytes
           headers:
             Content-Disposition: &disposition
@@ -128,9 +128,9 @@ paths:
             X-Content-Type-Options: &nosniff
               schema: { type: string, enum: [nosniff] }
           content: &anyFile
-            "*/*":
+            '*/*':
               schema: *binary
-        "404": *problem
+        '404': *problem
 
   /api/documents/{id}/preview:
     get:
@@ -142,14 +142,14 @@ paths:
         so the PDF, body, and file responses carry `Cache-Control: no-store`.
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: What the document holds
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/DocumentPreview" }
-        "404": *problem
-        "422": *problem
-        "503": *problem
+              schema: { $ref: '#/components/schemas/DocumentPreview' }
+        '404': *problem
+        '422': *problem
+        '503': *problem
 
   /api/documents/{id}/preview/pdf:
     get:
@@ -161,7 +161,7 @@ paths:
         document holds no PDF.
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: The PDF
           headers: &decrypted
             Cache-Control: &noStore
@@ -171,9 +171,9 @@ paths:
           content:
             application/pdf:
               schema: *binary
-        "404": *problem
-        "422": *problem
-        "503": *problem
+        '404': *problem
+        '422': *problem
+        '503': *problem
 
   /api/documents/{id}/preview/body:
     get:
@@ -185,7 +185,7 @@ paths:
         referrer. A plain-text body comes wrapped in a page. 404 for a bare PDF.
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: The body
           headers:
             Cache-Control: *noStore
@@ -199,9 +199,9 @@ paths:
             # names the encoding the bank sent, not this UTF-8 copy.
             text/html; charset=utf-8:
               schema: *binary
-        "404": *problem
-        "422": *problem
-        "503": *problem
+        '404': *problem
+        '422': *problem
+        '503': *problem
 
   /api/documents/{id}/preview/files/{index}:
     get:
@@ -211,19 +211,19 @@ paths:
         PDFs open in the browser (inline), so its viewer can save the decrypted copy; anything else
         downloads (attachment) as application/octet-stream.
       parameters:
-        - $ref: "#/components/parameters/Id"
+        - $ref: '#/components/parameters/Id'
         - name: index
           in: path
           required: true
           schema: { type: integer, minimum: 0 }
       responses:
-        "200":
+        '200':
           description: The file
           headers: *decrypted
           content: *anyFile
-        "404": *problem
-        "422": *problem
-        "503": *problem
+        '404': *problem
+        '422': *problem
+        '503': *problem
 
   /api/accounts:
     get:
@@ -236,13 +236,13 @@ paths:
         whose balance moved in a unit no statement has listed a line of, as when its statements print
         only its balance, nor an exchange's, which reports what it holds and nothing else (ADR 0018).
       responses:
-        "200":
+        '200':
           description: Accounts by institution
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Account" }
+                items: { $ref: '#/components/schemas/Account' }
     post:
       operationId: createAccount
       summary: An account the owner keeps by hand
@@ -254,15 +254,15 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/AccountCreate" }
+            schema: { $ref: '#/components/schemas/AccountCreate' }
       responses:
-        "201":
+        '201':
           description: Created
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AccountCreated" }
-        "400": *problem
-        "409": *problem
+              schema: { $ref: '#/components/schemas/AccountCreated' }
+        '400': *problem
+        '409': *problem
 
   /api/accounts/{id}:
     get:
@@ -270,12 +270,12 @@ paths:
       summary: One account with every balance its sources reported
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: The account
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AccountDetail" }
-        "404": *problem
+              schema: { $ref: '#/components/schemas/AccountDetail' }
+        '404': *problem
     patch:
       operationId: updateAccount
       summary: The owner's details of an account, its own name and its full number, and that it is current
@@ -285,18 +285,18 @@ paths:
         again, since it fits counterparties too. No two accounts go by one name the owner gave (`409`);
         cleared, an account goes by its own again.
       parameters:
-        - $ref: "#/components/parameters/Id"
+        - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/AccountUpdate" }
+            schema: { $ref: '#/components/schemas/AccountUpdate' }
       responses:
-        "204":
+        '204':
           description: Updated
-        "400": *problem
-        "404": *problem
-        "409": *problem
+        '400': *problem
+        '404': *problem
+        '409': *problem
 
   /api/accounts/{id}/holdings:
     put:
@@ -308,17 +308,17 @@ paths:
         no longer lists is at 0. Each unit is of the kind the account holds (money, securities by name,
         points, ADR 0020); what will lapse replaces all the account had.
       parameters:
-        - $ref: "#/components/parameters/Id"
+        - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/HoldingsUpdate" }
+            schema: { $ref: '#/components/schemas/HoldingsUpdate' }
       responses:
-        "204":
+        '204':
           description: Updated
-        "400": *problem
-        "404": *problem
+        '400': *problem
+        '404': *problem
 
   /api/units:
     get:
@@ -328,15 +328,15 @@ paths:
       parameters:
         - name: kind
           in: query
-          schema: { $ref: "#/components/schemas/UnitKind" }
+          schema: { $ref: '#/components/schemas/UnitKind' }
       responses:
-        "200":
+        '200':
           description: Units by kind and symbol
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Unit" }
+                items: { $ref: '#/components/schemas/Unit' }
 
   /api/units/{id}/price:
     put:
@@ -347,25 +347,25 @@ paths:
         newest, whatever the source: a rate or a close of a later day takes over from it. A later one the
         same day replaces it.
       parameters:
-        - $ref: "#/components/parameters/Id"
+        - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/UnitPriceUpdate" }
+            schema: { $ref: '#/components/schemas/UnitPriceUpdate' }
       responses:
-        "204":
+        '204':
           description: Set
-        "400": *problem
-        "404": *problem
+        '400': *problem
+        '404': *problem
     delete:
       operationId: clearUnitPrice
       summary: Withdraw every price the owner gave a unit
       parameters: *byId
       responses:
-        "204":
+        '204':
           description: Cleared
-        "404": *problem
+        '404': *problem
 
   /api/accounts/{id}/fills:
     post:
@@ -380,27 +380,27 @@ paths:
         report found later, or a balance read differently, sets it aside; filling the same two balances
         again brings it back. 409 when there is no such gap to fill.
       parameters:
-        - $ref: "#/components/parameters/Id"
+        - $ref: '#/components/parameters/Id'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/GapFillCreate" }
+            schema: { $ref: '#/components/schemas/GapFillCreate' }
       responses:
-        "201":
+        '201':
           description: Filled
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/GapFill" }
-        "404": *problem
-        "409": *problem
+              schema: { $ref: '#/components/schemas/GapFill' }
+        '404': *problem
+        '409': *problem
 
   /api/accounts/{id}/fills/{fillId}:
     patch:
       operationId: updateGapFill
       summary: What the owner writes about a fill; empty clears it
       parameters: &fill
-        - $ref: "#/components/parameters/Id"
+        - $ref: '#/components/parameters/Id'
         - name: fillId
           in: path
           required: true
@@ -409,19 +409,19 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/GapFillUpdate" }
+            schema: { $ref: '#/components/schemas/GapFillUpdate' }
       responses:
-        "204":
+        '204':
           description: Updated
-        "404": *problem
+        '404': *problem
     delete:
       operationId: deleteGapFill
       summary: Take a fill back; the gap shows again
       parameters: *fill
       responses:
-        "204":
+        '204':
           description: Deleted
-        "404": *problem
+        '404': *problem
 
   /api/accounts/{id}/lines:
     get:
@@ -431,21 +431,21 @@ paths:
         Amounts as the source reports them: on a deposit account money in is positive, on a card bill
         a purchase is.
       parameters:
-        - $ref: "#/components/parameters/Id"
-        - $ref: "#/components/parameters/Limit"
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Limit'
         - &offset
           name: offset
           in: query
           schema: { type: integer, minimum: 0, default: 0 }
       responses:
-        "200":
+        '200':
           description: Lines
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/AccountLine" }
-        "404": *problem
+                items: { $ref: '#/components/schemas/AccountLine' }
+        '404': *problem
 
   /api/net-worth:
     get:
@@ -458,16 +458,16 @@ paths:
         newest day every account had reported by; after it the figure is an estimate, and `behind` names
         the accounts that have not reported since.
       parameters:
-        - name: "on"
+        - name: 'on'
           in: query
           description: The day, Taipei's today when left out
           schema: { type: string, format: date }
       responses:
-        "200":
+        '200':
           description: The net worth
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/NetWorth" }
+              schema: { $ref: '#/components/schemas/NetWorth' }
 
   /api/net-worth/history:
     get:
@@ -489,16 +489,16 @@ paths:
         - &step
           name: step
           in: query
-          schema: { $ref: "#/components/schemas/HistoryStep" }
+          schema: { $ref: '#/components/schemas/HistoryStep' }
       responses:
-        "200":
+        '200':
           description: The series, oldest first
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/NetWorthPoint" }
-        "400": *problem
+                items: { $ref: '#/components/schemas/NetWorthPoint' }
+        '400': *problem
 
   /api/investments/history:
     get:
@@ -520,14 +520,14 @@ paths:
         - *to
         - *step
       responses:
-        "200":
+        '200':
           description: The series, oldest first
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/InvestmentPoint" }
-        "400": *problem
+                items: { $ref: '#/components/schemas/InvestmentPoint' }
+        '400': *problem
 
   /api/notifications:
     get:
@@ -542,13 +542,13 @@ paths:
         - name: open
           in: query
           schema: { type: boolean, default: false }
-        - $ref: "#/components/parameters/Limit"
+        - $ref: '#/components/parameters/Limit'
       responses:
-        "200":
+        '200':
           description: The notifications
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/NotificationList" }
+              schema: { $ref: '#/components/schemas/NotificationList' }
 
   /api/notifications/read:
     post:
@@ -558,9 +558,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/NotificationIds" }
+            schema: { $ref: '#/components/schemas/NotificationIds' }
       responses: &marked
-        "204":
+        '204':
           description: Marked
 
   /api/notifications/handle:
@@ -575,7 +575,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/NotificationHandle" }
+            schema: { $ref: '#/components/schemas/NotificationHandle' }
       responses: *marked
 
   /api/push/subscribe:
@@ -590,11 +590,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PushSubscription" }
+            schema: { $ref: '#/components/schemas/PushSubscription' }
       responses:
-        "204":
+        '204':
           description: Kept
-        "400": *problem
+        '400': *problem
 
   /api/push/unsubscribe:
     post:
@@ -604,9 +604,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PushEndpoint" }
+            schema: { $ref: '#/components/schemas/PushEndpoint' }
       responses:
-        "204":
+        '204':
           description: Dropped, or never kept
 
   /api/push/test:
@@ -614,11 +614,11 @@ paths:
       operationId: testPush
       summary: Push a message to every device subscribed, to see that pushes arrive
       responses:
-        "200":
+        '200':
           description: How many devices' push services took it
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/PushSent" }
+              schema: { $ref: '#/components/schemas/PushSent' }
 
   /api/payees:
     post:
@@ -632,29 +632,29 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/Payee" }
+            schema: { $ref: '#/components/schemas/Payee' }
       responses:
-        "204":
+        '204':
           description: Named
-        "400": *problem
+        '400': *problem
 
   /api/settings:
     get:
       operationId: getSettings
       summary: The deployment's settings the web app shows or obeys
       responses:
-        "200":
+        '200':
           description: The settings
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Settings" }
+              schema: { $ref: '#/components/schemas/Settings' }
 
   /api/openapi.json:
     get:
       operationId: getOpenAPI
       summary: This contract as JSON, for clients that build themselves from it (apps/cli)
       responses:
-        "200":
+        '200':
           description: The OpenAPI document, its keys in the order openapi.yaml gives them
           content:
             application/json:
@@ -668,29 +668,29 @@ paths:
         Generated from the parsers' sender domains (ADR 0014), in the format Gmail imports (Settings,
         Filters, Import filters), forwarding to BACKEND_MAILBOX_ADDRESS. 404 while that is not set.
       responses:
-        "200":
+        '200':
           description: The filter
           headers:
             Content-Disposition: *disposition
           content:
             application/xml:
               schema: *binary
-        "404": *problem
+        '404': *problem
 
   /api/statements:
     get:
       operationId: listStatements
       summary: Parsed statements, newest closing date first
       parameters:
-        - $ref: "#/components/parameters/Limit"
+        - $ref: '#/components/parameters/Limit'
       responses:
-        "200":
+        '200':
           description: Statements
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Statement" }
+                items: { $ref: '#/components/schemas/Statement' }
 
   /api/statements/{id}:
     get:
@@ -698,12 +698,12 @@ paths:
       summary: One parsed statement, with its checks
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: The statement
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Statement" }
-        "404": *problem
+              schema: { $ref: '#/components/schemas/Statement' }
+        '404': *problem
 
   /api/transactions/{id}:
     get:
@@ -711,12 +711,12 @@ paths:
       summary: A transaction with its parent and children, whichever statements they are on
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: The transaction and the lines linked to it
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/TransactionFamily" }
-        "404": *problem
+              schema: { $ref: '#/components/schemas/TransactionFamily' }
+        '404': *problem
 
   /api/statements/{id}/transactions:
     get:
@@ -724,14 +724,14 @@ paths:
       summary: A statement's transactions, in the order it prints them
       parameters: *byId
       responses:
-        "200":
+        '200':
           description: Transactions in statement order
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Transaction" }
-        "404": *problem
+                items: { $ref: '#/components/schemas/Transaction' }
+        '404': *problem
 
   /api/transactions:
     get:
@@ -772,7 +772,7 @@ paths:
           explode: true
           schema:
             type: array
-            items: { $ref: "#/components/schemas/TransactionKind" }
+            items: { $ref: '#/components/schemas/TransactionKind' }
         - name: institution
           in: query
           schema: { type: string }
@@ -787,7 +787,7 @@ paths:
         - name: accountKind
           in: query
           description: Only card lines, or only deposit lines
-          schema: { $ref: "#/components/schemas/AccountKind" }
+          schema: { $ref: '#/components/schemas/AccountKind' }
         - name: account
           in: query
           description: One deposit account
@@ -807,18 +807,18 @@ paths:
         - name: sort
           in: query
           description: Row order; largest and smallest compare amounts by size, ignoring the sign
-          schema: { $ref: "#/components/schemas/TransactionSort" }
+          schema: { $ref: '#/components/schemas/TransactionSort' }
         - name: limit
           in: query
           description: Page size; 0 returns only the totals
           schema: { type: integer, minimum: 0, maximum: 500, default: 100 }
         - *offset
       responses:
-        "200":
+        '200':
           description: One page of matches and the totals
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/TransactionSearch" }
+              schema: { $ref: '#/components/schemas/TransactionSearch' }
 
 components:
   parameters:
@@ -837,13 +837,13 @@ components:
       description: Error
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Problem" }
+          schema: { $ref: '#/components/schemas/Problem' }
 
   schemas:
     Decimal:
       type: string
       description: Decimal number as a string, e.g. "-6552.97"
-      example: "1234.50"
+      example: '1234.50'
 
     DocumentStatus:
       type: string
@@ -870,22 +870,35 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: "#/components/schemas/Document" }
+          items: { $ref: '#/components/schemas/Document' }
         byState:
           type: array
-          description: "Every document matching `query`, by state: a facet that ignores `state` and `before`. States with none are left out"
-          items: { $ref: "#/components/schemas/StateCount" }
+          description: 'Every document matching `query`, by state: a facet that ignores `state` and `before`. States with none are left out'
+          items: { $ref: '#/components/schemas/StateCount' }
 
     StateCount:
       type: object
       required: [state, count]
       properties:
-        state: { $ref: "#/components/schemas/DocumentStatus" }
+        state: { $ref: '#/components/schemas/DocumentStatus' }
         count: { type: integer }
 
     Document:
       type: object
-      required: [id, filename, contentType, sizeBytes, sha256, receivedAt, status, warnings, lineCount, accountCount, deletable]
+      required:
+        [
+          id,
+          filename,
+          contentType,
+          sizeBytes,
+          sha256,
+          receivedAt,
+          status,
+          warnings,
+          lineCount,
+          accountCount,
+          deletable,
+        ]
       properties:
         id: { type: integer, format: int64 }
         filename: { type: string }
@@ -893,11 +906,11 @@ components:
         sizeBytes: { type: integer }
         sha256: { type: string, description: Hex }
         receivedAt: { type: string, format: date-time }
-        status: { $ref: "#/components/schemas/DocumentStatus" }
+        status: { $ref: '#/components/schemas/DocumentStatus' }
         failure:
-          allOf: [{ $ref: "#/components/schemas/DocumentFailure" }]
+          allOf: [{ $ref: '#/components/schemas/DocumentFailure' }]
           description: Why it failed or was skipped; absent otherwise
-        error: { type: string, description: "The details of a failure, for reading" }
+        error: { type: string, description: 'The details of a failure, for reading' }
         duplicateOf:
           type: integer
           format: int64
@@ -909,23 +922,24 @@ components:
           items: { type: string }
         parsedAt: { type: string, format: date-time }
         statementKind:
-          allOf: [{ $ref: "#/components/schemas/AccountKind" }]
+          allOf: [{ $ref: '#/components/schemas/AccountKind' }]
           description: The kind of statement it produced, if any; card bills only are listed by /api/statements
-        lineCount: { type: integer, description: "Lines its statement holds, 0 without one" }
-        accountCount: { type: integer, description: "Accounts its statement reported, 0 without one" }
+        lineCount: { type: integer, description: 'Lines its statement holds, 0 without one' }
+        accountCount:
+          { type: integer, description: 'Accounts its statement reported, 0 without one' }
         deletable:
           type: boolean
-          description: "Whether DELETE takes it: it failed, was skipped, or is a duplicate, and so holds nothing of the ledger"
+          description: 'Whether DELETE takes it: it failed, was skipped, or is a duplicate, and so holds nothing of the ledger'
 
     DocumentPreview:
       type: object
       required: [files]
       properties:
-        email: { $ref: "#/components/schemas/EmailPreview" }
+        email: { $ref: '#/components/schemas/EmailPreview' }
         files:
           type: array
           description: The e-mail's attachments in order, or the bare PDF
-          items: { $ref: "#/components/schemas/PreviewFile" }
+          items: { $ref: '#/components/schemas/PreviewFile' }
 
     EmailPreview:
       type: object
@@ -943,14 +957,34 @@ components:
       properties:
         index: { type: integer }
         filename: { type: string }
-        contentType: { type: string, description: '"application/pdf" when the bytes are a PDF, else as the e-mail declares it' }
+        contentType:
+          {
+            type: string,
+            description: '"application/pdf" when the bytes are a PDF, else as the e-mail declares it',
+          }
         sizeBytes: { type: integer }
-        locked: { type: boolean, description: "A PDF none of the parser's passwords opens, served as received" }
+        locked:
+          {
+            type: boolean,
+            description: "A PDF none of the parser's passwords opens, served as received",
+          }
         primary: { type: boolean, description: The one file /preview/pdf serves }
 
     Statement:
       type: object
-      required: [id, documentId, institution, closingDate, dueDate, currency, totalDue, balanced, checks, transactionCount]
+      required:
+        [
+          id,
+          documentId,
+          institution,
+          closingDate,
+          dueDate,
+          currency,
+          totalDue,
+          balanced,
+          checks,
+          transactionCount,
+        ]
       properties:
         id: { type: integer, format: int64 }
         documentId: { type: integer, format: int64 }
@@ -958,14 +992,19 @@ components:
         closingDate: { type: string, format: date }
         dueDate: { type: string, format: date }
         currency: { type: string, example: TWD }
-        totalDue: { $ref: "#/components/schemas/Decimal" }
-        balanced: { type: boolean, description: "Every check balances" }
+        totalDue: { $ref: '#/components/schemas/Decimal' }
+        balanced: { type: boolean, description: 'Every check balances' }
         checks:
           type: array
           description: Every figure the bill prints that its lines are checked against, in its order (ADR 0021)
-          items: { $ref: "#/components/schemas/Check" }
+          items: { $ref: '#/components/schemas/Check' }
         transactionCount: { type: integer }
-        paidOn: { type: string, format: date, description: "When a deposit account or a later bill showed it paid (ADR 0016); absent while that is not known" }
+        paidOn:
+          {
+            type: string,
+            format: date,
+            description: 'When a deposit account or a later bill showed it paid (ADR 0016); absent while that is not known',
+          }
 
     AccountKind:
       type: string
@@ -983,16 +1022,37 @@ components:
 
     Account:
       type: object
-      required: [id, institution, kind, side, number, balances, continuity, gaps, expiries, overdue, excused, freshFor]
+      required:
+        [
+          id,
+          institution,
+          kind,
+          side,
+          number,
+          balances,
+          continuity,
+          gaps,
+          expiries,
+          overdue,
+          excused,
+          freshFor,
+        ]
       properties:
         id: { type: integer, format: int64 }
         institution: { type: string, example: esun }
-        kind: { $ref: "#/components/schemas/AccountKind" }
-        side: { $ref: "#/components/schemas/AccountSide" }
-        number: { type: string, description: "As printed, usually masked; empty for a bank's card or points account", example: "1234567***890" }
-        label: { type: string, nullable: true, description: The source's name for it, example: 臺幣活存 }
+        kind: { $ref: '#/components/schemas/AccountKind' }
+        side: { $ref: '#/components/schemas/AccountSide' }
+        number:
+          {
+            type: string,
+            description: "As printed, usually masked; empty for a bank's card or points account",
+            example: '1234567***890',
+          }
+        label:
+          { type: string, nullable: true, description: The source's name for it, example: 臺幣活存 }
         name: { type: string, nullable: true, description: The owner's name for it }
-        fullNumber: { type: string, description: "Its full number, where the owner gave one (ADR 0016)" }
+        fullNumber:
+          { type: string, description: 'Its full number, where the owner gave one (ADR 0016)' }
         checkAgainOn:
           type: string
           format: date
@@ -1003,52 +1063,53 @@ components:
         balances:
           type: array
           description: The newest balance in each unit
-          items: { $ref: "#/components/schemas/Balance" }
-        continuity: { $ref: "#/components/schemas/AccountContinuity" }
+          items: { $ref: '#/components/schemas/Balance' }
+        continuity: { $ref: '#/components/schemas/AccountContinuity' }
         worth:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
           description: >-
             In NT$: its newest balances' worth added up; else, when one of them has none, its valuation
             on the day of its newest balance (ADR 0018); else absent
-        worthFrom: { $ref: "#/components/schemas/WorthFrom" }
-        valuation: { $ref: "#/components/schemas/Valuation" }
+        worthFrom: { $ref: '#/components/schemas/WorthFrom' }
+        valuation: { $ref: '#/components/schemas/Valuation' }
         gaps:
           type: array
-          items: { $ref: "#/components/schemas/BalanceGap" }
+          items: { $ref: '#/components/schemas/BalanceGap' }
         expiries:
           type: array
-          description: "What will lapse of its units, by their newest report, soonest first; none of 0 or gone by (ADR 0019)"
-          items: { $ref: "#/components/schemas/Expiry" }
+          description: 'What will lapse of its units, by their newest report, soonest first; none of 0 or gone by (ADR 0019)'
+          items: { $ref: '#/components/schemas/Expiry' }
         lots:
           type: array
           description: |
             Of a points program whose lapse rule is known, what its bills come to (ADR 0019): its points held
             in lots, soonest to lapse first, adding up to its newest balance, each by the day the rule gives
             the bill that added it, a day's together. A day already gone means the rule is wrong for them.
-          items: { $ref: "#/components/schemas/PointsLot" }
+          items: { $ref: '#/components/schemas/PointsLot' }
         lapsed:
           type: array
           description: Points that lapsed between two bills by their program's rule, oldest first; the gaps they leave are not in `gaps`
-          items: { $ref: "#/components/schemas/LapsedPoints" }
+          items: { $ref: '#/components/schemas/LapsedPoints' }
         debits:
           type: array
           description: |
             A deposit account's: the card bills whose money leaves it after its newest balance in the bill's
             currency, which that balance therefore does not show gone yet, soonest due first. A bank's bills
             leave the account the newest of them a deposit line showed paid left (ADR 0016)
-          items: { $ref: "#/components/schemas/Debit" }
+          items: { $ref: '#/components/schemas/Debit' }
         overdue:
           type: boolean
           description: |
             Nothing new for longer than its source takes (`freshFor`), and no `checkAgainOn` still ahead.
             Never for an account the owner keeps
-        excused: { type: boolean, description: "It would be overdue, but `checkAgainOn` is still ahead" }
+        excused:
+          { type: boolean, description: 'It would be overdue, but `checkAgainOn` is still ahead' }
         freshFor:
           type: integer
           description: |
             How many days its source may take before its newest balance is overdue: 50 for statements, 1 for an
             exchange's readings. Confirming it is current puts the next look that far off by default
-        nextLapse: { $ref: "#/components/schemas/NextLapse" }
+        nextLapse: { $ref: '#/components/schemas/NextLapse' }
         shortfalls:
           type: array
           description: |
@@ -1056,7 +1117,7 @@ components:
             takes after it (`debits`), while one of them is still to come out, due today or later. An
             estimate, since what came in after that balance shows only in the next statement; none while
             it is overdue
-          items: { $ref: "#/components/schemas/Shortfall" }
+          items: { $ref: '#/components/schemas/Shortfall' }
 
     Debit:
       type: object
@@ -1067,8 +1128,17 @@ components:
         institution: { type: string, example: esun }
         dueDate: { type: string, format: date }
         unit: { type: string, example: TWD }
-        amount: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: What the bill says is due }
-        paidOn: { type: string, format: date, description: "When a later bill showed it paid, after the account's newest balance; absent while that is not known" }
+        amount:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: What the bill says is due,
+          }
+        paidOn:
+          {
+            type: string,
+            format: date,
+            description: "When a later bill showed it paid, after the account's newest balance; absent while that is not known",
+          }
 
     NextLapse:
       type: object
@@ -1076,7 +1146,7 @@ components:
       required: [unit, amount, by, estimated, soon]
       properties:
         unit: { type: string, example: e point }
-        amount: { $ref: "#/components/schemas/Decimal" }
+        amount: { $ref: '#/components/schemas/Decimal' }
         by: { type: string, format: date }
         estimated: { type: boolean }
         soon: { type: boolean, description: Within 60 days of today }
@@ -1088,32 +1158,33 @@ components:
       properties:
         unit: { type: string, example: TWD }
         asOf: { type: string, format: date }
-        balance: { $ref: "#/components/schemas/Decimal" }
+        balance: { $ref: '#/components/schemas/Decimal' }
         debits:
           type: array
           description: The bills, soonest due first
-          items: { $ref: "#/components/schemas/Debit" }
-        owed: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: What the bills come to }
-        lacks: { $ref: "#/components/schemas/Decimal" }
+          items: { $ref: '#/components/schemas/Debit' }
+        owed:
+          { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: What the bills come to }
+        lacks: { $ref: '#/components/schemas/Decimal' }
 
     AccountDetail:
       allOf:
-        - $ref: "#/components/schemas/Account"
+        - $ref: '#/components/schemas/Account'
         - type: object
           required: [history, fills]
           properties:
             history:
               type: array
               description: Every balance its sources reported, statements and snapshots, newest first
-              items: { $ref: "#/components/schemas/Balance" }
+              items: { $ref: '#/components/schemas/Balance' }
             fills:
               type: array
               description: "The owner's fills of its gaps that count, newest first: the gaps they fill are not in `gaps`"
-              items: { $ref: "#/components/schemas/GapFill" }
+              items: { $ref: '#/components/schemas/GapFill' }
             positions:
               type: array
               description: "A securities account's: every security it holds or has traded, by name (ADR 0017)"
-              items: { $ref: "#/components/schemas/Position" }
+              items: { $ref: '#/components/schemas/Position' }
 
     Position:
       type: object
@@ -1125,14 +1196,37 @@ components:
       properties:
         unit: { type: string, description: The security's name, as statements print it }
         code: { type: string }
-        shares: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: The newest holding; 0 once sold out }
-        worth: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: The shares at the newest close }
-        cost: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: What the shares held cost; absent when not known }
-        gain: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: Worth less cost, where both are known }
+        shares:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: The newest holding; 0 once sold out,
+          }
+        worth:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: The shares at the newest close,
+          }
+        cost:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: What the shares held cost; absent when not known,
+          }
+        gain:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: Worth less cost,
+            where both are known,
+          }
         realized:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
           description: "What its sales gained, their amounts less fee and tax against their cost; absent when a sale's cost is not known"
-        since: { type: string, format: date, description: The day it was last held at none, from which cost is known }
+        since:
+          {
+            type: string,
+            format: date,
+            description: The day it was last held at none,
+            from which cost is known,
+          }
 
     Expiry:
       type: object
@@ -1140,7 +1234,7 @@ components:
       required: [unit, amount, by]
       properties:
         unit: { type: string, example: 小樹點(信用卡) }
-        amount: { $ref: "#/components/schemas/Decimal" }
+        amount: { $ref: '#/components/schemas/Decimal' }
         by: { type: string, format: date }
 
     PointsLot:
@@ -1150,8 +1244,12 @@ components:
       properties:
         unit: { type: string, example: 小樹點(信用卡) }
         by: { type: string, format: date }
-        amount: { $ref: "#/components/schemas/Decimal" }
-        unaged: { type: boolean, description: "Held before the first bill: added on days not known, so lapsing no later than `by`" }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        unaged:
+          {
+            type: boolean,
+            description: 'Held before the first bill: added on days not known, so lapsing no later than `by`',
+          }
 
     LapsedPoints:
       type: object
@@ -1161,7 +1259,7 @@ components:
         unit: { type: string }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        amount: { $ref: "#/components/schemas/Decimal" }
+        amount: { $ref: '#/components/schemas/Decimal' }
 
     WorthFrom:
       type: string
@@ -1170,44 +1268,73 @@ components:
 
     Valuation:
       type: object
-      description: "What a source says the whole account is worth (ADR 0018): an exchange, by its own prices"
+      description: 'What a source says the whole account is worth (ADR 0018): an exchange, by its own prices'
       required: [unit, asOf, amount]
       properties:
         unit: { type: string, example: USDT }
         asOf: { type: string, format: date }
-        amount: { $ref: "#/components/schemas/Decimal" }
+        amount: { $ref: '#/components/schemas/Decimal' }
         worth:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
           description: "In NT$, at its unit's newest price (ADR 0020); absent for a unit without one"
 
     Balance:
       type: object
       required: [unit, asOf, amount]
       properties:
-        unit: { type: string, description: "Its unit's symbol: ISO 4217 or a coin's ticker, a security's name, a points program's", example: TWD }
-        unitId: { type: integer, format: int64, description: "Its unit (ADR 0020), for giving it a price; on an account's newest balances" }
+        unit:
+          {
+            type: string,
+            description: "Its unit's symbol: ISO 4217 or a coin's ticker, a security's name, a points program's",
+            example: TWD,
+          }
+        unitId:
+          {
+            type: integer,
+            format: int64,
+            description: "Its unit (ADR 0020), for giving it a price; on an account's newest balances",
+          }
         asOf: { type: string, format: date, description: The end of the day it was held }
-        amount: { $ref: "#/components/schemas/Decimal" }
-        statementId: { type: integer, format: int64, description: "The statement that reported it; absent for a snapshot, such as an exchange's (ADR 0018)" }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        statementId:
+          {
+            type: integer,
+            format: int64,
+            description: "The statement that reported it; absent for a snapshot, such as an exchange's (ADR 0018)",
+          }
         worth:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
           description: "In NT$, at its unit's newest price (ADR 0020); absent for a unit without one in NT$"
-        code: { type: string, description: "A security's code, from the exchanges' lists (ADR 0017)", example: "00878" }
+        code:
+          {
+            type: string,
+            description: "A security's code, from the exchanges' lists (ADR 0017)",
+            example: '00878',
+          }
         price:
-          allOf: [{ $ref: "#/components/schemas/Price" }]
+          allOf: [{ $ref: '#/components/schemas/Price' }]
           description: "Its unit's newest price, which its worth used; absent for NT$ and for a unit without one"
 
     Price:
       type: object
-      description: "What one unit is worth by its newest price, whatever the source (ADR 0020)"
+      description: 'What one unit is worth by its newest price, whatever the source (ADR 0020)'
       required: [asOf, source, quote, quoted]
       properties:
-        asOf: { type: string, format: date-time, description: "When the price held: the start of a rate's day, a close's 13:30, an exchange's fetch, the owner's word" }
-        source: { $ref: "#/components/schemas/PriceSource" }
+        asOf:
+          {
+            type: string,
+            format: date-time,
+            description: "When the price held: the start of a rate's day, a close's 13:30, an exchange's fetch, the owner's word",
+          }
+        source: { $ref: '#/components/schemas/PriceSource' }
         quote: { type: string, description: The unit the source priced it in, example: USDT }
-        quoted: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: One unit in the quote unit }
+        quoted:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: One unit in the quote unit,
+          }
         twd:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
           description: "One unit in NT$; through the quote unit's own newest price when that is not NT$, absent when that one is not in NT$"
 
     PriceSource:
@@ -1224,9 +1351,9 @@ components:
       required: [id, kind, symbol]
       properties:
         id: { type: integer, format: int64 }
-        kind: { $ref: "#/components/schemas/UnitKind" }
+        kind: { $ref: '#/components/schemas/UnitKind' }
         symbol: { type: string, example: 小樹點(信用卡) }
-        code: { type: string, description: "A security's code", example: "00878" }
+        code: { type: string, description: "A security's code", example: '00878' }
 
     BalanceGap:
       type: object
@@ -1236,7 +1363,11 @@ components:
         unit: { type: string }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        unseen: { $ref: "#/components/schemas/Decimal", description: Money that moved between them that no line shows }
+        unseen:
+          {
+            $ref: '#/components/schemas/Decimal',
+            description: Money that moved between them that no line shows,
+          }
 
     GapFillCreate:
       type: object
@@ -1246,25 +1377,39 @@ components:
         unit: { type: string }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        memo: { type: string, description: "What the owner writes about it; absent or empty keeps what the same gap's fill had" }
+        memo:
+          {
+            type: string,
+            description: "What the owner writes about it; absent or empty keeps what the same gap's fill had",
+          }
 
     GapFillUpdate:
       type: object
       required: [memo]
       properties:
-        memo: { type: string, description: "Trimmed; empty clears it" }
+        memo: { type: string, description: 'Trimmed; empty clears it' }
 
     GapFill:
       type: object
       description: What the owner made up for a gap between two balances
-      required: [id, unit, from, to, "on", amount]
+      required: [id, unit, from, to, 'on', amount]
       properties:
         id: { type: integer, format: int64 }
         unit: { type: string }
         from: { type: string, format: date, description: The day of the balance before }
         to: { type: string, format: date, description: The day of the balance after }
-        "on": { type: string, format: date, description: The day it counts as moved, the last no report covers }
-        amount: { $ref: "#/components/schemas/Decimal", description: "What moved unseen, as a line's amount would be: money in positive" }
+        'on':
+          {
+            type: string,
+            format: date,
+            description: The day it counts as moved,
+            the last no report covers,
+          }
+        amount:
+          {
+            $ref: '#/components/schemas/Decimal',
+            description: "What moved unseen, as a line's amount would be: money in positive",
+          }
         memo: { type: string, description: What the owner wrote about it; absent when nothing }
 
     AccountCreate:
@@ -1272,9 +1417,14 @@ components:
       required: [kind, name]
       properties:
         kind:
-          allOf: [{ $ref: "#/components/schemas/AccountKind" }]
-          description: "Any but credit_card"
-        name: { type: string, description: "Its own name (`label`), no other account's", example: 飯店會員 }
+          allOf: [{ $ref: '#/components/schemas/AccountKind' }]
+          description: 'Any but credit_card'
+        name:
+          {
+            type: string,
+            description: "Its own name (`label`), no other account's",
+            example: 飯店會員,
+          }
 
     AccountCreated:
       type: object
@@ -1292,15 +1442,20 @@ components:
             type: object
             required: [unit, amount, expiries]
             properties:
-              unit: { type: string, description: "Its symbol: a currency or coin, a security's name, a points program's", example: 飯店點數 }
-              amount: { $ref: "#/components/schemas/Decimal" }
+              unit:
+                {
+                  type: string,
+                  description: "Its symbol: a currency or coin, a security's name, a points program's",
+                  example: 飯店點數,
+                }
+              amount: { $ref: '#/components/schemas/Decimal' }
               expiries:
                 type: array
                 items:
                   type: object
                   required: [amount, by]
                   properties:
-                    amount: { $ref: "#/components/schemas/Decimal" }
+                    amount: { $ref: '#/components/schemas/Decimal' }
                     by: { type: string, format: date }
 
     UnitPriceUpdate:
@@ -1308,18 +1463,26 @@ components:
       required: [value]
       properties:
         value:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
-          description: "What one unit is worth in the quote unit: 0 or more"
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
+          description: 'What one unit is worth in the quote unit: 0 or more'
         quote:
           type: string
-          description: "A money unit to price it in, NT$ when left out; one with no price in NT$ gives it no worth"
+          description: 'A money unit to price it in, NT$ when left out; one with no price in NT$ gives it no worth'
 
     AccountUpdate:
       type: object
       properties:
         name: { type: string, description: "The owner's name for the account; empty clears it" }
-        fullNumber: { type: string, description: "Where the source prints a masked number, its digits (spaces and dashes allowed); else any. Empty clears it" }
-        checkAgainOn: { type: string, description: "The day to look again whether it is current (`checkAgainOn`), a day after today, as YYYY-MM-DD. Empty clears it" }
+        fullNumber:
+          {
+            type: string,
+            description: 'Where the source prints a masked number, its digits (spaces and dashes allowed); else any. Empty clears it',
+          }
+        checkAgainOn:
+          {
+            type: string,
+            description: 'The day to look again whether it is current (`checkAgainOn`), a day after today, as YYYY-MM-DD. Empty clears it',
+          }
 
     LineCounterpart:
       type: object
@@ -1327,13 +1490,20 @@ components:
       required: [id, date, accountKind, institution]
       properties:
         id: { type: integer, format: int64 }
-        statementId: { type: integer, format: int64, description: "The statement that reports it; absent for an exchange's deposit or withdrawal (ADR 0018)" }
+        statementId:
+          {
+            type: integer,
+            format: int64,
+            description: "The statement that reports it; absent for an exchange's deposit or withdrawal (ADR 0018)",
+          }
         date: { type: string, format: date }
-        accountKind: { $ref: "#/components/schemas/AccountKind" }
-        accountId: { type: integer, format: int64, description: "A deposit account; absent for a card bill" }
+        accountKind: { $ref: '#/components/schemas/AccountKind' }
+        accountId:
+          { type: integer, format: int64, description: 'A deposit account; absent for a card bill' }
         institution: { type: string }
-        accountName: { type: string, description: "The owner's name for the account, else the bank's" }
-        accountNumber: { type: string, description: "Its full number where given, else as printed" }
+        accountName:
+          { type: string, description: "The owner's name for the account, else the bank's" }
+        accountNumber: { type: string, description: 'Its full number where given, else as printed' }
 
     AccountLine:
       type: object
@@ -1344,19 +1514,38 @@ components:
       required: [id, date, description, kind, unit, amount]
       properties:
         id: { type: integer, format: int64, description: "The line's, or the fill's for a fill" }
-        statementId: { type: integer, format: int64, description: "The statement that reports it; absent for a fill and an exchange's line" }
-        fill: { $ref: "#/components/schemas/LineFill" }
+        statementId:
+          {
+            type: integer,
+            format: int64,
+            description: "The statement that reports it; absent for a fill and an exchange's line",
+          }
+        fill: { $ref: '#/components/schemas/LineFill' }
         date: { type: string, format: date }
         description: { type: string }
         memo: { type: string, nullable: true }
         counterparty: { type: string, nullable: true }
-        counterpartyName: { type: string, nullable: true, description: "The owner's name for the counterparty (/api/payees)" }
-        kind: { type: string, description: "A card line's kind, or interest, fee, or other on a deposit account" }
+        counterpartyName:
+          {
+            type: string,
+            nullable: true,
+            description: "The owner's name for the counterparty (/api/payees)",
+          }
+        kind:
+          {
+            type: string,
+            description: "A card line's kind, or interest, fee, or other on a deposit account",
+          }
         unit: { type: string }
-        amount: { $ref: "#/components/schemas/Decimal" }
-        balance: { allOf: [{ $ref: "#/components/schemas/Decimal" }], nullable: true, description: "The running balance, when printed" }
-        counterpart: { $ref: "#/components/schemas/LineCounterpart" }
-        trade: { $ref: "#/components/schemas/Trade" }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        balance:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            nullable: true,
+            description: 'The running balance, when printed',
+          }
+        counterpart: { $ref: '#/components/schemas/LineCounterpart' }
+        trade: { $ref: '#/components/schemas/Trade' }
 
     LineFill:
       type: object
@@ -1373,23 +1562,39 @@ components:
       required: [category, price, amount, fee, tax, net]
       properties:
         category: { type: string, description: "The broker's category as printed", example: 集買 }
-        price: { $ref: "#/components/schemas/Decimal" }
-        amount: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "價金: the shares at the price" }
-        fee: { $ref: "#/components/schemas/Decimal" }
-        tax: { $ref: "#/components/schemas/Decimal" }
+        price: { $ref: '#/components/schemas/Decimal' }
+        amount:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: '價金: the shares at the price',
+          }
+        fee: { $ref: '#/components/schemas/Decimal' }
+        tax: { $ref: '#/components/schemas/Decimal' }
         net:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
-          description: "應收付: received positive, paid negative; zero for a buy paid in advance"
-        prepaid: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "預繳金, for a buy paid in advance" }
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
+          description: '應收付: received positive, paid negative; zero for a buy paid in advance'
+        prepaid:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: '預繳金, for a buy paid in advance',
+          }
 
     Check:
       type: object
       required: [name, unit, computed, stated, balanced]
       properties:
-        name: { type: string, description: "The statement's own label for the figure, e.g. 本期新增款項" }
-        unit: { type: string, description: "What both are in, as printed; empty when the statement prints none" }
-        computed: { $ref: "#/components/schemas/Decimal" }
-        stated: { $ref: "#/components/schemas/Decimal" }
+        name:
+          {
+            type: string,
+            description: "The statement's own label for the figure, e.g. 本期新增款項",
+          }
+        unit:
+          {
+            type: string,
+            description: 'What both are in, as printed; empty when the statement prints none',
+          }
+        computed: { $ref: '#/components/schemas/Decimal' }
+        stated: { $ref: '#/components/schemas/Decimal' }
         balanced: { type: boolean }
 
     TransactionSort:
@@ -1400,11 +1605,39 @@ components:
     TransactionKind:
       type: string
       description: A card line's kind (purchase … payment), a deposit line's (interest, fee, other; ADR 0013), a trade's (buy, sell; ADR 0017), or a points line's (earn, adjust, redeem; ADR 0019)
-      enum: [purchase, foreign_transaction_fee, annual_fee, refund, rebate, payment, interest, fee, other, buy, sell, earn, adjust, redeem]
+      enum:
+        [
+          purchase,
+          foreign_transaction_fee,
+          annual_fee,
+          refund,
+          rebate,
+          payment,
+          interest,
+          fee,
+          other,
+          buy,
+          sell,
+          earn,
+          adjust,
+          redeem,
+        ]
 
     Transaction:
       type: object
-      required: [id, statementId, institution, transactionDate, description, kind, amount, flow, unit, accountKind]
+      required:
+        [
+          id,
+          statementId,
+          institution,
+          transactionDate,
+          description,
+          kind,
+          amount,
+          flow,
+          unit,
+          accountKind,
+        ]
       properties:
         id: { type: integer, format: int64 }
         statementId: { type: integer, format: int64 }
@@ -1412,33 +1645,40 @@ components:
         transactionDate: { type: string, format: date }
         postingDate: { type: string, format: date }
         description: { type: string }
-        kind: { $ref: "#/components/schemas/TransactionKind" }
-        amount: { $ref: "#/components/schemas/Decimal" }
-        originalAmount: { $ref: "#/components/schemas/Decimal" }
+        kind: { $ref: '#/components/schemas/TransactionKind' }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        originalAmount: { $ref: '#/components/schemas/Decimal' }
         originalCurrency: { type: string }
         country: { type: string }
         cardLast4: { type: string }
-        accountKind: { $ref: "#/components/schemas/AccountKind" }
-        accountId: { type: integer, format: int64, description: "A deposit account; absent for a card line" }
-        accountName: { type: string, description: "The owner's name for a deposit account, else the bank's" }
-        accountNumber: { type: string, description: "A deposit account's full number where given, else as printed" }
+        accountKind: { $ref: '#/components/schemas/AccountKind' }
+        accountId:
+          { type: integer, format: int64, description: 'A deposit account; absent for a card line' }
+        accountName:
+          { type: string, description: "The owner's name for a deposit account, else the bank's" }
+        accountNumber:
+          {
+            type: string,
+            description: "A deposit account's full number where given, else as printed",
+          }
         unit: { type: string, description: "ISO 4217, or a points program's code" }
         memo: { type: string }
         counterparty: { type: string }
-        counterpartyName: { type: string, description: "The owner's name for the counterparty (/api/payees)" }
-        balance: { $ref: "#/components/schemas/Decimal" }
+        counterpartyName:
+          { type: string, description: "The owner's name for the counterparty (/api/payees)" }
+        balance: { $ref: '#/components/schemas/Decimal' }
         flow:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
           description: "Seen from the owner: money out negative, a card line's sign turned (ADR 0013); in search, net of the children folded into it"
-        counterpart: { $ref: "#/components/schemas/LineCounterpart" }
-        trade: { $ref: "#/components/schemas/Trade" }
+        counterpart: { $ref: '#/components/schemas/LineCounterpart' }
+        trade: { $ref: '#/components/schemas/Trade' }
         parent:
-          $ref: "#/components/schemas/TransactionLink"
+          $ref: '#/components/schemas/TransactionLink'
           description: The line this one adjusts, such as the purchase a fee or refund belongs to
         children:
           type: array
           description: Lines that adjust this one, possibly on other statements; absent without any
-          items: { $ref: "#/components/schemas/TransactionLink" }
+          items: { $ref: '#/components/schemas/TransactionLink' }
 
     TransactionLink:
       description: Another line, in short, enough to find it and to tell a refund in full
@@ -1447,21 +1687,21 @@ components:
       properties:
         id: { type: integer, format: int64 }
         statementId: { type: integer, format: int64 }
-        kind: { $ref: "#/components/schemas/TransactionKind" }
+        kind: { $ref: '#/components/schemas/TransactionKind' }
         transactionDate: { type: string, format: date }
-        amount: { $ref: "#/components/schemas/Decimal" }
-        originalAmount: { $ref: "#/components/schemas/Decimal" }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        originalAmount: { $ref: '#/components/schemas/Decimal' }
         originalCurrency: { type: string }
 
     TransactionFamily:
       type: object
       required: [transaction, children]
       properties:
-        transaction: { $ref: "#/components/schemas/Transaction" }
-        parent: { $ref: "#/components/schemas/Transaction" }
+        transaction: { $ref: '#/components/schemas/Transaction' }
+        parent: { $ref: '#/components/schemas/Transaction' }
         children:
           type: array
-          items: { $ref: "#/components/schemas/Transaction" }
+          items: { $ref: '#/components/schemas/Transaction' }
 
     TransactionSearch:
       type: object
@@ -1469,53 +1709,54 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: "#/components/schemas/Transaction" }
+          items: { $ref: '#/components/schemas/Transaction' }
         total: { type: integer, description: Rows matching every filter }
         sum:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
-          description: "Amounts as printed, which only adds up within one kind of account: use with accountKind"
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
+          description: 'Amounts as printed, which only adds up within one kind of account: use with accountKind'
         flows:
           type: array
-          description: "Per unit, what went out and came in, seen from the owner; transfers and card payments are neither (ADR 0016)"
-          items: { $ref: "#/components/schemas/UnitFlow" }
+          description: 'Per unit, what went out and came in, seen from the owner; transfers and card payments are neither (ADR 0016)'
+          items: { $ref: '#/components/schemas/UnitFlow' }
         months:
           type: array
           description: |
             With `byMonth`: `flows` by month, oldest first, only months with a line. Together they are
             `flows`: a transfer is counted once in the whole search, so its two lines in two months count
             once, in the outflow's month.
-          items: { $ref: "#/components/schemas/MonthFlows" }
+          items: { $ref: '#/components/schemas/MonthFlows' }
         byKind:
           type: array
-          items: { $ref: "#/components/schemas/KindTotal" }
+          items: { $ref: '#/components/schemas/KindTotal' }
         byCard:
           type: array
-          items: { $ref: "#/components/schemas/CardTotal" }
+          items: { $ref: '#/components/schemas/CardTotal' }
         byAccount:
           type: array
           description: Deposit accounts, a facet like byCard
-          items: { $ref: "#/components/schemas/AccountTotal" }
+          items: { $ref: '#/components/schemas/AccountTotal' }
 
     UnitFlow:
       type: object
       required: [unit, spent, received, moved, movedCount]
       properties:
         unit: { type: string }
-        spent: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "Negative or zero" }
-        received: { $ref: "#/components/schemas/Decimal" }
+        spent:
+          { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: 'Negative or zero' }
+        received: { $ref: '#/components/schemas/Decimal' }
         moved:
-          allOf: [{ $ref: "#/components/schemas/Decimal" }]
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
           description: "What moved between the owner's own lines (transfers, card payments), each link once: neither spent nor received"
-        movedCount: { type: integer, description: "Rows listed for it" }
+        movedCount: { type: integer, description: 'Rows listed for it' }
 
     MonthFlows:
       type: object
       required: [month, flows]
       properties:
-        month: { type: string, description: "YYYY-MM", example: "2026-10" }
+        month: { type: string, description: 'YYYY-MM', example: '2026-10' }
         flows:
           type: array
-          items: { $ref: "#/components/schemas/UnitFlow" }
+          items: { $ref: '#/components/schemas/UnitFlow' }
 
     AccountTotal:
       type: object
@@ -1531,33 +1772,40 @@ components:
       type: object
       required: [kind, count, amount, flow]
       properties:
-        kind: { $ref: "#/components/schemas/TransactionKind" }
+        kind: { $ref: '#/components/schemas/TransactionKind' }
         count: { type: integer }
-        amount: { $ref: "#/components/schemas/Decimal" }
-        flow: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: Seen from the owner }
+        amount: { $ref: '#/components/schemas/Decimal' }
+        flow:
+          { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: Seen from the owner }
 
     CardTotal:
       type: object
       required: [institution, count, amount]
       properties:
         institution: { type: string }
-        cardLast4: { type: string, description: Absent for rows not tied to a card, such as payments }
+        cardLast4:
+          { type: string, description: Absent for rows not tied to a card, such as payments }
         count: { type: integer }
-        amount: { $ref: "#/components/schemas/Decimal" }
+        amount: { $ref: '#/components/schemas/Decimal' }
 
     NetWorth:
       type: object
-      required: ["on", assets, liabilities, net, byKind, unvalued, behind]
+      required: ['on', assets, liabilities, net, byKind, unvalued, behind]
       properties:
-        "on": { type: string, format: date }
-        assets: { $ref: "#/components/schemas/Decimal" }
-        liabilities: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "Negative" }
-        net: { $ref: "#/components/schemas/Decimal" }
+        'on': { type: string, format: date }
+        assets: { $ref: '#/components/schemas/Decimal' }
+        liabilities: { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: 'Negative' }
+        net: { $ref: '#/components/schemas/Decimal' }
         byKind:
           type: array
-          items: { $ref: "#/components/schemas/KindWorth" }
-        unvalued: { type: integer, description: "Accounts without a worth on the day, left out" }
-        completeAsOf: { type: string, format: date, description: "The newest day every account had reported by; absent when none has" }
+          items: { $ref: '#/components/schemas/KindWorth' }
+        unvalued: { type: integer, description: 'Accounts without a worth on the day, left out' }
+        completeAsOf:
+          {
+            type: string,
+            format: date,
+            description: 'The newest day every account had reported by; absent when none has',
+          }
         behind: &behind
           type: array
           description: Accounts whose newest report is older than the day
@@ -1571,37 +1819,67 @@ components:
 
     NetWorthPoint:
       type: object
-      required: ["on", assets, liabilities, net, unvalued, complete, behind]
+      required: ['on', assets, liabilities, net, unvalued, complete, behind]
       properties:
-        "on": { type: string, format: date }
-        assets: { $ref: "#/components/schemas/Decimal" }
-        liabilities: { $ref: "#/components/schemas/Decimal" }
-        net: { $ref: "#/components/schemas/Decimal" }
+        'on': { type: string, format: date }
+        assets: { $ref: '#/components/schemas/Decimal' }
+        liabilities: { $ref: '#/components/schemas/Decimal' }
+        net: { $ref: '#/components/schemas/Decimal' }
         unvalued: { type: integer }
-        complete: { type: boolean, description: "Every account had reported by the day: the figure is exact" }
+        complete:
+          {
+            type: boolean,
+            description: 'Every account had reported by the day: the figure is exact',
+          }
         behind: *behind
 
     InvestmentPoint:
       type: object
-      required: ["on", worth, invested, gain, unvalued, unpriced, complete, behind]
+      required: ['on', worth, invested, gain, unvalued, unpriced, complete, behind]
       properties:
-        "on": { type: string, format: date }
-        worth: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "What the accounts with a worth on the day are worth" }
-        invested: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "What went into those accounts, net; negative when more came out" }
-        gain: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "Worth less invested" }
-        returnPercent: { allOf: [{ $ref: "#/components/schemas/Decimal" }], description: "Gain over invested, in percent; absent while nothing net is in" }
-        unvalued: { type: integer, description: "Accounts without a worth on the day, left out of worth and invested" }
-        unpriced: { type: integer, description: "Coins or currencies that crossed in or out and have never had a price in NT$, left out of invested" }
-        complete: { type: boolean, description: "Every account had reported by the day. What went in may still hold estimates: what crossed before Finchie had a price for it is at the first one" }
+        'on': { type: string, format: date }
+        worth:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: 'What the accounts with a worth on the day are worth',
+          }
+        invested:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: 'What went into those accounts, net; negative when more came out',
+          }
+        gain:
+          { allOf: [{ $ref: '#/components/schemas/Decimal' }], description: 'Worth less invested' }
+        returnPercent:
+          {
+            allOf: [{ $ref: '#/components/schemas/Decimal' }],
+            description: 'Gain over invested, in percent; absent while nothing net is in',
+          }
+        unvalued:
+          {
+            type: integer,
+            description: 'Accounts without a worth on the day, left out of worth and invested',
+          }
+        unpriced:
+          {
+            type: integer,
+            description: 'Coins or currencies that crossed in or out and have never had a price in NT$, left out of invested',
+          }
+        complete:
+          {
+            type: boolean,
+            description: 'Every account had reported by the day. What went in may still hold estimates: what crossed before Finchie had a price for it is at the first one',
+          }
         behind: *behind
 
     KindWorth:
       type: object
       required: [kind, worth, unvalued]
       properties:
-        kind: { $ref: "#/components/schemas/AccountKind" }
-        worth: { $ref: "#/components/schemas/Decimal" }
-        unvalued: { type: integer, description: "Accounts of the kind without a worth, left out of it" }
+        kind: { $ref: '#/components/schemas/AccountKind' }
+        worth: { $ref: '#/components/schemas/Decimal' }
+        unvalued:
+          { type: integer, description: 'Accounts of the kind without a worth, left out of it' }
 
     NotificationKind:
       type: string
@@ -1620,17 +1898,19 @@ components:
       required: [id, kind, raisedAt]
       properties:
         id: { type: integer, format: int64 }
-        kind: { $ref: "#/components/schemas/NotificationKind" }
+        kind: { $ref: '#/components/schemas/NotificationKind' }
         raisedAt: { type: string, format: date-time }
         readAt: { type: string, format: date-time }
-        handledAt: { type: string, format: date-time, description: When the owner said it is dealt with }
+        handledAt:
+          { type: string, format: date-time, description: When the owner said it is dealt with }
         resolvedAt: { type: string, format: date-time, description: When it stopped being so }
-        account: { $ref: "#/components/schemas/NotificationAccount" }
-        document: { $ref: "#/components/schemas/NotificationDocument" }
-        shortfall: { $ref: "#/components/schemas/Shortfall" }
-        gap: { $ref: "#/components/schemas/BalanceGap" }
-        newest: { type: string, format: date, description: "An overdue account's newest balance's day" }
-        lapsing: { $ref: "#/components/schemas/NextLapse" }
+        account: { $ref: '#/components/schemas/NotificationAccount' }
+        document: { $ref: '#/components/schemas/NotificationDocument' }
+        shortfall: { $ref: '#/components/schemas/Shortfall' }
+        gap: { $ref: '#/components/schemas/BalanceGap' }
+        newest:
+          { type: string, format: date, description: "An overdue account's newest balance's day" }
+        lapsing: { $ref: '#/components/schemas/NextLapse' }
 
     NotificationAccount:
       type: object
@@ -1639,7 +1919,7 @@ components:
       properties:
         id: { type: integer, format: int64 }
         institution: { type: string }
-        kind: { $ref: "#/components/schemas/AccountKind" }
+        kind: { $ref: '#/components/schemas/AccountKind' }
         label: { type: string, nullable: true }
         name: { type: string, nullable: true }
 
@@ -1650,8 +1930,8 @@ components:
       properties:
         id: { type: integer, format: int64 }
         filename: { type: string }
-        status: { $ref: "#/components/schemas/DocumentStatus" }
-        failure: { $ref: "#/components/schemas/DocumentFailure" }
+        status: { $ref: '#/components/schemas/DocumentStatus' }
+        failure: { $ref: '#/components/schemas/DocumentFailure' }
 
     NotificationList:
       type: object
@@ -1659,8 +1939,12 @@ components:
       properties:
         items:
           type: array
-          items: { $ref: "#/components/schemas/Notification" }
-        unread: { type: integer, description: "Open ones neither read nor handled, whatever `open` and the limit" }
+          items: { $ref: '#/components/schemas/Notification' }
+        unread:
+          {
+            type: integer,
+            description: 'Open ones neither read nor handled, whatever `open` and the limit',
+          }
 
     NotificationIds:
       type: object
@@ -1704,19 +1988,35 @@ components:
       type: object
       required: [counterparty, name]
       properties:
-        counterparty: { type: string, description: As the bank prints it, example: "00442168037069" }
+        counterparty:
+          { type: string, description: As the bank prints it, example: '00442168037069' }
         name: { type: string, description: Empty forgets it, example: 房東 }
 
     Settings:
       type: object
       required: [maxUploadBytes, sourceIntervalHours, baseCurrency, lapseSoonDays, pushPublicKey]
       properties:
-        pushPublicKey: { type: string, description: "The VAPID public key a device subscribes to pushes with (applicationServerKey), base64url" }
-        lapseSoonDays: { type: integer, description: How near points to lapse are soon enough to stand out }
-        maxUploadBytes: { type: integer, format: int64, description: The largest file an upload may be (BACKEND_MAX_UPLOAD_MB) }
-        sourceIntervalHours: { type: integer, description: "How often rates, closes, and exchanges are read" }
-        baseCurrency: { type: string, description: "What every worth is in, e.g. TWD" }
-        faroUrl: { type: string, description: "Where the web app sends its own telemetry, a Grafana Faro collector (BACKEND_FARO_URL, ADR 0024); absent, it sends none" }
+        pushPublicKey:
+          {
+            type: string,
+            description: 'The VAPID public key a device subscribes to pushes with (applicationServerKey), base64url',
+          }
+        lapseSoonDays:
+          { type: integer, description: How near points to lapse are soon enough to stand out }
+        maxUploadBytes:
+          {
+            type: integer,
+            format: int64,
+            description: The largest file an upload may be (BACKEND_MAX_UPLOAD_MB),
+          }
+        sourceIntervalHours:
+          { type: integer, description: 'How often rates, closes, and exchanges are read' }
+        baseCurrency: { type: string, description: 'What every worth is in, e.g. TWD' }
+        faroUrl:
+          {
+            type: string,
+            description: 'Where the web app sends its own telemetry, a Grafana Faro collector (BACKEND_FARO_URL, ADR 0024); absent, it sends none',
+          }
 
     Problem:
       type: object

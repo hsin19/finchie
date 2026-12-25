@@ -43,9 +43,9 @@ component_management:
 
 # The Go profile names files by import path, and the Python reports relative to their app.
 fixes:
-  - "github.com/hsin19/finchie/::"
-  - "src/finchie_parser/::apps/parser/src/finchie_parser/"
-  - "src/finchie_cli/::apps/cli/src/finchie_cli/"
+  - 'github.com/hsin19/finchie/::'
+  - 'src/finchie_parser/::apps/parser/src/finchie_parser/'
+  - 'src/finchie_cli/::apps/cli/src/finchie_cli/'
 
 ignore:
   # Generated (AGENTS.md); the parser's and the web app's generated code is outside what their tests measure.
@@ -57,6 +57,6 @@ ignore:
   - apps/backend/internal/parsertest
 
 comment:
-  layout: "condensed_header, components, files"
+  layout: 'condensed_header, components, files'
   # A PR that moves no covered line, such as a docs change, gets no comment.
   require_changes: true

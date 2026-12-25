@@ -26,13 +26,13 @@ The same statement can arrive as an e-mail and as a bare PDF, which hash differe
 
 The gRPC status decides whether retrying can help:
 
-| Status | Meaning | Job outcome |
-|---|---|---|
-| `OK` | Parsed (balanced or not) | Store; `parsed` or `needs_review` |
-| `UNIMPLEMENTED` | No parser recognizes the document | `failed`, no retry (`skipped` since migration 00013: nothing to fix or retry) |
-| `INVALID_ARGUMENT`, `FAILED_PRECONDITION` | Corrupt file, wrong or missing PDF password | `failed`, no retry |
-| `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED` | Parser down or overloaded | Retry with back-off (also `CANCELLED`, since the parser stops work its caller abandoned: `internal/ingest/worker.go`) |
-| anything else | Parser bug | `failed`, no retry: a bug does not fix itself |
+| Status                                                   | Meaning                                     | Job outcome                                                                                                           |
+| -------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `OK`                                                     | Parsed (balanced or not)                    | Store; `parsed` or `needs_review`                                                                                     |
+| `UNIMPLEMENTED`                                          | No parser recognizes the document           | `failed`, no retry (`skipped` since migration 00013: nothing to fix or retry)                                         |
+| `INVALID_ARGUMENT`, `FAILED_PRECONDITION`                | Corrupt file, wrong or missing PDF password | `failed`, no retry                                                                                                    |
+| `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED` | Parser down or overloaded                   | Retry with back-off (also `CANCELLED`, since the parser stops work its caller abandoned: `internal/ingest/worker.go`) |
+| anything else                                            | Parser bug                                  | `failed`, no retry: a bug does not fix itself                                                                         |
 
 (Since migration 00013 the outcome is stored as such, never read back out of the error's words: `documents.failure` says what has to change before parsing again can succeed (`unsupported`, `locked`, `unreadable`, `layout`, `unavailable`, `invalid_response`, `other`), `error` only the details. A failed document holds no statement: whatever an earlier parse of it derived is deleted, so nothing a parser can no longer read stays counted. A document that failed only because the parser stayed out of reach through every retry, or that stays `pending` with no job, is queued again every hour by `retry_documents`, so neither waits for the owner. So is one whose parser has a newer version than the one that read it (`DescribeParsers`), and one that failed under an earlier parser instance: passwords, the owner's details, and OCR are set when the parser starts, and a new parser comes with a new instance.)
 
