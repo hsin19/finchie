@@ -2,13 +2,26 @@
 // needs. Kept free of runes so it can be tested on its own.
 
 /** Inputs that take no typing; a focused checkbox must not stop the shortcuts. */
-const NOT_TEXT = ["checkbox", "radio", "button", "submit", "reset", "image", "file", "color", "range"].map(type => `:not([type='${type}'])`).join("");
+const NOT_TEXT = [
+    "checkbox",
+    "radio",
+    "button",
+    "submit",
+    "reset",
+    "image",
+    "file",
+    "color",
+    "range",
+]
+    .map((type) => `:not([type='${type}'])`)
+    .join("");
 
 /** Where keys are text: shortcuts would eat letters. A select picks options by typing too. */
 const TEXT = `input${NOT_TEXT}, textarea, select, [contenteditable]:not([contenteditable='false'])`;
 
 /** Controls that Enter or Space activates. */
-const CONTROL = "button, a[href], summary, input, [role='button'], [role='link'], [role='option'], [role='checkbox'], [role='switch'], [role='tab']";
+const CONTROL =
+    "button, a[href], summary, input, [role='button'], [role='link'], [role='option'], [role='checkbox'], [role='switch'], [role='tab']";
 
 /**
  * A key press that belongs to an IME composition, such as the Enter that picks a Zhuyin candidate.
@@ -26,7 +39,14 @@ export function composing(event: KeyboardEvent): boolean {
  * has been listening longer than the page that just mounted. While `active` says no, the keys are
  * left alone, for the layout to take.
  */
-export function listen(target: EventTarget, handlers: Record<string, (event: KeyboardEvent) => void>, { global = false, active = (): boolean => true }: { global?: boolean; active?: () => boolean; } = {}): () => void {
+export function listen(
+    target: EventTarget,
+    handlers: Record<string, (event: KeyboardEvent) => void>,
+    {
+        global = false,
+        active = (): boolean => true,
+    }: { global?: boolean; active?: () => boolean } = {},
+): () => void {
     const options = { capture: !global };
     const listener = (event: Event) => {
         const key = event as KeyboardEvent;
@@ -45,7 +65,14 @@ export function listen(target: EventTarget, handlers: Record<string, (event: Key
  * not Enter or Space on a focused control, which the browser uses to press it.
  */
 export function claims(event: KeyboardEvent): boolean {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || composing(event)) return false;
+    if (
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        composing(event)
+    )
+        return false;
     const target = event.target instanceof Element ? event.target : null;
     if ((target?.ownerDocument ?? document).querySelector("dialog[open]")) return false;
     if (!target) return true;

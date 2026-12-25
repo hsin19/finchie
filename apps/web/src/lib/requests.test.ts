@@ -1,8 +1,4 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { QueryRequests } from "./requests.svelte";
 
 describe("query requests", () => {
@@ -13,9 +9,15 @@ describe("query requests", () => {
         const requests = new QueryRequests(() => current);
         requests.request({ kind: ["refund", "rebate"] });
         requests.request({ overseas: "1" });
-        expect(requests.request({ q: "uber" }, { replace: true }).query).toBe("m=2026-10&kind=refund&kind=rebate&overseas=1&q=uber");
-        expect(requests.request({ page: "2" }).query).toBe("m=2026-10&kind=refund&kind=rebate&overseas=1&q=uber&page=2");
-        expect(requests.request({ page: "3" }).query).toBe("m=2026-10&kind=refund&kind=rebate&overseas=1&q=uber&page=3");
+        expect(requests.request({ q: "uber" }, { replace: true }).query).toBe(
+            "m=2026-10&kind=refund&kind=rebate&overseas=1&q=uber",
+        );
+        expect(requests.request({ page: "2" }).query).toBe(
+            "m=2026-10&kind=refund&kind=rebate&overseas=1&q=uber&page=2",
+        );
+        expect(requests.request({ page: "3" }).query).toBe(
+            "m=2026-10&kind=refund&kind=rebate&overseas=1&q=uber&page=3",
+        );
     });
 
     it("builds on the page's query again once a navigation lands", () => {

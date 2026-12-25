@@ -1,23 +1,27 @@
 // Pushes to this device (internal/push on the backend): asking for them, stopping them, and keeping the
 // backend told of this device's subscription, which a browser may renew and a push service may drop.
 
-import {
-    unwrap,
-    writer,
-} from "#lib/api/client.js";
+import { unwrap, writer } from "#lib/api/client.js";
 
 /** Where this device stands: its browser cannot take pushes, the owner blocked them, or they are off or on. */
 export type PushState = "unsupported" | "denied" | "off" | "on";
 
 /** Whether this browser can take pushes. On an iPhone, only Finchie opened from the home screen can. */
 function pushSupported(): boolean {
-    return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    return (
+        typeof window !== "undefined" &&
+        "serviceWorker" in navigator &&
+        "PushManager" in window &&
+        "Notification" in window
+    );
 }
 
 /** A VAPID public key as the backend gives it, base64url, as the bytes PushManager takes. */
 export function applicationServerKey(key: string): Uint8Array<ArrayBuffer> {
-    const base64 = (key + "=".repeat((4 - (key.length % 4)) % 4)).replaceAll("-", "+").replaceAll("_", "/");
-    return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const base64 = (key + "=".repeat((4 - (key.length % 4)) % 4))
+        .replaceAll("-", "+")
+        .replaceAll("_", "/");
+    return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
 async function subscription(): Promise<PushSubscription | null> {
@@ -34,14 +38,21 @@ export async function pushState(): Promise<PushState> {
 async function send(s: PushSubscription): Promise<void> {
     const { endpoint, keys } = s.toJSON();
     if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error("瀏覽器給的訂閱不完整");
-    unwrap(await writer().POST("/api/push/subscribe", { body: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } }));
+    unwrap(
+        await writer().POST("/api/push/subscribe", {
+            body: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } },
+        }),
+    );
 }
 
 /** Asks for pushes on this device, from a click, as browsers require, and tells the backend. */
 export async function turnOn(publicKey: string): Promise<PushState> {
     if ((await Notification.requestPermission()) !== "granted") return pushState();
     const registration = await navigator.serviceWorker.ready;
-    const s = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationServerKey(publicKey) });
+    const s = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: applicationServerKey(publicKey),
+    });
     await send(s);
     return "on";
 }

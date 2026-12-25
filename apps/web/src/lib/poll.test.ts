@@ -1,18 +1,15 @@
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { poll } from "./poll";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 /** A poll whose looks answer from `answers`, one each, then the last again; an Error rejects. */
-function polling(waitingFor: string, answers: (string | Error)[], options: Parameters<typeof poll>[1] = {}) {
+function polling(
+    waitingFor: string,
+    answers: (string | Error)[],
+    options: Parameters<typeof poll>[1] = {},
+) {
     const start = Date.now();
     /** Milliseconds from the start to each look. */
     const looks: number[] = [];

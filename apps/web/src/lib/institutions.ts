@@ -23,7 +23,8 @@ const cardIssuers: Record<string, Institution> = {
         code: "CUB",
         color: "#d95926",
         source: {
-            deposit: "CUBE App → 更多 → 臺幣 → 匯出臺幣電子存摺 → Gmail 篩選器自動轉寄 → 解析入帳（單次上限 220 筆；期間和之前匯出的重疊沒關係，重疊的日子以結束日較晚的那份為準）",
+            deposit:
+                "CUBE App → 更多 → 臺幣 → 匯出臺幣電子存摺 → Gmail 篩選器自動轉寄 → 解析入帳（單次上限 220 筆；期間和之前匯出的重疊沒關係，重疊的日子以結束日較晚的那份為準）",
         },
     },
     hsbc: { name: "滙豐", code: "HSBC", color: "#199e70" },
@@ -54,7 +55,7 @@ export function institution(id: string): Institution {
 
 /** "台新、國泰" */
 export function institutionNames(ids: readonly string[]): string {
-    return ids.map(id => institution(id).name).join("、");
+    return ids.map((id) => institution(id).name).join("、");
 }
 
 /** "HSBC··4417", or just "HSBC" for rows without a card. */

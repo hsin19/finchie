@@ -2,12 +2,7 @@
 // runs this Worker; it uploads the e-mail to Finchie as is, the way a person would. No mailbox
 // credential lives anywhere: Gmail pushes, nothing pulls.
 
-import {
-    domainOf,
-    filename,
-    forwardedBy,
-    isForwardingConfirmation,
-} from "./mail";
+import { domainOf, filename, forwardedBy, isForwardingConfirmation } from "./mail";
 
 export interface Env {
     FINCHIE_URL?: string;
@@ -17,15 +12,26 @@ export interface Env {
 }
 
 /** Hands the e-mail to Finchie; on failure, says why. */
-async function upload(message: ForwardableEmailMessage, env: Required<Env>): Promise<string | undefined> {
+async function upload(
+    message: ForwardableEmailMessage,
+    env: Required<Env>,
+): Promise<string | undefined> {
     const raw = await new Response(message.raw).arrayBuffer();
     const form = new FormData();
-    form.append("file", new File([raw], filename(message.headers.get("subject"), new Date()), { type: "message/rfc822" }));
+    form.append(
+        "file",
+        new File([raw], filename(message.headers.get("subject"), new Date()), {
+            type: "message/rfc822",
+        }),
+    );
     try {
         const response = await fetch(new URL("/api/documents", env.FINCHIE_URL), {
             method: "POST",
             body: form,
-            headers: { "CF-Access-Client-Id": env.ACCESS_CLIENT_ID, "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET },
+            headers: {
+                "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
+                "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
+            },
             // Access answers a rejected service token with a redirect to its sign-in page.
             redirect: "manual",
         });
@@ -49,11 +55,18 @@ async function receive(message: ForwardableEmailMessage, env: Env): Promise<void
         return;
     }
     if (!forwardedBy(message.from, OWNER_EMAIL)) {
-        console.warn(`mailbox: rejected mail from ${domainOf(message.from)}, not forwarded by the owner`);
+        console.warn(
+            `mailbox: rejected mail from ${domainOf(message.from)}, not forwarded by the owner`,
+        );
         message.setReject("This address only takes mail forwarded by its owner.");
         return;
     }
-    const failure = await upload(message, { FINCHIE_URL, OWNER_EMAIL, ACCESS_CLIENT_ID, ACCESS_CLIENT_SECRET });
+    const failure = await upload(message, {
+        FINCHIE_URL,
+        OWNER_EMAIL,
+        ACCESS_CLIENT_ID,
+        ACCESS_CLIENT_SECRET,
+    });
     if (failure) {
         // The original is still in Gmail; the bounce tells the owner to upload it by hand.
         console.error(`mailbox: upload failed: ${failure}`);

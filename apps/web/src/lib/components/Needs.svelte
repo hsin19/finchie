@@ -1,23 +1,23 @@
 <script lang="ts">
-import { handleNotifications } from "#lib/api/mutations.js";
-import type { Need } from "#lib/attention.js";
-import ConfirmCurrent from "#lib/components/ConfirmCurrent.svelte";
-import Dot from "#lib/components/Dot.svelte";
-import { noticeTone } from "#lib/notices.js";
-import { resolve } from "$app/paths";
-import Check from "@lucide/svelte/icons/check";
+    import { resolve } from "$app/paths";
+    import Check from "@lucide/svelte/icons/check";
+    import { handleNotifications } from "#lib/api/mutations.js";
+    import type { Need } from "#lib/attention.js";
+    import ConfirmCurrent from "#lib/components/ConfirmCurrent.svelte";
+    import Dot from "#lib/components/Dot.svelte";
+    import { noticeTone } from "#lib/notices.js";
 
-/** What needs the owner (attention.ts): shown first, and only when there is something. */
-let { needs }: { needs: Need[]; } = $props();
+    /** What needs the owner (attention.ts): shown first, and only when there is something. */
+    let { needs }: { needs: Need[] } = $props();
 
-let busy = $state(false);
-let error = $state<string>();
+    let busy = $state(false);
+    let error = $state<string>();
 
-async function handle(ids: number[]) {
-    busy = true;
-    error = (await handleNotifications(ids)).error;
-    busy = false;
-}
+    async function handle(ids: number[]) {
+        busy = true;
+        error = (await handleNotifications(ids)).error;
+        busy = false;
+    }
 </script>
 
 {#snippet handled(ids: number[])}
@@ -37,21 +37,37 @@ async function handle(ids: number[]) {
 <section class="panel border-neg px-3.5 py-2.5" aria-labelledby="needs-heading">
     <h2 id="needs-heading" class="label flex gap-3 text-neg">
         ATTENTION · 待處理（{needs.length}）
-        <a href={resolve("/notifications")} class="ml-auto font-normal tracking-normal text-dim normal-case hover:text-ink">全部通知</a>
+        <a
+            href={resolve("/notifications")}
+            class="ml-auto font-normal tracking-normal text-dim normal-case hover:text-ink"
+        >
+            全部通知
+        </a>
     </h2>
     <ul class="m-0 mt-1 list-none p-0">
         {#each needs as need (need.kind)}
-            <li class="flex flex-col gap-0.5 border-t border-rule py-2 first:border-t-0 md:flex-row md:items-baseline md:gap-3">
+            <li
+                class="flex flex-col gap-0.5 border-t border-rule py-2 first:border-t-0 md:flex-row md:items-baseline md:gap-3"
+            >
                 <span class="shrink-0">
-                    <a href={need.href} class="text-ink hover:text-ink-bright"><Dot class={noticeTone(need.kind)} /> {need.text}</a>
+                    <a href={need.href} class="text-ink hover:text-ink-bright">
+                        <Dot class={noticeTone(need.kind)} />
+                        {need.text}
+                    </a>
                     {#if need.names.length === 0}{@render handled(need.ids)}{/if}
                 </span>
                 {#if need.names.length > 0}
                     <span class="text-[12px] text-dim">
-                        {#each need.names as name, i (name.ids.join())}{i > 0 ? "、" : ""}<a href={name.href}>{name.text}</a>{#if name.confirm !== undefined}<span class="ml-1.5"><ConfirmCurrent
+                        {#each need.names as name, i (name.ids.join())}{i > 0 ? "、" : ""}<a
+                                href={name.href}
+                            >
+                                {name.text}
+                            </a>{#if name.confirm !== undefined}<span class="ml-1.5">
+                                    <ConfirmCurrent
                                         id={name.confirm.id}
                                         suggested={name.confirm.checkAgainOn}
-                                    /></span>{:else}{@render handled(name.ids)}{/if}{/each}
+                                    />
+                                </span>{:else}{@render handled(name.ids)}{/if}{/each}
                     </span>
                 {/if}
             </li>

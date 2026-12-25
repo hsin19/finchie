@@ -1,3 +1,4 @@
+import { redirect } from "@sveltejs/kit";
 import {
     ledgerApi,
     need,
@@ -6,18 +7,9 @@ import {
 } from "#lib/api/client.js";
 import { closingRange } from "#lib/bills.js";
 import { monthRange } from "#lib/dates.js";
-import {
-    pageCount,
-    readFilters,
-    searchPeriod,
-    transactionsHref,
-} from "#lib/filters.js";
+import { pageCount, readFilters, searchPeriod, transactionsHref } from "#lib/filters.js";
 import { wholeNumber } from "#lib/numbers.js";
-import {
-    defer,
-    valueOf,
-} from "#lib/stream.svelte.js";
-import { redirect } from "@sveltejs/kit";
+import { defer, valueOf } from "#lib/stream.svelte.js";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, url, parent, depends }) => {
@@ -27,7 +19,8 @@ export const load = (async ({ fetch, url, parent, depends }) => {
     const content = (async () => {
         const { latestMonth } = await valueOf(ledger);
         const period = searchPeriod(filters, latestMonth);
-        const { kinds, institution, card, account, q, overseas, hideTransfers, sort, closing } = filters;
+        const { kinds, institution, card, account, q, overseas, hideTransfers, sort, closing } =
+            filters;
 
         const range = period === "all" ? undefined : monthRange(period);
         const query: TransactionQuery = {

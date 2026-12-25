@@ -1,46 +1,50 @@
 <script lang="ts">
-import { composing } from "#lib/keys.js";
-import ChevronRight from "@lucide/svelte/icons/chevron-right";
-import Dialog from "./Dialog.svelte";
+    import ChevronRight from "@lucide/svelte/icons/chevron-right";
+    import { composing } from "#lib/keys.js";
+    import Dialog from "./Dialog.svelte";
 
-export interface Command {
-    id: string;
-    label: string;
-    hint?: string;
-    run: () => void;
-}
-
-let { open = $bindable(false), commands }: { open: boolean; commands: Command[]; } = $props();
-let query = $state("");
-let active = $state(0);
-
-const matches = $derived.by(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return commands.filter(c => words.every(w => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(w))).slice(0, 12);
-});
-const current = $derived(matches[active]);
-
-$effect(() => {
-    if (open) {
-        query = "";
-        active = 0;
+    export interface Command {
+        id: string;
+        label: string;
+        hint?: string;
+        run: () => void;
     }
-});
 
-function run(command: Command | undefined) {
-    if (!command) return;
-    open = false;
-    command.run();
-}
+    let { open = $bindable(false), commands }: { open: boolean; commands: Command[] } = $props();
+    let query = $state("");
+    let active = $state(0);
 
-function onkeydown(event: KeyboardEvent) {
-    if (composing(event)) return;
-    if (event.key === "ArrowDown") active = Math.min(active + 1, matches.length - 1);
-    else if (event.key === "ArrowUp") active = Math.max(active - 1, 0);
-    else if (event.key === "Enter") run(current);
-    else return;
-    event.preventDefault();
-}
+    const matches = $derived.by(() => {
+        const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+        return commands
+            .filter((c) =>
+                words.every((w) => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(w)),
+            )
+            .slice(0, 12);
+    });
+    const current = $derived(matches[active]);
+
+    $effect(() => {
+        if (open) {
+            query = "";
+            active = 0;
+        }
+    });
+
+    function run(command: Command | undefined) {
+        if (!command) return;
+        open = false;
+        command.run();
+    }
+
+    function onkeydown(event: KeyboardEvent) {
+        if (composing(event)) return;
+        if (event.key === "ArrowDown") active = Math.min(active + 1, matches.length - 1);
+        else if (event.key === "ArrowUp") active = Math.max(active - 1, 0);
+        else if (event.key === "Enter") run(current);
+        else return;
+        event.preventDefault();
+    }
 </script>
 
 <Dialog bind:open title="指令">
@@ -68,12 +72,17 @@ function onkeydown(event: KeyboardEvent) {
                 id="command-{command.id}"
                 role="option"
                 aria-selected={i === active}
-                class="flex cursor-pointer justify-between gap-4 rounded-[4px] px-3 py-2 {i === active ? 'bg-raised text-ink' : 'text-dim'}"
+                class="flex cursor-pointer justify-between gap-4 rounded-[4px] px-3 py-2 {i ===
+                active
+                    ? 'bg-raised text-ink'
+                    : 'text-dim'}"
                 onmousemove={() => (active = i)}
                 onclick={() => run(command)}
                 onkeydown={() => {}}
             >
-                <span class="flex items-center gap-1"><ChevronRight class={i === active ? "" : "invisible"} />{command.label}</span>
+                <span class="flex items-center gap-1">
+                    <ChevronRight class={i === active ? "" : "invisible"} />{command.label}
+                </span>
                 {#if command.hint}<span class="text-mute">{command.hint}</span>{/if}
             </li>
         {:else}

@@ -1,13 +1,13 @@
 <!-- What finchie/no-number-from-string refuses in a component (rules.test.ts): each line marked as refused is reported, and no other. -->
 <script lang="ts">
-import type { components } from "#lib/api/schema.js";
-import { approx } from "#lib/money.js";
+    import type { components } from "#lib/api/schema.js";
+    import { approx } from "#lib/money.js";
 
-type Transaction = components["schemas"]["Transaction"];
+    type Transaction = components["schemas"]["Transaction"];
 
-let { rows, row }: { rows: Transaction[]; row: Transaction; } = $props();
-const total = $derived(rows.reduce((sum, t) => sum + parseFloat(t.amount), 0)); // refused
-const share = $derived(approx(row.amount));
+    let { rows, row }: { rows: Transaction[]; row: Transaction } = $props();
+    const total = $derived(rows.reduce((sum, t) => sum + parseFloat(t.amount), 0)); // refused
+    const share = $derived(approx(row.amount));
 </script>
 
 <p>{total} {share}</p>

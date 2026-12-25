@@ -1,12 +1,5 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { valueOf } from "#lib/stream.svelte.js";
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
 import { load } from "./+page";
 
 type Event = Parameters<typeof load>[0];
@@ -29,10 +22,25 @@ function run(query: string, total: number) {
     const requested: URL[] = [];
     const fetch = (request: Request) => {
         requested.push(new URL(request.url));
-        const body = { items: [], total, sum: "0", flows: [], byKind: [], byCard: [], byAccount: [] };
-        return Promise.resolve(new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } }));
+        const body = {
+            items: [],
+            total,
+            sum: "0",
+            flows: [],
+            byKind: [],
+            byCard: [],
+            byAccount: [],
+        };
+        return Promise.resolve(
+            new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } }),
+        );
     };
-    const event = { url: new URL(`https://finchie.test/transactions${query}`), fetch, depends: () => {}, parent: () => Promise.resolve({ ledger: { value: { latestMonth: "2026-10" } } }) };
+    const event = {
+        url: new URL(`https://finchie.test/transactions${query}`),
+        fetch,
+        depends: () => {},
+        parent: () => Promise.resolve({ ledger: { value: { latestMonth: "2026-10" } } }),
+    };
     const result = (async () => valueOf((await load(event as unknown as Event)).content))();
     return { result, requested };
 }
@@ -52,7 +60,13 @@ describe("transactions load", () => {
     });
 
     it("sends a page past the end to the last page", async () => {
-        await expect(run("?kind=purchase&page=9", 79).result).rejects.toMatchObject({ status: 307, location: "/transactions?kind=purchase&page=2" });
-        await expect(run("?page=3", 0).result).rejects.toMatchObject({ status: 307, location: "/transactions" });
+        await expect(run("?kind=purchase&page=9", 79).result).rejects.toMatchObject({
+            status: 307,
+            location: "/transactions?kind=purchase&page=2",
+        });
+        await expect(run("?page=3", 0).result).rejects.toMatchObject({
+            status: 307,
+            location: "/transactions",
+        });
     });
 });

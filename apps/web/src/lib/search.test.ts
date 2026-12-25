@@ -1,17 +1,6 @@
 // @vitest-environment happy-dom
-import {
-    afterEach,
-    beforeEach,
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
-import {
-    focusSearch,
-    Search,
-    searchTarget,
-} from "./search.svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { focusSearch, Search, searchTarget } from "./search.svelte";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -22,7 +11,7 @@ function box(url = "") {
     let asked = url;
     const search = new Search(url, {
         asked: () => asked,
-        send: q => {
+        send: (q) => {
             sent.push(q);
             asked = q;
         },

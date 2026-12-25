@@ -13,7 +13,7 @@ tasks:
       - pnpm run format
 
   lint:
-    desc: dprint, and Oxlint, which checks the types too
+    desc: Oxfmt, and Oxlint, which checks the types too
     cmds:
       - pnpm run format:check
       - pnpm run lint

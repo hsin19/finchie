@@ -1,16 +1,7 @@
-import {
-    error,
-    type LoadEvent,
-} from "@sveltejs/kit";
-import createClient, {
-    type FetchResponse,
-    type MaybeOptionalInit,
-} from "openapi-fetch";
+import { error, type LoadEvent } from "@sveltejs/kit";
+import createClient, { type FetchResponse, type MaybeOptionalInit } from "openapi-fetch";
 import type { paths } from "./schema";
-import {
-    reloader,
-    withSession,
-} from "./session.js";
+import { reloader, withSession } from "./session.js";
 
 export type * from "./types.js";
 
@@ -28,7 +19,9 @@ const signIn = reloader();
 type Method = "get" | "put" | "post" | "delete" | "patch";
 
 /** The paths that take the method. */
-type PathsWith<M extends Method> = { [P in keyof paths]: paths[P] extends Record<M, object> ? P : never; }[keyof paths];
+type PathsWith<M extends Method> = {
+    [P in keyof paths]: paths[P] extends Record<M, object> ? P : never;
+}[keyof paths];
 
 /** What a request to the path takes: its parameters and body, and fetch's own options (`signal`). */
 type Init<P extends keyof paths, M extends Method> = MaybeOptionalInit<paths[P], M>;
@@ -44,7 +37,7 @@ type Call<M extends Method> = <P extends PathsWith<M>>(
     ...init: undefined extends Init<P, M> ? [init?: Init<P, M>] : [init: Init<P, M>]
 ) => Promise<FetchResponse<Extract<paths[P][M], object>, Init<P, M>, `${string}/${string}`>>;
 
-export type Api = { [M in Method as Uppercase<M>]: Call<M>; };
+export type Api = { [M in Method as Uppercase<M>]: Call<M> };
 
 /** The API as pages and components have it: a change goes through change() (mutations.ts). */
 export type Reads = Pick<Api, "GET">;
@@ -55,7 +48,10 @@ export type Reads = Pick<Api, "GET">;
  */
 function client(fetchFn: typeof fetch): Api {
     // The same client: Api only types its requests more strictly than openapi-fetch's methods.
-    return createClient<paths>({ fetch: withSession(fetchFn, signIn), redirect: "manual" }) as unknown as Api;
+    return createClient<paths>({
+        fetch: withSession(fetchFn, signIn),
+        redirect: "manual",
+    }) as unknown as Api;
 }
 
 export function api(fetchFn: typeof fetch = fetch): Reads {
@@ -86,8 +82,10 @@ export interface Result {
 export type Data<R extends Result> = NonNullable<R["data"]>;
 
 function message(result: Result): string {
-    const body = result.error as { message?: unknown; } | undefined;
-    return typeof body?.message === "string" ? body.message : result.response.statusText || `HTTP ${result.response.status}`;
+    const body = result.error as { message?: unknown } | undefined;
+    return typeof body?.message === "string"
+        ? body.message
+        : result.response.statusText || `HTTP ${result.response.status}`;
 }
 
 /** For load functions: an error response becomes SvelteKit's error page. */
@@ -97,8 +95,12 @@ export function need<R extends Result>(result: R): Data<R> {
 }
 
 /** For load functions whose page is still of use without this response: its data, or why it failed. */
-export function attempt<R extends Result>(result: R): { data: Data<R>; error?: undefined; } | { data?: undefined; error: string; } {
-    return result.data === undefined ? { error: message(result) } : { data: result.data as Data<R> };
+export function attempt<R extends Result>(
+    result: R,
+): { data: Data<R>; error?: undefined } | { data?: undefined; error: string } {
+    return result.data === undefined
+        ? { error: message(result) }
+        : { data: result.data as Data<R> };
 }
 
 /**

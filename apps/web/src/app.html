@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
     <head>
         <meta charset="utf-8" />
@@ -9,7 +9,11 @@
 
         <!-- Installed to the home screen. The manifest is behind Cloudflare Access like every other path
              (ADR 0008), and a browser fetches a manifest without cookies unless told to send them. -->
-        <link rel="manifest" href="%sveltekit.assets%/manifest.json" crossorigin="use-credentials" />
+        <link
+            rel="manifest"
+            href="%sveltekit.assets%/manifest.json"
+            crossorigin="use-credentials"
+        />
         <!-- iOS: its home screen icon (made at build time, icons.ts), and what makes an app of the page
              should the manifest not load. -->
         <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon-180x180.png" />

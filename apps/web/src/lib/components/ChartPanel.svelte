@@ -1,30 +1,43 @@
 <script lang="ts" generics="T">
-import Head from "#lib/components/Head.svelte";
-import type { Snippet } from "svelte";
+    import type { Snippet } from "svelte";
+    import Head from "#lib/components/Head.svelte";
 
-/**
- * A chart's panel: its title and a "chart · table" switch over `chart`, or a table of `items`, newest
- * first, a `row` each under `columns` (all but the first figures). `top` and `bottom` show in either view;
- * `empty`, when there are no items, in place of all three.
- */
-let { title, items, key, columns, row, chart, top, bottom, empty, switchable = true, gap = "gap-2", scroll = "overflow-x-auto" }: {
-    title: string;
-    /** Oldest first. */
-    items: T[];
-    key: (item: T) => string;
-    columns: string[];
-    row: Snippet<[T]>;
-    chart: Snippet;
-    top?: Snippet;
-    bottom?: Snippet;
-    empty?: string;
-    switchable?: boolean;
-    gap?: string;
-    scroll?: string;
-} = $props();
+    /**
+     * A chart's panel: its title and a "chart · table" switch over `chart`, or a table of `items`, newest
+     * first, a `row` each under `columns` (all but the first figures). `top` and `bottom` show in either view;
+     * `empty`, when there are no items, in place of all three.
+     */
+    let {
+        title,
+        items,
+        key,
+        columns,
+        row,
+        chart,
+        top,
+        bottom,
+        empty,
+        switchable = true,
+        gap = "gap-2",
+        scroll = "overflow-x-auto",
+    }: {
+        title: string;
+        /** Oldest first. */
+        items: T[];
+        key: (item: T) => string;
+        columns: string[];
+        row: Snippet<[T]>;
+        chart: Snippet;
+        top?: Snippet;
+        bottom?: Snippet;
+        empty?: string;
+        switchable?: boolean;
+        gap?: string;
+        scroll?: string;
+    } = $props();
 
-let view = $state<"chart" | "table">("chart");
-const views = ["chart", "table"] as const;
+    let view = $state<"chart" | "table">("chart");
+    const views = ["chart", "table"] as const;
 </script>
 
 <section class="panel flex flex-col gap-3 p-3 md:p-3.5">
@@ -37,7 +50,9 @@ const views = ["chart", "table"] as const;
                     <button
                         type="button"
                         aria-pressed={view === option}
-                        class={view === option ? "text-accent underline underline-offset-4" : "text-mute hover:text-ink"}
+                        class={view === option
+                            ? "text-accent underline underline-offset-4"
+                            : "text-mute hover:text-ink"}
                         onclick={() => (view = option)}
                     >
                         {option}

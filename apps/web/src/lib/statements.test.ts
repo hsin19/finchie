@@ -1,14 +1,5 @@
-import type {
-    AccountDetail,
-    Check,
-    Statement,
-    Transaction,
-} from "#lib/api/client.js";
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
+import type { AccountDetail, Check, Statement, Transaction } from "#lib/api/client.js";
 import {
     billPoints,
     checkDelta,
@@ -20,12 +11,26 @@ import {
     statementSummary,
 } from "./statements";
 
-const check = (name: string, stated: string, computed: string, unit = "TWD"): Check => ({ name, unit, stated, computed, balanced: stated === computed });
+const check = (name: string, stated: string, computed: string, unit = "TWD"): Check => ({
+    name,
+    unit,
+    stated,
+    computed,
+    balanced: stated === computed,
+});
 
-const bill = (...checks: Check[]): Pick<Statement, "balanced" | "checks" | "currency"> => ({ balanced: checks.every(c => c.balanced), checks, currency: "TWD" });
+const bill = (...checks: Check[]): Pick<Statement, "balanced" | "checks" | "currency"> => ({
+    balanced: checks.every((c) => c.balanced),
+    checks,
+    currency: "TWD",
+});
 
 const even = bill(check("本期新增款項", "100", "100"));
-const off = bill(check("本期新增款項", "1200", "1080.5"), check("繳款小計", "-500", "-500"), check("e point", "64", "84", "e point"));
+const off = bill(
+    check("本期新增款項", "1200", "1080.5"),
+    check("繳款小計", "-500", "-500"),
+    check("e point", "64", "84", "e point"),
+);
 
 it("tags a bill by what became of its document, else by whether it adds up, and as pending while a re-parse asked for has not finished", () => {
     // A re-parse that failed keeps the statement of the parse before.
@@ -38,7 +43,7 @@ it("tags a bill by what became of its document, else by whether it adds up, and 
 describe("checks", () => {
     it("is what the bill prints less what its lines come to, check by check", () => {
         expect(checkDelta(off.checks[0]!)).toBe("119.5");
-        expect(failingChecks(off).map(c => c.name)).toEqual(["本期新增款項", "e point"]);
+        expect(failingChecks(off).map((c) => c.name)).toEqual(["本期新增款項", "e point"]);
     });
 
     it("names each check that does not balance, with a unit other than the bill's", () => {
@@ -56,7 +61,13 @@ describe("checks", () => {
 it("sums a bill up: how many lines, whether they add up, when it is due, and whether it was paid", () => {
     const s = { transactionCount: 12, dueDate: "2026-11-25", totalDue: "23104", paidOn: undefined };
     expect(statementSummary({ ...s, ...even })).toBe("12 筆 · balanced · 11/25 到期 23,104");
-    expect(statementSummary({ ...s, ...bill(check("本期新增款項", "23104", "22984")), paidOn: "2026-11-20" })).toBe("12 筆 · 本期新增款項 Δ +120 · 需確認 · 11/25 到期 23,104 · 已繳 11/20");
+    expect(
+        statementSummary({
+            ...s,
+            ...bill(check("本期新增款項", "23104", "22984")),
+            paidOn: "2026-11-20",
+        }),
+    ).toBe("12 筆 · 本期新增款項 Δ +120 · 需確認 · 11/25 到期 23,104 · 已繳 11/20");
 });
 
 describe("billPoints", () => {
@@ -71,13 +82,33 @@ describe("billPoints", () => {
         ],
         expiries: [{ unit: "e point", amount: "30", by: "2026-12-31" }],
     } as unknown as AccountDetail;
-    const earn = { id: 1, accountId: 9, accountKind: "points", unit: "e point", kind: "earn", amount: "20" } as Transaction;
+    const earn = {
+        id: 1,
+        accountId: 9,
+        accountKind: "points",
+        unit: "e point",
+        kind: "earn",
+        amount: "20",
+    } as Transaction;
 
     it("gives each program its lines and its balance after the bill, and what lapses on the newest bill", () => {
-        expect(billPoints(2, [account], [earn])).toEqual([{ account, unit: "e point", lines: [earn], balance: account.history[0], expiries: account.expiries }]);
+        expect(billPoints(2, [account], [earn])).toEqual([
+            {
+                account,
+                unit: "e point",
+                lines: [earn],
+                balance: account.history[0],
+                expiries: account.expiries,
+            },
+        ]);
     });
 
     it("keeps a program without lines, and no expiries on an older bill", () => {
-        expect(billPoints(1, [account], []).map(p => [p.unit, p.balance?.amount, p.expiries])).toEqual([["e point", "100", []], ["miles", "5", []]]);
+        expect(
+            billPoints(1, [account], []).map((p) => [p.unit, p.balance?.amount, p.expiries]),
+        ).toEqual([
+            ["e point", "100", []],
+            ["miles", "5", []],
+        ]);
     });
 });

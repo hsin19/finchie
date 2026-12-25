@@ -1,18 +1,18 @@
 <script lang="ts">
-import { documentsById } from "#lib/documents.js";
-import { onKeys } from "#lib/keys.svelte.js";
-import type { Shown } from "#lib/stream.svelte.js";
-import { statementsHref } from "#lib/urls.js";
-import { goto } from "$app/navigation";
-import type { PageData } from "./$types";
-import All from "./All.svelte";
-import Period from "./Period.svelte";
+    import { goto } from "$app/navigation";
+    import { documentsById } from "#lib/documents.js";
+    import { onKeys } from "#lib/keys.svelte.js";
+    import type { Shown } from "#lib/stream.svelte.js";
+    import { statementsHref } from "#lib/urls.js";
+    import type { PageData } from "./$types";
+    import All from "./All.svelte";
+    import Period from "./Period.svelte";
 
-let { data }: { data: Shown<PageData>; } = $props();
+    let { data }: { data: Shown<PageData> } = $props();
 
-onKeys("statements", {
-    l: () => void goto(statementsHref(data.view === "all" ? undefined : "all")),
-});
+    onKeys("statements", {
+        l: () => void goto(statementsHref(data.view === "all" ? undefined : "all")),
+    });
 </script>
 
 {#if data.view === "all"}

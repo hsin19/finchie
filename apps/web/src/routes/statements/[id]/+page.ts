@@ -1,10 +1,7 @@
-import {
-    ledgerApi,
-    need,
-} from "#lib/api/client.js";
+import { error } from "@sveltejs/kit";
+import { ledgerApi, need } from "#lib/api/client.js";
 import { wholeNumber } from "#lib/numbers.js";
 import { defer } from "#lib/stream.svelte.js";
-import { error } from "@sveltejs/kit";
 import type { PageLoad } from "./$types";
 
 export const load = (async ({ fetch, params, depends }) => {
@@ -22,14 +19,23 @@ export const load = (async ({ fetch, params, depends }) => {
             client.GET("/api/accounts"),
         ]);
         // Gone: a re-parse found its document a duplicate, or an old link.
-        if (found.response.status === 404) error(404, `statement ${id} not found: a re-parse may have replaced it`);
+        if (found.response.status === 404)
+            error(404, `statement ${id} not found: a re-parse may have replaced it`);
         const statement = need(found);
         // The points a card bill reports have an account of their own (ADR 0019): its balance after this
         // bill, even when no points moved in the period, and what will lapse.
-        const pointsAccounts = need(accounts).filter(a => a.kind === "points" && a.institution === statement.institution);
+        const pointsAccounts = need(accounts).filter(
+            (a) => a.kind === "points" && a.institution === statement.institution,
+        );
         const [document, points] = await Promise.all([
             client.GET("/api/documents/{id}", { params: { path: { id: statement.documentId } } }),
-            Promise.all(pointsAccounts.map(async a => need(await client.GET("/api/accounts/{id}", { params: { path: { id: a.id } } })))),
+            Promise.all(
+                pointsAccounts.map(async (a) =>
+                    need(
+                        await client.GET("/api/accounts/{id}", { params: { path: { id: a.id } } }),
+                    ),
+                ),
+            ),
         ]);
         return { statement, transactions: need(transactions), points, document: need(document) };
     })();

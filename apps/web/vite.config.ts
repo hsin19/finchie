@@ -1,11 +1,9 @@
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
-import {
-    configDefaults,
-    defineConfig,
-} from "vite-plus";
+import { configDefaults, defineConfig } from "vite-plus";
 import { homeScreenIcons } from "./icons.js";
+import { fmt } from "./vite.shared.ts";
 
 export default defineConfig({
     plugins: [
@@ -13,7 +11,8 @@ export default defineConfig({
         homeScreenIcons(),
         sveltekit({
             compilerOptions: {
-                runes: ({ filename }) => filename.split(/[/\\]/).includes("node_modules") ? undefined : true,
+                runes: ({ filename }) =>
+                    filename.split(/[/\\]/).includes("node_modules") ? undefined : true,
             },
             // A single-page app (ADR 0007): the backend embeds build/ and answers every route it does
             // not know with 200.html.
@@ -24,7 +23,7 @@ export default defineConfig({
     build: {
         // A small font subset would otherwise be inlined into the CSS every page waits for, though the
         // browser fetches a subset only when the page has its characters.
-        assetsInlineLimit: file => (file.endsWith(".woff2") ? false : undefined),
+        assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
     },
     server: {
         // `task backend:run` listens on :8080.
@@ -32,6 +31,8 @@ export default defineConfig({
     },
     // `vp check` would lint with Oxlint, which cannot read a component's template: ESLint does (eslint.config.js).
     check: { lint: false },
+    // `task web:generate` writes the API's types, and CI compares them with what it writes.
+    fmt: { ...fmt, svelte: true, ignorePatterns: ["src/lib/api/schema.d.ts"] },
     test: {
         expect: { requireAssertions: true },
         include: ["src/**/*.{test,spec}.ts"],

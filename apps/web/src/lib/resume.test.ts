@@ -1,7 +1,4 @@
-import {
-    expect,
-    it,
-} from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { absence } from "./resume.js";
 
 const MINUTE = 60_000;

@@ -7,7 +7,10 @@
  * `check` looks again and resolves to what is still waited for. It may reject: a failed look changes
  * nothing, and the next comes after a longer wait.
  */
-export function poll(check: () => Promise<string>, { first = 1500, max = 15_000, hidden = false } = {}) {
+export function poll(
+    check: () => Promise<string>,
+    { first = 1500, max = 15_000, hidden = false } = {},
+) {
     let waitingFor = "";
     let wait = first;
     let timer: ReturnType<typeof setTimeout> | undefined;

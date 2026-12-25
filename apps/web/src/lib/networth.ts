@@ -2,21 +2,9 @@
 // backend; this is how the accounts page shows it.
 
 import { accountStatus } from "#lib/accounts.js";
-import type {
-    Account,
-    NetWorth,
-    NetWorthHistoryQuery,
-    NetWorthPoint,
-} from "#lib/api/client.js";
-import {
-    type Month,
-    monthOf,
-    shiftMonth,
-} from "#lib/dates.js";
-import {
-    approx,
-    subtract,
-} from "#lib/money.js";
+import type { Account, NetWorth, NetWorthHistoryQuery, NetWorthPoint } from "#lib/api/client.js";
+import { type Month, monthOf, shiftMonth } from "#lib/dates.js";
+import { approx, subtract } from "#lib/money.js";
 import { named } from "#lib/notices.js";
 
 /**
@@ -24,8 +12,12 @@ import { named } from "#lib/notices.js";
  * Not every one behind it (ADR 0023): with a statement a month nearly every account is, so saying so under
  * the figure says nothing; a trend's point, which the owner opens to ask, names them (behindNote).
  */
-export function overdueBehind(netWorth: Pick<NetWorth, "behind">, accounts: readonly Account[], today: string): Account[] {
-    return accounts.filter(a => netWorth.behind.includes(a.id) && accountStatus(a, today).stale);
+export function overdueBehind(
+    netWorth: Pick<NetWorth, "behind">,
+    accounts: readonly Account[],
+    today: string,
+): Account[] {
+    return accounts.filter((a) => netWorth.behind.includes(a.id) && accountStatus(a, today).stale);
 }
 
 const MAX_NAMED_BEHIND = 3;
@@ -37,14 +29,18 @@ const MAX_NAMED_BEHIND = 3;
  */
 export function behindNote(behindIds: readonly number[], accounts: readonly Account[]): string {
     if (behindIds.length === 0) return "估計：還有帳戶沒回報到這天";
-    const byId = new Map(accounts.map(a => [a.id, a]));
-    const behind = behindIds.flatMap(id => byId.get(id) ?? []);
-    if (behind.length > MAX_NAMED_BEHIND || behind.length < behindIds.length) return `估計：還有 ${behindIds.length} 個帳戶沒回報到這天`;
+    const byId = new Map(accounts.map((a) => [a.id, a]));
+    const behind = behindIds.flatMap((id) => byId.get(id) ?? []);
+    if (behind.length > MAX_NAMED_BEHIND || behind.length < behindIds.length)
+        return `估計：還有 ${behindIds.length} 個帳戶沒回報到這天`;
     return `估計：${behind.map(named).join("、")} 還沒回報到這天`;
 }
 
 /** The trend's query: each month end of the last year, and `today`. */
-export function trendQuery(today: string, months = 12): Required<Pick<NetWorthHistoryQuery, "from" | "to" | "step">> {
+export function trendQuery(
+    today: string,
+    months = 12,
+): Required<Pick<NetWorthHistoryQuery, "from" | "to" | "step">> {
     const first: Month = shiftMonth(monthOf(today), -(months - 1));
     return { from: `${first}-01`, to: today, step: "month" };
 }
@@ -55,12 +51,12 @@ export function trendQuery(today: string, months = 12): Required<Pick<NetWorthHi
  * Proportions only (approx); the amounts shown come from the points themselves.
  */
 export function trendColumns(points: readonly NetWorthPoint[]) {
-    const nets = points.map(p => approx(p.net));
+    const nets = points.map((p) => approx(p.net));
     const top = Math.max(0, ...nets);
     const floor = Math.min(0, ...nets);
     const span = top - floor || 1;
     const zero = ((0 - floor) / span) * 100;
-    const columns = points.map(point => {
+    const columns = points.map((point) => {
         const net = approx(point.net);
         return {
             point,

@@ -6,6 +6,9 @@
 // are the short names of the period and the query (command.ts shows them as --period and --query); the
 // API's parameter is `query`.
 
+import { resolve } from "$app/paths";
+import type { ReadonlyURLSearchParams } from "$app/state";
+import type { ResolvedPathname } from "$app/types";
 import { lineAccount } from "#lib/accounts.js";
 import {
     type TransactionKind,
@@ -13,19 +16,10 @@ import {
     type TransactionSearch,
     type TransactionSort,
 } from "#lib/api/client.js";
-import {
-    isMonth,
-    type Month,
-} from "#lib/dates.js";
-import {
-    cardLabel,
-    institution,
-} from "#lib/institutions.js";
+import { isMonth, type Month } from "#lib/dates.js";
+import { cardLabel, institution } from "#lib/institutions.js";
 import { isKind } from "#lib/kinds.js";
 import { wholeNumber } from "#lib/numbers.js";
-import { resolve } from "$app/paths";
-import type { ReadonlyURLSearchParams } from "$app/state";
-import type { ResolvedPathname } from "$app/types";
 
 const SORTS: TransactionSort[] = ["newest", "oldest", "largest", "smallest"];
 
@@ -63,7 +57,7 @@ export function readFilters(params: ReadonlyURLSearchParams): Filters {
         q: params.get("q") ?? "",
         overseas: params.get("overseas") === "1",
         hideTransfers: params.getAll("hide").includes("transfers"),
-        sort: SORTS.find(s => s === sort) ?? "newest",
+        sort: SORTS.find((s) => s === sort) ?? "newest",
         page: Math.max(1, wholeNumber(params.get("page")) || 1),
     };
 }
@@ -121,17 +115,35 @@ export function pickerChanges(value: string): FilterChanges {
  * Each bank, then its cards and its deposit accounts. Counts come from the byCard and byAccount facets,
  * which ignore the picker, so every option shows what picking it would give.
  */
-export function pickerOptions({ byCard, byAccount }: Pick<TransactionSearch, "byCard" | "byAccount">): { value: string; label: string; }[] {
-    const options: { value: string; label: string; }[] = [];
-    const banks = [...new Set([...byCard, ...byAccount].map(c => c.institution))].sort();
+export function pickerOptions({
+    byCard,
+    byAccount,
+}: Pick<TransactionSearch, "byCard" | "byAccount">): { value: string; label: string }[] {
+    const options: { value: string; label: string }[] = [];
+    const banks = [...new Set([...byCard, ...byAccount].map((c) => c.institution))].sort();
     for (const bank of banks) {
-        const cards = byCard.filter(c => c.institution === bank);
-        const accounts = byAccount.filter(a => a.institution === bank);
-        options.push({ value: bank, label: `${institution(bank).code} (all) · ${[...cards, ...accounts].reduce((n, c) => n + c.count, 0)}` });
-        for (const c of cards) if (c.cardLast4) options.push({ value: cardParam(bank, c.cardLast4), label: `${cardLabel(bank, c.cardLast4)} · ${c.count}` });
+        const cards = byCard.filter((c) => c.institution === bank);
+        const accounts = byAccount.filter((a) => a.institution === bank);
+        options.push({
+            value: bank,
+            label: `${institution(bank).code} (all) · ${[...cards, ...accounts].reduce((n, c) => n + c.count, 0)}`,
+        });
+        for (const c of cards)
+            if (c.cardLast4)
+                options.push({
+                    value: cardParam(bank, c.cardLast4),
+                    label: `${cardLabel(bank, c.cardLast4)} · ${c.count}`,
+                });
         for (const a of accounts) {
-            const name = lineAccount({ institution: bank, accountKind: "deposit", accountName: a.accountName });
-            options.push({ value: `${ACCOUNT}${a.accountId}`, label: `${name} ${a.accountNumber ?? ""} · ${a.count}` });
+            const name = lineAccount({
+                institution: bank,
+                accountKind: "deposit",
+                accountName: a.accountName,
+            });
+            options.push({
+                value: `${ACCOUNT}${a.accountId}`,
+                label: `${name} ${a.accountNumber ?? ""} · ${a.count}`,
+            });
         }
     }
     return options;
@@ -150,9 +162,14 @@ export function pageCount(total: number): number {
 export type FilterChanges = Record<string, string | string[] | null>;
 
 /** `params` with `changes` applied. Any change but a page change starts again at page 1. */
-export function withChanges(params: ReadonlyURLSearchParams, changes: FilterChanges): URLSearchParams {
+export function withChanges(
+    params: ReadonlyURLSearchParams,
+    changes: FilterChanges,
+): URLSearchParams {
     const dropped = new Set([...Object.keys(changes), "page"]);
     const kept = [...params].filter(([key]) => !dropped.has(key));
-    const added = Object.entries(changes).flatMap(([key, value]) => (value === null ? [] : [value].flat()).filter(v => v !== "").map(v => [key, v]));
+    const added = Object.entries(changes).flatMap(([key, value]) =>
+        (value === null ? [] : [value].flat()).filter((v) => v !== "").map((v) => [key, v]),
+    );
     return new URLSearchParams([...kept, ...added]);
 }

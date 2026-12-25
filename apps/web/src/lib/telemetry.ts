@@ -2,14 +2,8 @@
 // and a span for each request, which the backend's trace continues. Nothing loads unless the deployment
 // names a collector, and nothing leaves the browser carrying what the owner searched for.
 
-import type {
-    Faro,
-    TransportItem,
-} from "@grafana/faro-web-sdk";
-import {
-    isHttpError,
-    isRedirect,
-} from "@sveltejs/kit";
+import type { Faro, TransportItem } from "@grafana/faro-web-sdk";
+import { isHttpError, isRedirect } from "@sveltejs/kit";
 
 let faro: Faro | undefined;
 let starting: Promise<void> | undefined;
@@ -22,7 +16,10 @@ const WAITING_LIMIT = 20;
 const reported = new WeakSet<object>();
 
 /** Starts telemetry once, if the deployment names a collector; only then is the SDK downloaded. */
-export function startTelemetry(url: string | undefined, app: { version: string; dev: boolean; }): Promise<void> {
+export function startTelemetry(
+    url: string | undefined,
+    app: { version: string; dev: boolean },
+): Promise<void> {
     if (!url) {
         waiting = undefined;
         return Promise.resolve();
@@ -33,11 +30,17 @@ export function startTelemetry(url: string | undefined, app: { version: string; 
     return starting;
 }
 
-async function start(url: string, app: { version: string; dev: boolean; }) {
-    const [{ getWebInstrumentations, initializeFaro }, { TracingInstrumentation }] = await Promise.all([import("@grafana/faro-web-sdk"), import("@grafana/faro-web-tracing")]);
+async function start(url: string, app: { version: string; dev: boolean }) {
+    const [{ getWebInstrumentations, initializeFaro }, { TracingInstrumentation }] =
+        await Promise.all([import("@grafana/faro-web-sdk"), import("@grafana/faro-web-tracing")]);
     faro = initializeFaro({
         url,
-        app: { name: "finchie-web", namespace: "finchie", version: app.version, environment: app.dev ? "development" : "production" },
+        app: {
+            name: "finchie-web",
+            namespace: "finchie",
+            version: app.version,
+            environment: app.dev ? "development" : "production",
+        },
         // Requests to the app's own origin carry a traceparent, so the backend's span joins the browser's.
         instrumentations: [...getWebInstrumentations(), new TracingInstrumentation()],
         beforeSend: scrub,
@@ -67,7 +70,12 @@ export function reportError(error: unknown): void {
 function asError(error: unknown): Error {
     if (error instanceof Error) return error;
     if (isHttpError(error)) return new Error(`HTTP ${error.status}: ${error.body.message}`);
-    if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+    if (
+        typeof error === "object" &&
+        error !== null &&
+        "message" in error &&
+        typeof error.message === "string"
+    ) {
         return new Error(error.message);
     }
     return new Error(String(error));
@@ -89,7 +97,8 @@ function showRoute() {
 }
 
 // A URL's query and fragment hold what the owner searched for and filtered by (every filter is in the URL).
-const QUERY = /((?:[a-z][a-z\d+.-]*:\/\/[^\s/?#"'<>]+)(?:\/[^\s?#"'<>]*)?|\/[^\s?#"'<>]*)[?#][^\s"'<>]*/gi;
+const QUERY =
+    /((?:[a-z][a-z\d+.-]*:\/\/[^\s/?#"'<>]+)(?:\/[^\s?#"'<>]*)?|\/[^\s?#"'<>]*)[?#][^\s"'<>]*/gi;
 
 /** Every URL in the text, absolute or a path, without its query and fragment. */
 export function withoutQuery(text: string): string {
@@ -100,7 +109,13 @@ export function withoutQuery(text: string): string {
 // string adds nothing to that but a fingerprint. A span's own query and fragment attributes go with the URLs'
 // (withoutQuery finds a fragment only after a path).
 const DROPPED_META = ["userAgent", "brands"];
-const DROPPED_ATTRIBUTES = new Set(["url.query", "url.fragment", "user_agent.original", "http.user_agent", "browser.brands"]);
+const DROPPED_ATTRIBUTES = new Set([
+    "url.query",
+    "url.fragment",
+    "user_agent.original",
+    "http.user_agent",
+    "browser.brands",
+]);
 
 /** Faro's beforeSend: what an item may carry out of the browser. */
 export function scrub(item: TransportItem): TransportItem {
@@ -112,13 +127,20 @@ export function scrub(item: TransportItem): TransportItem {
 
 function scrubbed(value: unknown): unknown {
     if (typeof value === "string") return withoutQuery(value);
-    if (Array.isArray(value)) return value.filter(entry => !isDroppedAttribute(entry)).map(scrubbed);
+    if (Array.isArray(value))
+        return value.filter((entry) => !isDroppedAttribute(entry)).map(scrubbed);
     if (value === null || typeof value !== "object") return value;
     return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, scrubbed(entry)]));
 }
 
 // Spans and their resources list attributes as OTLP's { key, value } pairs.
 function isDroppedAttribute(entry: unknown): boolean {
-    return entry !== null && typeof entry === "object" && "key" in entry && "value" in entry
-        && typeof entry.key === "string" && DROPPED_ATTRIBUTES.has(entry.key);
+    return (
+        entry !== null &&
+        typeof entry === "object" &&
+        "key" in entry &&
+        "value" in entry &&
+        typeof entry.key === "string" &&
+        DROPPED_ATTRIBUTES.has(entry.key)
+    );
 }

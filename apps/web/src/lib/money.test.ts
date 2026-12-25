@@ -1,8 +1,4 @@
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import {
     divide,
     formatAmount,
@@ -30,7 +26,11 @@ describe("arithmetic", () => {
     });
 
     it("multiplies exactly, keeping every decimal", () => {
-        expect([multiply("1234.5", "0.03"), multiply("-200", "0.5"), multiply("0.1", "0.2")]).toEqual(["37.035", "-100.0", "0.02"]);
+        expect([
+            multiply("1234.5", "0.03"),
+            multiply("-200", "0.5"),
+            multiply("0.1", "0.2"),
+        ]).toEqual(["37.035", "-100.0", "0.02"]);
     });
 
     it("averages exactly, rounding halves away from zero", () => {
@@ -62,10 +62,16 @@ describe("display", () => {
         ["346.56", "346.56"],
         ["1234567.891", "1,234,567.891"],
         ["0", "0"],
-    ])("formats the amount %s as %s", (input, expected) => expect(formatAmount(input)).toBe(expected));
+    ])("formats the amount %s as %s", (input, expected) =>
+        expect(formatAmount(input)).toBe(expected),
+    );
 
     it("marks positive amounts when signed", () => {
-        expect(["120", "-120", "0"].map(a => formatAmount(a, { signed: true }))).toEqual(["+120", "-120", "0"]);
+        expect(["120", "-120", "0"].map((a) => formatAmount(a, { signed: true }))).toEqual([
+            "+120",
+            "-120",
+            "0",
+        ]);
     });
 
     it.each([
@@ -76,7 +82,9 @@ describe("display", () => {
         ["0.000144510061", "0.0001445"],
         ["0.00014351", "0.0001435"],
         ["0", "0"],
-    ])("formats the price %s as %s", (input, expected) => expect(formatPrice(input)).toBe(expected));
+    ])("formats the price %s as %s", (input, expected) =>
+        expect(formatPrice(input)).toBe(expected),
+    );
 
     it.each([
         ["296380.87", "296381"],

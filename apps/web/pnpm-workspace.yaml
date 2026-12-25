@@ -1,6 +1,4 @@
 engineStrict: true
-allowBuilds:
-  dprint: false
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest: 5.1.2

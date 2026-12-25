@@ -6,17 +6,13 @@ export const ssr = false;
 export const _limit = 50;
 export const RECENT_LIMIT = 200; // refused
 export function helper(): void {} // refused
-export class Store { // refused
-    kept = 0;
-}
+export class Store extends Map {} // refused
 const other = 2;
 export { other }; // refused
 export { other as _other };
-export type Shown = { limit: number; };
+export type Shown = { limit: number };
 // @ts-expect-error -- erasableSyntaxOnly refuses any enum; the rule, one a route exports.
-export enum Kind { // refused
-    A,
-}
+export enum Kind {} // refused
 export default {}; // refused
 export * from "#lib/numbers.js"; // refused
 export type * from "#lib/numbers.js";

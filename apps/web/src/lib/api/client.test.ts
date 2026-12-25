@@ -1,25 +1,24 @@
-import {
-    describe,
-    expect,
-    it,
-    vi,
-} from "vite-plus/test";
-import {
-    api,
-    ledgerApi,
-    unwrap,
-    writer,
-} from "./client.js";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { api, ledgerApi, unwrap, writer } from "./client.js";
 
 describe("unwrap", () => {
     it("takes a response with no content as done, and gives the body of one with one", () => {
-        expect(() => unwrap({ data: undefined, response: new Response(null, { status: 204, statusText: "No Content" }) })).not.toThrow();
-        expect(unwrap({ data: { id: 7 }, response: new Response(null, { status: 201 }) })).toEqual({ id: 7 });
+        expect(() =>
+            unwrap({
+                data: undefined,
+                response: new Response(null, { status: 204, statusText: "No Content" }),
+            }),
+        ).not.toThrow();
+        expect(unwrap({ data: { id: 7 }, response: new Response(null, { status: 201 }) })).toEqual({
+            id: 7,
+        });
     });
 
     it("throws what the server said went wrong", () => {
         const response = new Response(null, { status: 400, statusText: "Bad Request" });
-        expect(() => unwrap({ error: { message: "only points accounts are kept by hand" }, response })).toThrow("only points accounts are kept by hand");
+        expect(() =>
+            unwrap({ error: { message: "only points accounts are kept by hand" }, response }),
+        ).toThrow("only points accounts are kept by hand");
         expect(() => unwrap({ error: undefined, response })).toThrow("Bad Request");
     });
 });
@@ -31,8 +30,10 @@ function requests(): unknown[] {
     return [
         // @ts-expect-error a query parameter the API does not have (it is `query`), among ones it has
         client.GET("/api/transactions", { params: { query: { q: "rent", limit: 0 } } }),
-        // @ts-expect-error a body field the API does not have
-        client.POST("/api/payees", { body: { counterparty: "00442168037069", name: "房東", note: "rent" } }),
+        client.POST("/api/payees", {
+            // @ts-expect-error a body field the API does not have
+            body: { counterparty: "00442168037069", name: "房東", note: "rent" },
+        }),
         // @ts-expect-error the path's own parameter is required
         client.GET("/api/accounts/{id}"),
         client.GET("/api/transactions", { params: { query: { query: "rent", limit: 0 } } }),
@@ -70,9 +71,12 @@ it("reads the ledger with the load's own fetch, and has it read again when the l
         requested.push(input as Request);
         return Promise.resolve(Response.json([]));
     };
-    const { data } = await ledgerApi({ fetch, depends: (...deps) => void depended.push(...deps) }).GET("/api/accounts");
+    const { data } = await ledgerApi({
+        fetch,
+        depends: (...deps) => void depended.push(...deps),
+    }).GET("/api/accounts");
     vi.unstubAllGlobals();
     expect(data).toEqual([]);
-    expect(requested.map(r => r.url)).toEqual(["https://finchie.test/api/accounts"]);
+    expect(requested.map((r) => r.url)).toEqual(["https://finchie.test/api/accounts"]);
     expect(depended).toEqual(["app:ledger"]);
 });

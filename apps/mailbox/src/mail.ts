@@ -2,7 +2,9 @@
 
 function split(address: string): [string, string] {
     const at = address.lastIndexOf("@");
-    return at < 0 ? ["", ""] : [address.slice(0, at).toLowerCase(), address.slice(at + 1).toLowerCase()];
+    return at < 0
+        ? ["", ""]
+        : [address.slice(0, at).toLowerCase(), address.slice(at + 1).toLowerCase()];
 }
 
 /**
@@ -88,10 +90,13 @@ const ENCODED_RUN = /(?:=\?utf-8\?[bq]\?[^?]*\?=\s*)+/gi;
 const ENCODED_WORD = /=\?utf-8\?([bq])\?([^?]*)\?=/gi;
 
 function wordBytes(encoding: string, text: string): number[] {
-    const binary = encoding.toLowerCase() === "b"
-        ? atob(text)
-        : text.replace(/_|=([0-9a-f]{2})/gi, (_, hex?: string) => hex ? String.fromCharCode(parseInt(hex, 16)) : " ");
-    return binary.split("").map(c => c.charCodeAt(0));
+    const binary =
+        encoding.toLowerCase() === "b"
+            ? atob(text)
+            : text.replace(/_|=([0-9a-f]{2})/gi, (_, hex?: string) =>
+                  hex ? String.fromCharCode(parseInt(hex, 16)) : " ",
+              );
+    return binary.split("").map((c) => c.charCodeAt(0));
 }
 
 /**
@@ -100,10 +105,12 @@ function wordBytes(encoding: string, text: string): number[] {
  * character's bytes across words.
  */
 export function decodeHeader(value: string): string {
-    return value.replace(ENCODED_RUN, run => {
+    return value.replace(ENCODED_RUN, (run) => {
         let bytes: number[];
         try {
-            bytes = [...run.matchAll(ENCODED_WORD)].flatMap(([, encoding = "", text = ""]) => wordBytes(encoding, text));
+            bytes = [...run.matchAll(ENCODED_WORD)].flatMap(([, encoding = "", text = ""]) =>
+                wordBytes(encoding, text),
+            );
         } catch {
             // atob throws on malformed base64; a subject that only names the file must not bounce a statement.
             return run;

@@ -1,10 +1,7 @@
 // The API's types, by name: nothing that runs, so a module any context loads, the service worker's
 // included, can name them. Generated from apps/backend/api/openapi.yaml by `task web:generate`.
 
-import type {
-    components,
-    paths,
-} from "./schema";
+import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
 export type Account = Schemas["Account"];
@@ -41,7 +38,13 @@ export type TransactionSearch = Schemas["TransactionSearch"];
 export type TransactionSort = Schemas["TransactionSort"];
 export type UnitFlow = Schemas["UnitFlow"];
 export type MonthFlows = Schemas["MonthFlows"];
-export type TransactionQuery = NonNullable<paths["/api/transactions"]["get"]["parameters"]["query"]>;
+export type TransactionQuery = NonNullable<
+    paths["/api/transactions"]["get"]["parameters"]["query"]
+>;
 export type DocumentQuery = NonNullable<paths["/api/documents"]["get"]["parameters"]["query"]>;
-export type NetWorthHistoryQuery = NonNullable<paths["/api/net-worth/history"]["get"]["parameters"]["query"]>;
-export type InvestmentHistoryQuery = NonNullable<paths["/api/investments/history"]["get"]["parameters"]["query"]>;
+export type NetWorthHistoryQuery = NonNullable<
+    paths["/api/net-worth/history"]["get"]["parameters"]["query"]
+>;
+export type InvestmentHistoryQuery = NonNullable<
+    paths["/api/investments/history"]["get"]["parameters"]["query"]
+>;

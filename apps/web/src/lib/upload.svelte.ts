@@ -36,7 +36,7 @@ export class Uploads {
 
     /** Queues the files and sends them in the order given; a file too large is refused without sending. */
     async add(files: Iterable<File>): Promise<void> {
-        const queued = [...files].map(file => {
+        const queued = [...files].map((file) => {
             this.entries.unshift({ key: this.#next++, name: file.name, size: file.size, sent: 0 });
             // The proxy in the array, so changes show.
             const [entry] = this.entries;
@@ -48,7 +48,7 @@ export class Uploads {
                 entry.error = `超過單檔上限 ${formatBytes(this.#options.maxBytes)}`;
                 continue;
             }
-            const sent = await this.#options.send(file, share => (entry.sent = share));
+            const sent = await this.#options.send(file, (share) => (entry.sent = share));
             if (sent.error !== undefined) entry.error = sent.error;
             else Object.assign(entry, { sent: 1, documentId: sent.documentId, same: sent.same });
             await this.#options.done();

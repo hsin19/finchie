@@ -1,92 +1,87 @@
 <script lang="ts">
-import {
-    accountName,
-    accountsHref,
-    describePrice,
-    isSmallAccount,
-    leftOut,
-    leftOutAccounts,
-    listedBalances,
-    shownNumber,
-    sortAccounts,
-} from "#lib/accounts.js";
-import type {
-    Account,
-    AccountSide,
-} from "#lib/api/client.js";
-import AccountStatus from "#lib/components/AccountStatus.svelte";
-import Head from "#lib/components/Head.svelte";
-import InvestmentTrend from "#lib/components/InvestmentTrend.svelte";
-import NetWorthTrend from "#lib/components/NetWorthTrend.svelte";
-import NewAccount from "#lib/components/NewAccount.svelte";
-import Panel from "#lib/components/Panel.svelte";
-import { today } from "#lib/dates.js";
-import { institution } from "#lib/institutions.js";
-import {
-    accountKindOrder,
-    accountKinds,
-} from "#lib/kinds.js";
-import {
-    formatAmount,
-    roundWhole,
-    sign,
-} from "#lib/money.js";
-import { overdueBehind } from "#lib/networth.js";
-import type { Shown } from "#lib/stream.svelte.js";
-import { goto } from "$app/navigation";
-import { resolve } from "$app/paths";
-import type { PageData } from "./$types";
+    import { goto } from "$app/navigation";
+    import { resolve } from "$app/paths";
+    import {
+        accountName,
+        accountsHref,
+        describePrice,
+        isSmallAccount,
+        leftOut,
+        leftOutAccounts,
+        listedBalances,
+        shownNumber,
+        sortAccounts,
+    } from "#lib/accounts.js";
+    import type { Account, AccountSide } from "#lib/api/client.js";
+    import AccountStatus from "#lib/components/AccountStatus.svelte";
+    import Head from "#lib/components/Head.svelte";
+    import InvestmentTrend from "#lib/components/InvestmentTrend.svelte";
+    import NetWorthTrend from "#lib/components/NetWorthTrend.svelte";
+    import NewAccount from "#lib/components/NewAccount.svelte";
+    import Panel from "#lib/components/Panel.svelte";
+    import { today } from "#lib/dates.js";
+    import { institution } from "#lib/institutions.js";
+    import { accountKindOrder, accountKinds } from "#lib/kinds.js";
+    import { formatAmount, roundWhole, sign } from "#lib/money.js";
+    import { overdueBehind } from "#lib/networth.js";
+    import { named } from "#lib/notices.js";
+    import type { Shown } from "#lib/stream.svelte.js";
+    import type { PageData } from "./$types";
 
-let { data }: { data: Shown<PageData>; } = $props();
+    let { data }: { data: Shown<PageData> } = $props();
 
-const base = $derived(data.settings.baseCurrency);
-const hideSmall = $derived(!data.all);
-// The form for an account kept by hand; not a filter, so not in the URL.
-let adding = $state(false);
-// For telling how old balances are and which points lapse soon; the page is not open across days.
-const now = today();
+    const base = $derived(data.settings.baseCurrency);
+    const hideSmall = $derived(!data.all);
+    // The form for an account kept by hand; not a filter, so not in the URL.
+    let adding = $state(false);
+    // For telling how old balances are and which points lapse soon; the page is not open across days.
+    const now = today();
 
-const worthOf = $derived(new Map(data.netWorth.byKind.map(k => [k.kind, k])));
-const overdue = $derived(overdueBehind(data.netWorth, data.accounts, now));
+    const worthOf = $derived(new Map(data.netWorth.byKind.map((k) => [k.kind, k])));
+    const overdue = $derived(overdueBehind(data.netWorth, data.accounts, now));
 
-// What the owner has, then what they owe (ADR 0022); by kind within each, in a fixed order. Small
-// accounts are left out of the list, never out of the totals.
-const sides: { side: AccountSide; title: string; }[] = [
-    { side: "asset", title: "ASSETS · 資產" },
-    { side: "liability", title: "LIABILITIES · 負債" },
-];
-const groups = $derived(
-    accountKindOrder
-        .map(kind => {
-            const accounts = data.accounts.filter(a => a.kind === kind);
-            const listed = hideSmall ? accounts.filter(a => !isSmallAccount(a)) : accounts;
-            const worth = worthOf.get(kind);
-            return {
-                kind,
-                side: accounts[0]?.side ?? "asset",
-                accounts: sortAccounts(listed, data.sort),
-                // What the list leaves out, in words; "" when nothing of worth.
-                hidden: leftOutAccounts(accounts.filter(a => !listed.includes(a))),
-                worth,
-                // Points until the owner gives them a value (ADR 0019).
-                worthless: (worth?.unvalued ?? accounts.length) === accounts.length,
-            };
-        })
-        .filter(group => group.accounts.length > 0 || group.hidden !== ""),
-);
+    // What the owner has, then what they owe (ADR 0022); by kind within each, in a fixed order. Small
+    // accounts are left out of the list, never out of the totals.
+    const sides: { side: AccountSide; title: string }[] = [
+        { side: "asset", title: "ASSETS · 資產" },
+        { side: "liability", title: "LIABILITIES · 負債" },
+    ];
+    const groups = $derived(
+        accountKindOrder
+            .map((kind) => {
+                const accounts = data.accounts.filter((a) => a.kind === kind);
+                const listed = hideSmall ? accounts.filter((a) => !isSmallAccount(a)) : accounts;
+                const worth = worthOf.get(kind);
+                return {
+                    kind,
+                    side: accounts[0]?.side ?? "asset",
+                    accounts: sortAccounts(listed, data.sort),
+                    // What the list leaves out, in words; "" when nothing of worth.
+                    hidden: leftOutAccounts(accounts.filter((a) => !listed.includes(a))),
+                    worth,
+                    // Points until the owner gives them a value (ADR 0019).
+                    worthless: (worth?.unvalued ?? accounts.length) === accounts.length,
+                };
+            })
+            .filter((group) => group.accounts.length > 0 || group.hidden !== ""),
+    );
 
-const sorts = $derived([
-    { value: "balance", label: "依金額", href: accountsHref({ sort: "balance", all: data.all }) },
-    { value: "bank", label: "依銀行", href: accountsHref({ sort: "bank", all: data.all }) },
-]);
+    const sorts = $derived([
+        {
+            value: "balance",
+            label: "依金額",
+            href: accountsHref({ sort: "balance", all: data.all }),
+        },
+        { value: "bank", label: "依銀行", href: accountsHref({ sort: "bank", all: data.all }) },
+    ]);
 
-const gapped = $derived(data.accounts.filter(a => a.gaps.length > 0));
+    const gapped = $derived(data.accounts.filter((a) => a.gaps.length > 0));
 
-const SMALL_ONLY = "都不到 NT$1,000：取消勾選「隱藏 < NT$1,000」就會列出。";
+    const SMALL_ONLY = "都不到 NT$1,000：取消勾選「隱藏 < NT$1,000」就會列出。";
 
-function href(account: Account) {
-    return resolve("/accounts/[id]", { id: String(account.id) });
-}
+    function href(account: Account) {
+        return resolve("/accounts/[id]", { id: String(account.id) });
+    }
 </script>
 
 {#snippet balances(account: Account, side: AccountSide)}
@@ -95,12 +90,18 @@ function href(account: Account) {
     <!-- An account holding NT$ alone is worth its balance: no worth line of its own. -->
     {@const ntdOnly = account.balances.length === 1 && account.balances[0]?.unit === base}
     <!-- A worth line only where something has a worth: not for points no one has valued. -->
-    {@const worthLine = !ntdOnly && (account.worth !== undefined || account.balances.some(b => b.worth !== undefined))}
+    {@const worthLine =
+        !ntdOnly &&
+        (account.worth !== undefined || account.balances.some((b) => b.worth !== undefined))}
     {@const lapsing = account.nextLapse}
     {#if worthLine}
         <div
-            class={account.worth !== undefined && sign(account.worth) < 0 ? "text-neg" : "text-accent-soft"}
-            title={account.worthFrom === "valuation" ? "有幣種沒有價格：取交易所的估值" : "各項折合新臺幣加總"}
+            class={account.worth !== undefined && sign(account.worth) < 0
+                ? "text-neg"
+                : "text-accent-soft"}
+            title={account.worthFrom === "valuation"
+                ? "有幣種沒有價格：取交易所的估值"
+                : "各項折合新臺幣加總"}
         >
             {#if account.worth !== undefined}
                 ≈ {formatAmount(roundWhole(account.worth))} <span class="text-mute">{base}</span>
@@ -111,11 +112,21 @@ function href(account: Account) {
     {/if}
     {#each view.listed as balance (balance.unit)}
         <!-- A liability's balance is what is owed, as printed (ADR 0022). -->
-        <div class={sign(balance.amount) < 0 || side === "liability" ? "text-neg" : ntdOnly ? "text-accent-soft" : "text-ink"}>
-            {formatAmount(balance.amount)} <span class="text-mute">{balance.unit}{balance.code ? ` ${balance.code}` : ""}</span>
+        <div
+            class={sign(balance.amount) < 0 || side === "liability"
+                ? "text-neg"
+                : ntdOnly
+                  ? "text-accent-soft"
+                  : "text-ink"}
+        >
+            {formatAmount(balance.amount)}
+            <span class="text-mute">{balance.unit}{balance.code ? ` ${balance.code}` : ""}</span>
         </div>
         {#if balance.unit !== base && balance.worth !== undefined}
-            <div class="text-[12px] text-mute" title={balance.price ? describePrice(balance.unit, balance.price, base) : ""}>
+            <div
+                class="text-[12px] text-mute"
+                title={balance.price ? describePrice(balance.unit, balance.price, base) : ""}
+            >
                 ≈ NT${formatAmount(balance.worth)}
             </div>
         {/if}
@@ -123,7 +134,9 @@ function href(account: Account) {
     {#if note}<div class="text-[12px] text-mute">{note}</div>{/if}
     {#if lapsing}
         <div class="text-[12px] {lapsing.soon ? 'text-neg' : 'text-mute'}">
-            {formatAmount(lapsing.amount)} {lapsing.unit} {lapsing.by} 前到期{lapsing.estimated ? "（推算）" : ""}
+            {formatAmount(lapsing.amount)}
+            {lapsing.unit}
+            {lapsing.by} 前到期{lapsing.estimated ? "（推算）" : ""}
         </div>
     {/if}
 {/snippet}
@@ -137,7 +150,7 @@ function href(account: Account) {
         <ul class="mt-1.5">
             {#each gapped as account (account.id)}
                 <li>
-                    <a href={href(account)}>{institution(account.institution).name} {accountName(account)} {shownNumber(account)}</a>
+                    <a href={href(account)}>{named(account)} {shownNumber(account)}</a>
                     <span class="text-mute">· {account.gaps.length} 段</span>
                 </li>
             {/each}
@@ -149,8 +162,16 @@ function href(account: Account) {
     <div class="flex flex-wrap items-baseline gap-x-8 gap-y-2">
         <div>
             <div class="label">NET · 淨額</div>
-            <div class="text-[20px] font-bold {sign(data.netWorth.net) < 0 ? 'text-neg' : 'text-ink-bright'}">≈ NT${formatAmount(data.netWorth.net)}</div>
-            {#if data.netWorth.unvalued > 0}<div class="text-[12px] text-mute">{data.netWorth.unvalued} 個帳戶沒有價格，不計</div>{/if}
+            <div
+                class="text-[20px] font-bold {sign(data.netWorth.net) < 0
+                    ? 'text-neg'
+                    : 'text-ink-bright'}"
+            >
+                ≈ NT${formatAmount(data.netWorth.net)}
+            </div>
+            {#if data.netWorth.unvalued > 0}<div class="text-[12px] text-mute">
+                    {data.netWorth.unvalued} 個帳戶沒有價格，不計
+                </div>{/if}
         </div>
         <div>
             <div class="label">ASSETS · 資產</div>
@@ -158,13 +179,19 @@ function href(account: Account) {
         </div>
         <div>
             <div class="label">LIABILITIES · 負債</div>
-            <div class={sign(data.netWorth.liabilities) < 0 ? "text-neg" : "text-dim"}>≈ NT${formatAmount(data.netWorth.liabilities)}</div>
+            <div class={sign(data.netWorth.liabilities) < 0 ? "text-neg" : "text-dim"}>
+                ≈ NT${formatAmount(data.netWorth.liabilities)}
+            </div>
         </div>
         <!-- Each kind there is an account of; points have no worth until the owner gives them one. -->
-        {#each data.netWorth.byKind.filter(k => groups.some(g => g.kind === k.kind && !g.worthless)) as k (k.kind)}
+        {#each data.netWorth.byKind.filter( (k) => groups.some((g) => g.kind === k.kind && !g.worthless) ) as k (k.kind)}
             <div>
                 <div class="label">{accountKinds[k.kind].worth}</div>
-                <div class={sign(k.worth) < 0 ? "text-neg" : ""}>≈ NT${formatAmount(k.worth)}{k.unvalued ? `（${k.unvalued} 個帳戶沒有價格，不計）` : ""}</div>
+                <div class={sign(k.worth) < 0 ? "text-neg" : ""}>
+                    ≈ NT${formatAmount(k.worth)}{k.unvalued
+                        ? `（${k.unvalued} 個帳戶沒有價格，不計）`
+                        : ""}
+                </div>
             </div>
         {/each}
     </div>
@@ -173,7 +200,12 @@ function href(account: Account) {
     {#if overdue.length > 0}
         <div class="text-[12px] text-mute">
             {overdue.length} 個帳戶太久沒更新，淨額用的是它們最後一次的餘額 ·
-            {#each overdue as account, i (account.id)}{i > 0 ? "、" : ""}<a href={href(account)} class="text-accent hover:text-accent-soft">{institution(account.institution).name} {accountName(account)}</a>{/each}
+            {#each overdue as account, i (account.id)}{i > 0 ? "、" : ""}<a
+                    href={href(account)}
+                    class="text-accent hover:text-accent-soft"
+                >
+                    {named(account)}
+                </a>{/each}
         </div>
     {/if}
 </section>
@@ -198,36 +230,52 @@ function href(account: Account) {
             <a
                 href={sort.href}
                 aria-current={data.sort === sort.value ? "page" : undefined}
-                class="rounded-[4px] border px-2 py-1 {data.sort === sort.value ? 'border-accent text-ink' : 'border-line text-dim hover:text-ink'}"
-            >{sort.label}</a>
+                class="rounded-[4px] border px-2 py-1 {data.sort === sort.value
+                    ? 'border-accent text-ink'
+                    : 'border-line text-dim hover:text-ink'}"
+            >
+                {sort.label}
+            </a>
         {/each}
     </nav>
-    <label class="flex min-h-9 items-center gap-1.5 text-dim" title="帳戶和餘額都算；合計照樣全部加進去">
+    <label
+        class="flex min-h-9 items-center gap-1.5 text-dim"
+        title="帳戶和餘額都算；合計照樣全部加進去"
+    >
         <input
             type="checkbox"
             class="accent-accent"
             checked={hideSmall}
-            onchange={event => void goto(accountsHref({ sort: data.sort, all: !event.currentTarget.checked }))}
+            onchange={(event) =>
+                void goto(accountsHref({ sort: data.sort, all: !event.currentTarget.checked }))}
         />
         隱藏 &lt; NT$1,000
     </label>
     <span>外幣以最新匯率折合新臺幣比較</span>
     {#if !adding}
-        <button type="button" class="ml-auto text-dim hover:text-ink" onclick={() => (adding = true)}>＋ 新增帳戶</button>
+        <button
+            type="button"
+            class="ml-auto text-dim hover:text-ink"
+            onclick={() => (adding = true)}
+        >
+            ＋ 新增帳戶
+        </button>
     {/if}
 </div>
 
 {#if adding}<NewAccount onclose={() => (adding = false)} />{/if}
 
 {#each sides as { side, title } (side)}
-    {#if groups.some(g => g.side === side)}<h2 class="label px-0.5 pt-1">{title}</h2>{/if}
-    {#each groups.filter(g => g.side === side) as group (group.kind)}
+    {#if groups.some((g) => g.side === side)}<h2 class="label px-0.5 pt-1">{title}</h2>{/if}
+    {#each groups.filter((g) => g.side === side) as group (group.kind)}
         <Panel title="ACCOUNTS · {accountKinds[group.kind].label}（{group.accounts.length}）" h1>
             {#snippet aside()}
                 {#if group.worthless || !group.worth}
                     沒有價值，不計入淨值
                 {:else}
-                    合計 ≈ NT${formatAmount(group.worth.worth)}{group.worth.unvalued ? `（${group.worth.unvalued} 個帳戶沒有價格，不計）` : ""}
+                    合計 ≈ NT${formatAmount(group.worth.worth)}{group.worth.unvalued
+                        ? `（${group.worth.unvalued} 個帳戶沒有價格，不計）`
+                        : ""}
                 {/if}
                 {#if group.hidden}· {group.hidden}{/if}
             {/snippet}
@@ -241,16 +289,29 @@ function href(account: Account) {
                         <col class="w-[22rem]" />
                         <col class="w-44" />
                     </colgroup>
-                    <Head columns={["BANK", "ACCOUNT", side === "liability" ? "OWED" : "BALANCE", "STATUS"]} right={[2]} last="pl-4" />
+                    <Head
+                        columns={[
+                            "BANK",
+                            "ACCOUNT",
+                            side === "liability" ? "OWED" : "BALANCE",
+                            "STATUS",
+                        ]}
+                        right={[2]}
+                        last="pl-4"
+                    />
                     <tbody>
                         {#each group.accounts as account (account.id)}
                             <tr class="border-t border-rule align-top hover:bg-raised">
                                 <td class="py-2.5 pr-2">{institution(account.institution).name}</td>
                                 <td class="px-2 py-2.5">
                                     <a href={href(account)}>{accountName(account)}</a>
-                                    {#if shownNumber(account)}<span class="text-mute">{shownNumber(account)}</span>{/if}
+                                    {#if shownNumber(account)}<span class="text-mute">
+                                            {shownNumber(account)}
+                                        </span>{/if}
                                 </td>
-                                <td class="px-2 py-2.5 text-right">{@render balances(account, side)}</td>
+                                <td class="px-2 py-2.5 text-right">
+                                    {@render balances(account, side)}
+                                </td>
                                 <!-- Quiet while all is well: how old its newest balance is, then only what needs a look. -->
                                 <td class="py-2.5 pl-4"><AccountStatus {account} today={now} /></td>
                             </tr>
@@ -264,15 +325,28 @@ function href(account: Account) {
             <ul class="m-0 list-none p-0 md:hidden">
                 {#each group.accounts as account (account.id)}
                     <li class="border-t border-rule">
-                        <a href={href(account)} class="flex flex-col gap-1 py-2.5 text-ink hover:text-ink">
+                        <a
+                            href={href(account)}
+                            class="flex flex-col gap-1 py-2.5 text-ink hover:text-ink"
+                        >
                             <span class="flex items-start justify-between gap-3">
                                 <span class="min-w-0">
-                                    <span class="text-dim">{institution(account.institution).name}</span> <span class="text-accent">{accountName(account)}</span>
-                                    {#if shownNumber(account)}<span class="block truncate text-[12px] text-mute">{shownNumber(account)}</span>{/if}
+                                    <span class="text-dim">
+                                        {institution(account.institution).name}
+                                    </span> <span class="text-accent">{accountName(account)}</span>
+                                    {#if shownNumber(account)}<span
+                                            class="block truncate text-[12px] text-mute"
+                                        >
+                                            {shownNumber(account)}
+                                        </span>{/if}
                                 </span>
-                                <span class="shrink-0 text-right">{@render balances(account, side)}</span>
+                                <span class="shrink-0 text-right">
+                                    {@render balances(account, side)}
+                                </span>
                             </span>
-                            <span class="flex flex-wrap items-baseline gap-x-3 text-[12px]"><AccountStatus {account} today={now} /></span>
+                            <span class="flex flex-wrap items-baseline gap-x-3 text-[12px]">
+                                <AccountStatus {account} today={now} />
+                            </span>
                         </a>
                     </li>
                 {:else}
@@ -283,5 +357,7 @@ function href(account: Account) {
     {/each}
 {/each}
 {#if groups.length === 0}
-    <section class="panel px-3.5 py-2.5 text-dim">還沒有帳戶：上傳一封帳單或對帳單，就會出現。</section>
+    <section class="panel px-3.5 py-2.5 text-dim">
+        還沒有帳戶：上傳一封帳單或對帳單，就會出現。
+    </section>
 {/if}

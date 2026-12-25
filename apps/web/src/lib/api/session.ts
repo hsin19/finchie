@@ -25,10 +25,12 @@ export function withSession(fetchFn: typeof fetch, signIn: () => boolean): typeo
     return async (input, init) => {
         const response = await fetchFn(input, init);
         if (!signedOut(response)) return response;
-        const method = input instanceof Request ? input.method : init?.method ?? "GET";
+        const method = input instanceof Request ? input.method : (init?.method ?? "GET");
         if (method === "GET" && signIn()) return new Promise<Response>(() => {});
         // A redirect not followed has no status and no body: say what it means.
-        return response.status === 401 ? response : Response.json({ message: SIGNED_OUT }, { status: 401 });
+        return response.status === 401
+            ? response
+            : Response.json({ message: SIGNED_OUT }, { status: 401 });
     };
 }
 

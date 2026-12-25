@@ -2,21 +2,19 @@
 // manifest, the icons it names (made at build time, icons.ts), the page's head, and one colour written
 // in five places.
 
-import {
-    existsSync,
-    readFileSync,
-} from "node:fs";
-import {
-    describe,
-    expect,
-    it,
-} from "vite-plus/test";
+import { existsSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vite-plus/test";
 import { icons } from "../../icons.js";
 
 const root = new URL("../../", import.meta.url);
 const text = (path: string) => readFileSync(new URL(path, root), "utf8");
 
-const manifest = JSON.parse(text("static/manifest.json")) as { background_color: string; theme_color: string; icons: { sizes: string; }[]; shortcuts: { url: string; }[]; };
+const manifest = JSON.parse(text("static/manifest.json")) as {
+    background_color: string;
+    theme_color: string;
+    icons: { sizes: string }[];
+    shortcuts: { url: string }[];
+};
 const html = text("src/app.html");
 
 describe("the web app manifest", () => {
@@ -26,30 +24,45 @@ describe("the web app manifest", () => {
 
     it("names every icon the build makes for it, and no other", async () => {
         const made = await icons();
-        const entry = (purpose?: string) => (icon: { name: string; width: number; height: number; mimeType: string; }) => ({
-            src: icon.name,
-            sizes: `${icon.width}x${icon.height}`,
-            type: icon.mimeType,
-            ...(purpose && { purpose }),
-        });
-        expect(manifest.icons).toEqual([...made.plain.map(entry()), ...made.maskable.map(entry("maskable"))]);
-        expect(manifest.icons.map(icon => icon.sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
+        const entry =
+            (purpose?: string) =>
+            (icon: { name: string; width: number; height: number; mimeType: string }) => ({
+                src: icon.name,
+                sizes: `${icon.width}x${icon.height}`,
+                type: icon.mimeType,
+                ...(purpose && { purpose }),
+            });
+        expect(manifest.icons).toEqual([
+            ...made.plain.map(entry()),
+            ...made.maskable.map(entry("maskable")),
+        ]);
+        expect(manifest.icons.map((icon) => icon.sizes)).toEqual(
+            expect.arrayContaining(["192x192", "512x512"]),
+        );
     });
 
     it("has shortcuts to pages that exist", () => {
         expect(manifest.shortcuts.length).toBeGreaterThan(0);
-        for (const shortcut of manifest.shortcuts) expect(existsSync(new URL(`src/routes${shortcut.url}/+page.svelte`, root)), shortcut.url).toBe(true);
+        for (const shortcut of manifest.shortcuts)
+            expect(
+                existsSync(new URL(`src/routes${shortcut.url}/+page.svelte`, root)),
+                shortcut.url,
+            ).toBe(true);
     });
 });
 
 describe("the page's head", () => {
     it("fetches the manifest with cookies, or Cloudflare Access answers with its login page", () => {
-        expect(html).toMatch(/<link rel="manifest" href="%sveltekit\.assets%\/manifest\.json" crossorigin="use-credentials" \/>/);
+        expect(html).toMatch(
+            /<link\s+rel="manifest"\s+href="%sveltekit\.assets%\/manifest\.json"\s+crossorigin="use-credentials"\s*\/>/,
+        );
     });
 
     it("names the Apple touch icon the build makes", async () => {
-        const icon = /<link rel="apple-touch-icon" href="%sveltekit\.assets%\/([^"]+)"/.exec(html)?.[1];
-        expect((await icons()).apple.map(made => made.name)).toEqual([icon]);
+        const icon = /<link rel="apple-touch-icon" href="%sveltekit\.assets%\/([^"]+)"/.exec(
+            html,
+        )?.[1];
+        expect((await icons()).apple.map((made) => made.name)).toEqual([icon]);
     });
 });
 
@@ -58,7 +71,9 @@ it("draws the icons at the size they are named for", async () => {
     for (const icon of [...made.plain, ...made.maskable, ...made.apple]) {
         const png = await icon.buffer();
         // A PNG's width and height, from its header.
-        expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.name).toBe(`${icon.width}x${icon.height}`);
+        expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.name).toBe(
+            `${icon.width}x${icon.height}`,
+        );
     }
 });
 
@@ -71,5 +86,11 @@ it("has the same background colour on the page, in the manifest, and behind the 
         themeColor: /<meta name="theme-color" content="([^"]+)"/.exec(html)?.[1],
         icon: /<rect [^>]*fill="([^"]+)"/.exec(text("src/icon.svg"))?.[1],
         iconPadding: /background: "([^"]+)"/.exec(text("icons.ts"))?.[1],
-    }).toEqual({ manifestBackground: ground, manifestTheme: ground, themeColor: ground, icon: ground, iconPadding: ground });
+    }).toEqual({
+        manifestBackground: ground,
+        manifestTheme: ground,
+        themeColor: ground,
+        icon: ground,
+        iconPadding: ground,
+    });
 });
