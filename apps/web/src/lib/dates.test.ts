@@ -51,6 +51,10 @@ describe("days", () => {
         expect(today(new Date("2026-11-09T20:00:00Z"))).toBe("2026-11-10");
     });
 
+    it("refuses a weekday of what is no date", () => {
+        expect(() => weekday("")).toThrow("not a date");
+    });
+
     it("tells a time in local time", () => {
         const at = new Date(2026, 10, 5, 7, 8, 3);
         expect([timeOfDay(at), shortDateTime(at.toISOString())]).toEqual(["07:08:03", "11/05 07:08"]);

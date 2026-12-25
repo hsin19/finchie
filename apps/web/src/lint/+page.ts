@@ -11,6 +11,7 @@ const other = 2;
 export { other }; // refused
 export { other as _other };
 export type Shown = { limit: number; };
+// @ts-expect-error -- erasableSyntaxOnly refuses any enum; the rule, one a route exports.
 export enum Kind { // refused
     A,
 }

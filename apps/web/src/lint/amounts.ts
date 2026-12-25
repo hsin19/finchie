@@ -7,8 +7,9 @@ import { wholeNumber } from "#lib/numbers.js";
 type Transaction = components["schemas"]["Transaction"];
 
 export function figures(rows: Transaction[], page: string | null, stored: unknown): number[] {
-    const amount = rows[0].amount;
-    const { balance } = rows[0];
+    const [row] = rows;
+    if (!row) return [];
+    const { amount, balance } = row;
     return [
         rows.reduce((total, t) => total + Number(t.amount), 0), // refused
         parseFloat(amount), // refused

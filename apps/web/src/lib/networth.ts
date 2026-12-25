@@ -60,12 +60,15 @@ export function trendColumns(points: readonly NetWorthPoint[]) {
     const floor = Math.min(0, ...nets);
     const span = top - floor || 1;
     const zero = ((0 - floor) / span) * 100;
-    const columns = points.map((point, i) => ({
-        point,
-        bottom: ((Math.min(0, nets[i]) - floor) / span) * 100,
-        height: (Math.abs(nets[i]) / span) * 100,
-        negative: nets[i] < 0,
-    }));
+    const columns = points.map(point => {
+        const net = approx(point.net);
+        return {
+            point,
+            bottom: ((Math.min(0, net) - floor) / span) * 100,
+            height: (Math.abs(net) / span) * 100,
+            negative: net < 0,
+        };
+    });
     return { columns, zero };
 }
 

@@ -59,7 +59,7 @@ describe("Search", () => {
         type(search, "ub");
         vi.advanceTimersByTime(250);
         type(search, "uber");
-        settle(sent[0]);
+        settle(sent[0]!);
         expect(search.value).toBe("uber");
         vi.advanceTimersByTime(250);
         expect(sent).toEqual(["ub", "uber"]);

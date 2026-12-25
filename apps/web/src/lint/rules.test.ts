@@ -23,6 +23,6 @@ it.each([
         // A line ends in "// refused", or, in markup, follows "<!-- refused: the next line -->".
         const marked = lines.flatMap((line, i) => line.endsWith("// refused") || lines[i - 1]?.trim() === "<!-- refused: the next line -->" ? [i + 1] : []);
         expect(marked.length).toBeGreaterThan(0);
-        expect({ file, reported: result.messages.map(m => `${m.line} ${m.ruleId}`) }).toEqual({ file, reported: marked.map(line => `${line} ${rule}`) });
+        expect({ file, reported: result!.messages.map(m => `${m.line} ${m.ruleId}`) }).toEqual({ file, reported: marked.map(line => `${line} ${rule}`) });
     }
 }, 60_000);

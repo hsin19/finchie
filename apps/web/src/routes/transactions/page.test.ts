@@ -41,7 +41,7 @@ describe("transactions load", () => {
     it("asks for the filters and the page in the URL, in the latest month by default", async () => {
         const { result, requested } = run("?kind=purchase&account=7&hide=transfers&page=2", 79);
         await expect(result).resolves.toMatchObject({ filters: { kinds: ["purchase"], page: 2 } });
-        expect(Object.fromEntries(requested[0].searchParams)).toMatchObject({
+        expect(Object.fromEntries(requested[0]!.searchParams)).toMatchObject({
             from: "2026-10-01",
             to: "2026-10-31",
             kind: "purchase",

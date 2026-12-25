@@ -32,8 +32,13 @@ let { points, kind, accounts = [] }: {
 
 let active = $state<number>();
 const lines = $derived(investmentLines(points));
-const first = $derived(points[0]);
-const last = $derived(points.at(-1)!);
+// Read only where there is a day to show: without one, ChartPanel shows `empty` in place of what needs these.
+const { first, last } = $derived.by(() => {
+    const first = points[0];
+    const last = points.at(-1);
+    if (!first || !last) throw new Error("expected at least one day of investments to show");
+    return { first, last };
+});
 
 const percent = (p: InvestmentPoint) => (p.returnPercent === undefined ? "—" : `${formatAmount(p.returnPercent, { signed: true })}%`);
 </script>
@@ -80,16 +85,18 @@ const percent = (p: InvestmentPoint) => (p.returnPercent === undefined ? "—" :
             </div>
             {#if active !== undefined}
                 {@const point = points[active]}
-                <Tip left="{investmentX(active, points.length)}%" right={active < points.length / 2} gap={8} class="min-w-44 max-w-64">
-                    <div class="mb-1 text-ink-bright">{point.on}</div>
-                    {@render tipLine("市值", formatAmount(point.worth))}
-                    {@render tipLine("淨投入", formatAmount(point.invested))}
-                    {@render tipLine("損益", formatAmount(point.gain, { signed: true }), signTone(point.gain))}
-                    {@render tipLine("報酬率", percent(point), signTone(point.gain))}
-                    {#if point.unvalued > 0}<div class="text-mute">{point.unvalued} 個帳戶沒有價格，兩邊都不計</div>{/if}
-                    {#if point.unpriced > 0}<div class="text-mute">{point.unpriced} 筆轉入轉出沒有價格，不計</div>{/if}
-                    {#if !point.complete}<div class="mt-1 text-accent">{kind ? "估計：這個帳戶還沒回報到這天" : behindNote(point.behind, accounts)}</div>{/if}
-                </Tip>
+                {#if point}
+                    <Tip left="{investmentX(active, points.length)}%" right={active < points.length / 2} gap={8} class="min-w-44 max-w-64">
+                        <div class="mb-1 text-ink-bright">{point.on}</div>
+                        {@render tipLine("市值", formatAmount(point.worth))}
+                        {@render tipLine("淨投入", formatAmount(point.invested))}
+                        {@render tipLine("損益", formatAmount(point.gain, { signed: true }), signTone(point.gain))}
+                        {@render tipLine("報酬率", percent(point), signTone(point.gain))}
+                        {#if point.unvalued > 0}<div class="text-mute">{point.unvalued} 個帳戶沒有價格，兩邊都不計</div>{/if}
+                        {#if point.unpriced > 0}<div class="text-mute">{point.unpriced} 筆轉入轉出沒有價格，不計</div>{/if}
+                        {#if !point.complete}<div class="mt-1 text-accent">{kind ? "估計：這個帳戶還沒回報到這天" : behindNote(point.behind, accounts)}</div>{/if}
+                    </Tip>
+                {/if}
             {/if}
         </div>
         <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 text-[12px] text-mute">

@@ -16,7 +16,7 @@ function uploads(answers: Record<string, Sent>, maxBytes = 100) {
         send: async (f, progress) => {
             order.push(f.name);
             progress(0.5);
-            return answers[f.name];
+            return answers[f.name]!;
         },
         done: async () => reloads++,
     });
@@ -35,13 +35,13 @@ describe("Uploads", () => {
     it("keeps why a file was refused", async () => {
         const { u } = uploads({ "a.eml": { error: "not an e-mail" } });
         await u.add([file("a.eml")]);
-        expect(u.entries[0].error).toBe("not an e-mail");
+        expect(u.entries[0]!.error).toBe("not an e-mail");
     });
 
     it("refuses a file over the backend's limit without sending it", async () => {
         const { u, order } = uploads({}, 1024);
         await u.add([file("big.eml", 2048)]);
         expect(order).toEqual([]);
-        expect(u.entries[0].error).toBe("超過單檔上限 1 KB");
+        expect(u.entries[0]!.error).toBe("超過單檔上限 1 KB");
     });
 });

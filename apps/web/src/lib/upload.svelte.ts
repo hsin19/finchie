@@ -39,7 +39,9 @@ export class Uploads {
         const queued = [...files].map(file => {
             this.entries.unshift({ key: this.#next++, name: file.name, size: file.size, sent: 0 });
             // The proxy in the array, so changes show.
-            return { entry: this.entries[0], file };
+            const [entry] = this.entries;
+            if (!entry) throw new Error("the upload just listed is not there");
+            return { entry, file };
         });
         for (const { entry, file } of queued) {
             if (file.size > this.#options.maxBytes) {

@@ -93,7 +93,7 @@ function href(account: Account) {
     {@const view = listedBalances(account, hideSmall)}
     {@const note = leftOut(view)}
     <!-- An account holding NT$ alone is worth its balance: no worth line of its own. -->
-    {@const ntdOnly = account.balances.length === 1 && account.balances[0].unit === base}
+    {@const ntdOnly = account.balances.length === 1 && account.balances[0]?.unit === base}
     <!-- A worth line only where something has a worth: not for points no one has valued. -->
     {@const worthLine = !ntdOnly && (account.worth !== undefined || account.balances.some(b => b.worth !== undefined))}
     {@const lapsing = account.nextLapse}

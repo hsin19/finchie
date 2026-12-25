@@ -37,7 +37,7 @@ it("tags a bill by what became of its document, else by whether it adds up, and 
 
 describe("checks", () => {
     it("is what the bill prints less what its lines come to, check by check", () => {
-        expect(checkDelta(off.checks[0])).toBe("119.5");
+        expect(checkDelta(off.checks[0]!)).toBe("119.5");
         expect(failingChecks(off).map(c => c.name)).toEqual(["本期新增款項", "e point"]);
     });
 

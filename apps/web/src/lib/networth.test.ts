@@ -54,7 +54,7 @@ describe("trendColumns", () => {
         const { columns, zero } = trendColumns([point("2026-09-30", "300"), point("2026-10-31", "-100", { complete: false })]);
         expect(zero).toBe(25);
         expect(columns.map(c => [c.bottom, c.height, c.negative])).toEqual([[25, 75, false], [0, 25, true]]);
-        expect(columns[1].point.complete).toBe(false);
+        expect(columns[1]!.point.complete).toBe(false);
     });
 
     it("keeps a flat line at the bottom when everything is zero", () => {

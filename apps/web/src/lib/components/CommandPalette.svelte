@@ -18,6 +18,7 @@ const matches = $derived.by(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return commands.filter(c => words.every(w => `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(w))).slice(0, 12);
 });
+const current = $derived(matches[active]);
 
 $effect(() => {
     if (open) {
@@ -36,7 +37,7 @@ function onkeydown(event: KeyboardEvent) {
     if (composing(event)) return;
     if (event.key === "ArrowDown") active = Math.min(active + 1, matches.length - 1);
     else if (event.key === "ArrowUp") active = Math.max(active - 1, 0);
-    else if (event.key === "Enter") run(matches[active]);
+    else if (event.key === "Enter") run(current);
     else return;
     event.preventDefault();
 }
@@ -58,7 +59,7 @@ function onkeydown(event: KeyboardEvent) {
             role="combobox"
             aria-expanded="true"
             aria-controls="command-list"
-            aria-activedescendant={matches[active] ? `command-${matches[active].id}` : undefined}
+            aria-activedescendant={current ? `command-${current.id}` : undefined}
         />
     </div>
     <ul id="command-list" role="listbox" class="m-0 max-h-[50vh] list-none overflow-y-auto p-2">

@@ -46,7 +46,10 @@ const hover = (i: number) => ({ onmouseenter: () => (active = i), onmouseleave: 
         {/each}
     </div>
     {#if active !== undefined}
+        {@const item = items[active]}
         {@const right = active < items.length / 2}
-        <Tip left="{gutter}px + (100% - {gutter}px) * {(active + (right ? 1 : 0)) / items.length}" {right} gap={4} class={tipClass}>{@render tip(items[active])}</Tip>
+        {#if item !== undefined}
+            <Tip left="{gutter}px + (100% - {gutter}px) * {(active + (right ? 1 : 0)) / items.length}" {right} gap={4} class={tipClass}>{@render tip(item)}</Tip>
+        {/if}
     {/if}
 </div>

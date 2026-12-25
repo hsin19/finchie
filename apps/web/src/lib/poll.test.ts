@@ -18,7 +18,7 @@ function polling(waitingFor: string, answers: (string | Error)[], options: Param
     const looks: number[] = [];
     const p = poll(async () => {
         looks.push(Date.now() - start);
-        const answer = answers.length > 1 ? answers.shift()! : answers[0];
+        const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
         if (answer instanceof Error) throw answer;
         return answer;
     }, options);
