@@ -8,7 +8,7 @@ What each page shows is in its code: `src/routes/`, where a `+page.svelte` draws
 
 `task --list` shows the `web:` tasks. `task web:dev` proxies `/api` to the backend on :8080 (`task backend:run`); `task backend:web` builds the app into the backend, so the backend serves it.
 
-Vite, Vitest, and Oxfmt, which formats, come with [Vite+](https://viteplus.dev) (`vp`), configured in `vite.config.ts`; ESLint and svelte-check stay beside it, since its linter, Oxlint, cannot read a component's template. The formatting in `vite.shared.ts` and the lint rules in `eslint.shared.js` are shared by the owner's repositories: the originals are in hsin19/actions, and `lint-repo --fix` brings them here. The app's own rules are in `eslint.config.js`.
+Vite, Vitest, and Oxfmt, which formats, come with [Vite+](https://viteplus.dev) (`vp`), configured in `vite.config.ts`; ESLint and svelte-check stay beside it, since its linter, Oxlint, cannot read a component's template. The formatting in `vite.shared.ts` and the lint rules in `eslint.shared.js` are shared by the owner's repositories: the originals are in hsin19/repolint, and `task fix` brings them here. The app's own rules are in `eslint.config.js`.
 
 ## Pitfalls
 

@@ -1,7 +1,6 @@
 // The ESLint half of the TypeScript standard my repositories share, for projects with Svelte: Oxlint cannot read
-// a component's template. The original is in hsin19/actions (src/lint_repo/copied), next to vite.shared.ts:
-// change it there, and `lint-repo --fix` brings it here. What only one project needs belongs in its own
-// eslint.config.js.
+// a component's template. The original is in hsin19/repolint, in src/repolint/standards/hsin19/copied: change it
+// there, and `repolint check --fix` brings it here. What only one project needs belongs in its own eslint.config.js.
 import js from "@eslint/js";
 import svelte from "eslint-plugin-svelte";
 import { defineConfig } from "eslint/config";

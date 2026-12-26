@@ -195,7 +195,7 @@ updates:
           - '*'
     ignore:
       # A new Python moves the parser's image and its .python-version, which the tests run on, together
-      # (`task versions`) and by hand. Dependabot would bump the image alone, before the wheels exist: onnxruntime had none
+      # (`task repo`) and by hand. Dependabot would bump the image alone, before the wheels exist: onnxruntime had none
       # for Python 3.15 when it proposed it.
       - dependency-name: 'python'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
@@ -210,7 +210,7 @@ updates:
     commit-message:
       prefix: 'chore'
       include: 'scope'
-    # Its Postgres moves with the one the backend's tests pin (`task versions`), though the end-to-end tests
+    # Its Postgres moves with the one the backend's tests pin (`task repo`), though the end-to-end tests
     # start compose.yaml. Left for a human.
     groups:
       compose-manual:
@@ -224,10 +224,17 @@ updates:
       day: 'sunday'
     cooldown:
       default-days: 7
+      exclude:
+        - 'hsin19/repolint'
     commit-message:
       prefix: 'chore'
       include: 'scope'
     groups:
+      # On its own: a new version can have rules that this repository does not meet yet, which
+      # should not hold up the others.
+      repolint:
+        patterns:
+          - 'hsin19/repolint'
       actions:
         patterns:
           - '*'

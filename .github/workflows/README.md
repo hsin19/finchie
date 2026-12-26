@@ -22,9 +22,7 @@ What the workflows need from GitHub's settings rather than from this tree:
 - **Dependency graph**: on with Dependabot alerts (Settings → Advanced Security). Until it is, `pr.yml`'s `dependency-review` fails every PR with "Dependency review is not supported on this repository", and no Dependabot PR merges itself, since `auto-merge` waits on it.
 - **Dependabot security updates**: on (Settings → Advanced Security). [`../dependabot.yml`](../dependabot.yml) groups them; they merge themselves like version updates.
 - **`CODECOV_TOKEN`**: an **Actions** secret, which a Dependabot PR cannot read (`check.yml` says what that leaves out).
-- **`AUTOMERGE_TOKEN`**: what `auto-merge` merges with, as `GITHUB_TOKEN`'s pushes would start no workflows (`pr.yml`).
-  1. Create a fine-grained personal access token for this repository only, with **Contents** and **Pull requests** read and write, and **no expiry**: an expired token keeps CI green while auto-merge silently stops.
-  2. Add it as a **Dependabot** secret named `AUTOMERGE_TOKEN` (Settings → Secrets and variables → Dependabot). Dependabot PRs read Dependabot secrets, not Actions secrets.
+- **`AUTOMERGE_TOKEN`**: what `auto-merge` merges with. [hsin19/actions](https://github.com/hsin19/actions#token) says how to make it.
 - **GHCR packages**: new ones are private. Make each public once in its package settings, or grant the deploying repository read access.
 
 ## Dependabot

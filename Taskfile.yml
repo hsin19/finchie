@@ -2,7 +2,6 @@ version: '3'
 
 vars:
   BUF: go run github.com/bufbuild/buf/cmd/buf@v1.75.0
-  SHARED: uvx --quiet --from git+https://github.com/hsin19/actions@a119ddf9824147f6db498cb3df5611317d5ab302
 
 includes:
   backend:
@@ -54,9 +53,14 @@ tasks:
       - '{{.BUF}} breaking --against ".git#ref={{.AGAINST}}"'
 
   generated:
-    desc: Regenerate all generated code and fail if any of it changed (stale or edited by hand)
+    desc: Regenerate all generated code but the web app's and fail if any of it changed (stale or edited by hand)
     cmds:
-      - .github/scripts/generated.sh proto backend:generate parser:generate web:generate
+      - .github/scripts/generated.sh proto backend:generate parser:generate
+
+  generated:web:
+    desc: The same for the web app's API types, which need its dependencies to be installed
+    cmds:
+      - .github/scripts/generated.sh web:generate
 
   history:
     desc: Fail on commit subjects that are not Conventional Commits with this repository's scopes, and on changes to migrations already on BASE (default the upstream branch, else origin/main), or for a push, on BEFORE (the commit it pushed over)
@@ -83,30 +87,15 @@ tasks:
     cmds:
       - .github/scripts/compare.sh "{{.AGAINST}}" "{{.REF}}"
 
-  adrs:
-    desc: Fail when docs/adr/ breaks its numbering or README.md's list of ADRs leaves one out
-    cmds:
-      - .github/scripts/adrs.sh
-
   private:
     desc: Fail on files that look like the owner's statements or details (ADR 0006)
     cmds:
       - .github/scripts/private.sh
 
-  versions:
-    desc: Fail when files that pin the same Postgres, Python, or Node pin different versions of it
-    cmds:
-      - .github/scripts/versions.sh
-
-  parity:
-    desc: Fail when `task check` and .github/workflows/check.yml do not run the same checks
-    cmds:
-      - .github/scripts/parity.sh
-
   repo:
-    desc: The checks all my repositories share (hsin19/actions), for shell scripts, workflows, documents, and settings
+    desc: Lint the repository itself (hsin19/repolint), its shell scripts, workflows, documents, settings, and versions
     cmds:
-      - '{{.SHARED}} lint-repo'
+      - .github/repolint check
 
   scripts:
     desc: Run the tests of .github/scripts (<script>-test.sh) on scratch repositories
@@ -123,7 +112,7 @@ tasks:
       - task: mailbox:fix
       - task: cli:fix
       - task: e2e:fix
-      - '{{.SHARED}} lint-repo --fix'
+      - .github/repolint check --fix
 
   check:
     desc: Before a pull request; everything CI runs
@@ -135,10 +124,10 @@ tasks:
     desc: After every change; all of check but the end-to-end tests, at the same time
     silent: true
     cmds:
-      # generated and web:build come first: they bring files up to date that the others read, the generated code
-      # and the types of the web app's routes.
+      # The generated ones and web:build come first: they bring files up to date that the others read, the generated
+      # code and the types of the web app's routes.
       - >-
-        {{.SHARED}} run-checks task generated web:build then
+        .github/repolint run task generated generated:web web:build then
         proto:lint proto:breaking
         parser:lint parser:test
         backend:build backend:lint backend:test
@@ -146,4 +135,4 @@ tasks:
         mailbox:lint mailbox:test mailbox:build
         cli:lint cli:test
         e2e:lint
-        repo scripts private adrs versions parity history
+        repo scripts private history

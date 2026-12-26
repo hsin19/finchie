@@ -146,7 +146,7 @@ jobs:
 
       # The web app's API types are the web job's: generating them needs its dependencies.
       - name: Regenerate and compare with the commit
-        run: .github/scripts/generated.sh proto backend:generate parser:generate
+        run: task generated
 
   parser:
     name: Parser
@@ -362,7 +362,7 @@ jobs:
       # One step per check, gated on `!cancelled()`, so a single run reports every failure.
       - name: API types match the OpenAPI spec
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: .github/scripts/generated.sh web:generate
+        run: task generated:web
 
       - name: Lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -470,14 +470,9 @@ jobs:
       - name: Setup Task
         uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
 
-      # There is no uv.lock for lint-repo here to cache by.
-      - name: Setup uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: false
-
-      - name: Shell scripts, workflows, documents, and shared settings
-        run: task repo
+      # Shell scripts, workflows, documents, settings, and versions. `task repo` runs this commit too.
+      - name: repolint
+        uses: hsin19/repolint@7485ff153f7ea65fbdb6a3eef5b80246fe1e9be9 # v0.1.0
 
       - name: Script tests
         if: ${{ !cancelled() }}
@@ -486,15 +481,3 @@ jobs:
       - name: No statements or national IDs (ADR 0006)
         if: ${{ !cancelled() }}
         run: task private
-
-      - name: ADRs numbered and listed in README.md
-        if: ${{ !cancelled() }}
-        run: task adrs
-
-      - name: One version of each thing pinned in several files
-        if: ${{ !cancelled() }}
-        run: task versions
-
-      - name: The same checks here as in `task check`
-        if: ${{ !cancelled() }}
-        run: task parity

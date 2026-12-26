@@ -1,6 +1,6 @@
-// The TypeScript standard my repositories share. The original is in hsin19/actions (src/lint_repo/copied):
-// change it there, and `lint-repo --fix` brings it here. What only one project needs belongs in its own
-// vite.config.ts.
+// The TypeScript standard my repositories share. The original is in hsin19/repolint, in
+// src/repolint/standards/hsin19/copied: change it there, and `repolint check --fix` brings it here. What only one
+// project needs belongs in its own vite.config.ts.
 import type { UserConfig } from "vite-plus";
 
 export const fmt = {
