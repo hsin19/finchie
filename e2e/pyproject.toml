@@ -8,7 +8,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     # Build the synthetic statements: pikepdf their encrypted PDFs, Pillow the images HSBC prints its text as.
     "pikepdf>=10.18.3",
     "pillow>=12.0.0",

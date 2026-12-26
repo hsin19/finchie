@@ -28,7 +28,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     # Builds the tests' encrypted PDFs; PDFium, which decrypts, cannot encrypt.
     "pikepdf>=10.17.0",
     "pytest>=8.4.2",
