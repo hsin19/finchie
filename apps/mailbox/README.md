@@ -28,5 +28,5 @@ task mailbox:deploy    # by hand; `pnpm exec wrangler login` once first
 
 Formatting, lint, types, and tests are [Vite+](https://viteplus.dev)'s (`vp`), configured in
 `vite.config.ts`; wrangler bundles the Worker. The formatting and the lint rules in `vite.shared.ts`
-are shared by the owner's TypeScript repositories: the original is in hsin19/actions, and
-`lint-repo --fix` brings it here.
+are shared by the owner's TypeScript repositories: the original is in hsin19/repolint, and
+`task fix` brings it here.
