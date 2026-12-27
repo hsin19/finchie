@@ -74,7 +74,7 @@
             tipClass="min-w-40"
         >
             {#snippet column(bill, hover)}
-                {@const { parts, total } = stack(bill)}
+                {const { parts, total } = $derived(stack(bill))}
                 <a
                     href={statementsHref(bill.month)}
                     aria-label={describe(bill)}
@@ -127,7 +127,7 @@
     {#snippet row(bill)}
         <td class="py-1.5 pr-2"><a href={statementsHref(bill.month)}>{bill.month}</a></td>
         {#each banks as id (id)}
-            {@const part = bill.parts.find((p) => p.institution === id)}
+            {const part = $derived(bill.parts.find((p) => p.institution === id))}
             <td class="px-2 py-1.5 text-right {part ? 'text-dim' : 'text-mute'}">
                 {part ? formatAmount(part.amount) : "—"}
             </td>

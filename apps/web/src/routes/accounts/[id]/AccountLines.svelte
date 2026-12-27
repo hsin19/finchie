@@ -88,7 +88,7 @@
             <tbody>
                 {#each lines as line (lineKey(line))}
                     {#if line.fill}
-                        {@const fill = line.fill}
+                        {const fill = $derived(line.fill)}
                         <tr class="border-t border-dashed border-line-strong bg-raised/40">
                             <td class="py-2 pr-2 whitespace-nowrap text-dim">{line.date}</td>
                             <td class="px-2 py-2">

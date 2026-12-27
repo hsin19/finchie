@@ -85,15 +85,16 @@
 </script>
 
 {#snippet balances(account: Account, side: AccountSide)}
-    {@const view = listedBalances(account, hideSmall)}
-    {@const note = leftOut(view)}
+    {const view = $derived(listedBalances(account, hideSmall))}
+    {const note = $derived(leftOut(view))}
     <!-- An account holding NT$ alone is worth its balance: no worth line of its own. -->
-    {@const ntdOnly = account.balances.length === 1 && account.balances[0]?.unit === base}
+    {const ntdOnly = $derived(account.balances.length === 1 && account.balances[0]?.unit === base)}
     <!-- A worth line only where something has a worth: not for points no one has valued. -->
-    {@const worthLine =
+    {const worthLine = $derived(
         !ntdOnly &&
-        (account.worth !== undefined || account.balances.some((b) => b.worth !== undefined))}
-    {@const lapsing = account.nextLapse}
+            (account.worth !== undefined || account.balances.some((b) => b.worth !== undefined)),
+    )}
+    {const lapsing = $derived(account.nextLapse)}
     {#if worthLine}
         <div
             class={account.worth !== undefined && sign(account.worth) < 0

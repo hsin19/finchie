@@ -117,7 +117,7 @@
                 {/each}
             </div>
             {#if active !== undefined}
-                {@const point = points[active]}
+                {const point = $derived(points[active])}
                 {#if point}
                     <Tip
                         left="{investmentX(active, points.length)}%"

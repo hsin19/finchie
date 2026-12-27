@@ -92,7 +92,7 @@
         </select>
         <div role="group" aria-label="交易種類" class="flex flex-wrap gap-1.5 whitespace-nowrap">
             {#each kindOrder as kind (kind)}
-                {@const on = activeKinds.has(kind)}
+                {const on = $derived(activeKinds.has(kind))}
                 <button
                     type="button"
                     aria-pressed={on}

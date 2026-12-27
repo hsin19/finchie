@@ -196,7 +196,7 @@
             全部 <span class="text-mute">{total}</span>
         </button>
         {#each chips as filter (filter.value)}
-            {@const on = filters.show === filter}
+            {const on = $derived(filters.show === filter)}
             <button
                 type="button"
                 aria-pressed={on}
@@ -210,8 +210,8 @@
 
     <div>
         {#each shown as doc (doc.id)}
-            {@const r = outcome(doc, statementOf.get(doc.id))}
-            {@const state = doc.status}
+            {const r = $derived(outcome(doc, statementOf.get(doc.id)))}
+            {const state = $derived(doc.status)}
             <div class="flex flex-wrap items-start gap-x-3 gap-y-1 border-t border-rule py-2.5">
                 <Tag status={state} />
                 <div class="flex min-w-0 grow basis-[20rem] flex-col gap-0.5">

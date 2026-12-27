@@ -16,7 +16,7 @@
 </script>
 
 {#each failing as check, i (i)}
-    {@const delta = checkDelta(check)}
+    {const delta = $derived(checkDelta(check))}
     <div class="flex flex-col gap-1.5 rounded-[4px] border border-neg px-3 py-2">
         <div class="font-bold text-neg">
             {check.name} <span class="font-normal text-mute">{unit(check.unit)}</span>

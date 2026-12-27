@@ -37,7 +37,7 @@
             tipClass="min-w-44 max-w-64"
         >
             {#snippet column(column, hover)}
-                {@const point = column.point}
+                {const point = $derived(column.point)}
                 <div
                     role="img"
                     aria-label="{point.on} 淨額 {formatAmount(point.net)}{point.complete

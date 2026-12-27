@@ -77,7 +77,7 @@
 <svelte:window ondragover={refuseDrop} ondrop={refuseDrop} />
 
 {#snippet upload(entry: Upload, doc: Document | undefined)}
-    {@const r = uploadRow(entry, doc, doc ? statementOf.get(doc.id) : undefined)}
+    {const r = $derived(uploadRow(entry, doc, doc ? statementOf.get(doc.id) : undefined))}
     <tr class="border-t border-rule align-top">
         <td class="max-w-[280px] truncate py-2.5 pr-2" title={entry.name}>
             {#if doc}<a
