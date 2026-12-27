@@ -51,7 +51,7 @@
 <div class="relative">
     <div class="relative {height}">
         {#each ticks as tick (tick)}
-            {@const bottom = `${at(tick)}%`}
+            {const bottom = $derived(`${at(tick)}%`)}
             <div
                 class="absolute right-0 border-t {tick === 0
                     ? 'border-line-strong'
@@ -87,8 +87,8 @@
         {/each}
     </div>
     {#if active !== undefined}
-        {@const item = items[active]}
-        {@const right = active < items.length / 2}
+        {const item = $derived(items[active])}
+        {const right = $derived(active < items.length / 2)}
         {#if item !== undefined}
             <Tip
                 left="{gutter}px + (100% - {gutter}px) * {(active + (right ? 1 : 0)) /

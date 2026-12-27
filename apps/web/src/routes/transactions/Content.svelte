@@ -136,8 +136,8 @@
     <span>rows <span class="text-ink">{data.result.total}</span></span>
     <!-- Seen from the owner; money between their own lines is neither (ADR 0016). -->
     {#each data.result.flows as flow (flow.unit)}
-        {@const unit = flow.unit === base ? "" : `${flow.unit} `}
-        {@const total = sum([flow.spent, flow.received])}
+        {const unit = $derived(flow.unit === base ? "" : `${flow.unit} `)}
+        {const total = $derived(sum([flow.spent, flow.received]))}
         <!-- Another unit's zero is noise: most have money only one way. -->
         {#if unit === "" || sign(flow.spent) !== 0}<span>
                 {unit}支出 <span class="text-ink">{formatAmount(flow.spent)}</span>

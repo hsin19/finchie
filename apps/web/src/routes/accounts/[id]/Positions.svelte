@@ -32,8 +32,8 @@
             />
             <tbody>
                 {#each positions as position (position.unit)}
-                    {@const close = closeOf.get(position.unit)}
-                    {@const soldOut = sign(position.shares) === 0}
+                    {const close = $derived(closeOf.get(position.unit))}
+                    {const soldOut = $derived(sign(position.shares) === 0)}
                     <tr class="border-t border-rule">
                         <td class="py-2 pr-2">
                             {position.unit} <span class="text-mute">{position.code ?? ""}</span>

@@ -39,7 +39,7 @@
     >
         <div class="flex flex-col divide-y divide-rule">
             {#each units as balance (balance.unitId)}
-                {@const id = balance.unitId!}
+                {const id = $derived(balance.unitId!)}
                 <form
                     class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2"
                     onsubmit={(event) => {

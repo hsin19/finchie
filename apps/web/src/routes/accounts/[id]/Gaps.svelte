@@ -37,7 +37,7 @@
         <table class="mt-1.5 border-collapse">
             <tbody>
                 {#each account.gaps as gap (gapKey(gap))}
-                    {@const key = gapKey(gap)}
+                    {const key = $derived(gapKey(gap))}
                     <tr class="border-t border-rule">
                         <td class="py-1.5 pr-4 whitespace-nowrap">
                             {gap.from}
