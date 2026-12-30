@@ -472,7 +472,7 @@ jobs:
 
       # Shell scripts, workflows, documents, settings, and versions. `task repo` runs this commit too.
       - name: repolint
-        uses: hsin19/repolint@68bd3fd34a01ebdacfe2ba5a4e848acf7b047b95 # v0.2.0
+        uses: hsin19/repolint@2e414db034aaedb055fe31b3d23b41a0d9710934 # v0.3.0
 
       - name: Script tests
         if: ${{ !cancelled() }}
