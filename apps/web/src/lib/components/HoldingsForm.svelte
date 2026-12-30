@@ -141,7 +141,12 @@
                         拿掉
                     </button>
                 </div>
-                {#if points && row.unit.trim() !== "" && !held.has(row.unit.trim()) && known.includes(row.unit.trim())}
+                {#if
+                    points &&
+                    row.unit.trim() !== "" &&
+                    !held.has(row.unit.trim()) &&
+                    known.includes(row.unit.trim())
+                }
                     <span class="text-[12px] text-accent">
                         「{row.unit.trim()}」是已經有的點數：會當作同一種，價格也共用。
                     </span>

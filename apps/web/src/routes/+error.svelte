@@ -28,9 +28,9 @@
     {:else}
         <!-- An expired Cloudflare Access session signs in again by itself (above); what stays here is a
              backend out of reach, or a sign-in that did not help, which a 401 says itself. -->
-        {#if page.status !== 401}<p class="m-0 text-mute">
-                連不到 backend，或登入過期了：重新整理會重新登入。
-            </p>{/if}
+        {#if page.status !== 401}
+            <p class="m-0 text-mute">連不到 backend，或登入過期了：重新整理會重新登入。</p>
+        {/if}
         <div>
             <button type="button" class="control" onclick={() => location.reload()}>
                 重新整理

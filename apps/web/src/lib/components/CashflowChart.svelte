@@ -47,8 +47,9 @@
     const month = (f: MonthFlow) => transactionsHref({ period: f.month, hideTransfers: true });
 </script>
 
-{#snippet swatch(color: string)}<span class="mr-1.5 inline-block size-2 rounded-[2px] {color}"
-    ></span>{/snippet}
+{#snippet swatch(color: string)}
+    <span class="mr-1.5 inline-block size-2 rounded-[2px] {color}"></span>
+{/snippet}
 
 <ChartPanel
     title="CASHFLOW · 一年收支"
@@ -138,8 +139,10 @@
                 </div>
                 <div class="flex justify-between gap-4 text-ink">
                     <span>
-                        <span class="mr-1.5 inline-block h-[2px] w-2 bg-ink-bright align-middle"
-                        ></span>結餘
+                        <span
+                            class="mr-1.5 inline-block h-[2px] w-2 bg-ink-bright align-middle"
+                        ></span
+                        >結餘
                     </span><span class="tabular-nums">
                         {formatAmount(flow.net, { signed: true })}
                     </span>
@@ -152,8 +155,8 @@
             <span>{@render swatch("bg-pos")}收入</span>
             <span>{@render swatch("bg-neg")}支出</span>
             <span>
-                <span class="mr-1.5 inline-block h-[2px] w-2.5 bg-ink-bright align-middle"
-                ></span>結餘
+                <span class="mr-1.5 inline-block h-[2px] w-2.5 bg-ink-bright align-middle"></span
+                >結餘
             </span>
             <span class="text-mute">
                 <span class="text-accent">淡色</span>：帳單或對帳單還沒到齊
@@ -173,10 +176,12 @@
     {/snippet}
     {#snippet bottom()}
         <p class="m-0 text-[12px] text-mute">
-            所有帳戶的進出：不算自己帳戶之間的轉帳、繳卡費、轉進交易所的錢、證券買賣與點數。{#each others as other (other.unit)}另有
-                {other.unit} 收入 {formatAmount(other.received)}、支出 {formatAmount(
-                    other.spent,
-                )}。{/each}
+            所有帳戶的進出：不算自己帳戶之間的轉帳、繳卡費、轉進交易所的錢、證券買賣與點數。{#each
+                others as other (other.unit)
+            }
+                另有 {other.unit} 收入 {formatAmount(other.received)}、支出
+                {formatAmount(other.spent)}。
+            {/each}
         </p>
     {/snippet}
 </ChartPanel>

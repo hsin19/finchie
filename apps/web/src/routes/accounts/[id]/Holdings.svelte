@@ -31,15 +31,17 @@
                     <td class="px-2 py-1.5 text-right">{formatAmount(balance.amount)}</td>
                     <td
                         class="py-1.5 pl-4 text-right text-dim"
-                        title={balance.price
-                            ? describePrice(balance.unit, balance.price, base)
-                            : ""}
+                        title={
+                            balance.price ? describePrice(balance.unit, balance.price, base) : ""
+                        }
                     >
                         {balance.worth !== undefined ? formatAmount(balance.worth) : "沒有價格"}
                     </td>
                 </tr>
             {:else}
-                <tr><td colspan="3" class="py-2.5 text-mute">目前沒有持有任何幣。</td></tr>
+                <tr>
+                    <td colspan="3" class="py-2.5 text-mute">目前沒有持有任何幣。</td>
+                </tr>
             {/each}
         </tbody>
     </table>

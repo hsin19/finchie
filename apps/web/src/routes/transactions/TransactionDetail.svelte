@@ -79,18 +79,20 @@
         <div class="text-[24px] font-bold {amountTone(t)}">
             {amountText(t)} <span class="text-[13px] font-normal text-mute">{t.unit}</span>
         </div>
-        {#if breakdown(t)}<div class="text-[12px] text-dim">
+        {#if breakdown(t)}
+            <div class="text-[12px] text-dim">
                 帳單上 {breakdown(t)}{refundedInFull(t) ? " · 已全額刷退" : ""}
-            </div>{/if}
-        {#if isTransfer(t)}<div class="text-[12px] text-mute">
-                在自己的帳戶之間移動：不算支出或收入
-            </div>{/if}
-        {#if isTrade(t)}<div class="text-[12px] text-mute">
-                股數：買賣不算支出或收入，手續費和稅算進成本
-            </div>{/if}
-        {#if isPoints(t)}<div class="text-[12px] text-mute">
-                點數：帳單上這一期的合計，不算支出或收入
-            </div>{/if}
+            </div>
+        {/if}
+        {#if isTransfer(t)}
+            <div class="text-[12px] text-mute">在自己的帳戶之間移動：不算支出或收入</div>
+        {/if}
+        {#if isTrade(t)}
+            <div class="text-[12px] text-mute">股數：買賣不算支出或收入，手續費和稅算進成本</div>
+        {/if}
+        {#if isPoints(t)}
+            <div class="text-[12px] text-mute">點數：帳單上這一期的合計，不算支出或收入</div>
+        {/if}
     </div>
     <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
         <dt class="text-mute">date</dt>
@@ -129,7 +131,8 @@
             <dd class="m-0">
                 {formatAmount(
                     t.trade.prepaid ?? (sign(t.trade.net) < 0 ? negate(t.trade.net) : t.trade.net),
-                )} <span class="text-mute">{base}</span>
+                )}
+                <span class="text-mute">{base}</span>
             </dd>
         {/if}
         <!-- Every line is on an account, a card's included (ADR 0022); a card line also names its card. -->

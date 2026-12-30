@@ -86,9 +86,11 @@
             {#each options as option (option.value)}
                 <option value={option.value}>{option.label}</option>
             {/each}
-            {#if picked && !options.some((o) => o.value === picked)}<option value={picked}>
+            {#if picked && !options.some((o) => o.value === picked)}
+                <option value={picked}>
                     {picked}
-                </option>{/if}
+                </option>
+            {/if}
         </select>
         <div role="group" aria-label="交易種類" class="flex flex-wrap gap-1.5 whitespace-nowrap">
             {#each kindOrder as kind (kind)}
@@ -110,7 +112,8 @@
                 class="accent-accent"
                 checked={filters.overseas}
                 onchange={(event) =>
-                    void navigate({ overseas: event.currentTarget.checked ? "1" : null })}
+                    void navigate({ overseas: event.currentTarget.checked ? "1" : null })
+                }
             />
             只看海外
         </label>
@@ -123,7 +126,8 @@
                 class="accent-accent"
                 checked={filters.hideTransfers}
                 onchange={(event) =>
-                    void navigate({ hide: event.currentTarget.checked ? "transfers" : null })}
+                    void navigate({ hide: event.currentTarget.checked ? "transfers" : null })
+                }
             />
             隱藏轉帳與卡費
         </label>

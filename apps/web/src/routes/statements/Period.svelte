@@ -131,9 +131,11 @@
         label="FX_FEE · 海外手續費"
         value={formatAmount(fxFee)}
         tone={sign(fxFee) > 0 ? "text-neg" : "text-mute"}
-        note={fxShare === undefined
-            ? "沒有海外消費"
-            : `${fxShare.percent.toFixed(1)}% of overseas ${formatAmount(fxShare.of)}`}
+        note={
+            fxShare === undefined
+                ? "沒有海外消費"
+                : `${fxShare.percent.toFixed(1)}% of overseas ${formatAmount(fxShare.of)}`
+        }
     />
     <Tile
         label="REWARD · 回饋"

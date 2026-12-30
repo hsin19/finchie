@@ -80,12 +80,16 @@
     {const r = $derived(uploadRow(entry, doc, doc ? statementOf.get(doc.id) : undefined))}
     <tr class="border-t border-rule align-top">
         <td class="max-w-[280px] truncate py-2.5 pr-2" title={entry.name}>
-            {#if doc}<a
+            {#if doc}
+                <a
                     href={resolve("/documents/[id]", { id: String(doc.id) })}
                     class="text-ink hover:text-accent"
                 >
                     {entry.name}
-                </a>{:else}{entry.name}{/if}
+                </a>
+            {:else}
+                {entry.name}
+            {/if}
         </td>
         <td class="px-2 py-2.5 text-right whitespace-nowrap text-dim">{formatBytes(entry.size)}</td>
         <td class="px-2 py-2.5">
@@ -146,7 +150,8 @@
     <div class="min-w-0 grow basis-[24rem]">
         <div class="font-bold">把帳單 e-mail（.eml）拖到這裡</div>
         <div class="text-[12px] text-dim">
-            只收 e-mail，手動轉寄的也行 · 一次可以多個檔案 · 單檔上限 {formatBytes(maxBytes)} · 同一個檔案重複上傳不會重複入帳
+            只收 e-mail，手動轉寄的也行 · 一次可以多個檔案 · 單檔上限 {formatBytes(maxBytes)} ·
+            同一個檔案重複上傳不會重複入帳
         </div>
     </div>
     <button type="button" class="control min-h-10 border-accent" onclick={() => input?.click()}>
@@ -170,7 +175,8 @@
     要自動收帳單：
     <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an API URL, not a route -->
     <a href={MAIL_FILTERS_URL} download data-sveltekit-reload>下載 Gmail 篩選器 <Download /></a>
-    ，在 Gmail 設定 → 篩選器和封鎖的地址 → 匯入篩選器。之前自己設的轉寄篩選器要關掉轉寄，不然每封會收到兩次。
+    ，在 Gmail 設定 → 篩選器和封鎖的地址 →
+    匯入篩選器。之前自己設的轉寄篩選器要關掉轉寄，不然每封會收到兩次。
 </p>
 
 {#if uploads.entries.length > 0}
@@ -179,9 +185,8 @@
             <h2 class="label">THIS SESSION · 本次上傳（{uploads.entries.length}）</h2>
             <span class="text-dim">
                 <Dot class="text-pos" />
-                {summary.done} 完成 · <Dot class="text-accent" />
-                {summary.running} 進行中 · <Dot class="text-neg" />
-                {summary.failed} 要處理 ·
+                {summary.done} 完成 · <Dot class="text-accent" /> {summary.running} 進行中 ·
+                <Dot class="text-neg" /> {summary.failed} 要處理 ·
                 <Dot class="text-mute" />
                 {summary.other} 略過
             </span>

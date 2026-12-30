@@ -97,12 +97,16 @@
     {const lapsing = $derived(account.nextLapse)}
     {#if worthLine}
         <div
-            class={account.worth !== undefined && sign(account.worth) < 0
-                ? "text-neg"
-                : "text-accent-soft"}
-            title={account.worthFrom === "valuation"
-                ? "有幣種沒有價格：取交易所的估值"
-                : "各項折合新臺幣加總"}
+            class={
+                account.worth !== undefined && sign(account.worth) < 0
+                    ? "text-neg"
+                    : "text-accent-soft"
+            }
+            title={
+                account.worthFrom === "valuation"
+                    ? "有幣種沒有價格：取交易所的估值"
+                    : "各項折合新臺幣加總"
+            }
         >
             {#if account.worth !== undefined}
                 ≈ {formatAmount(roundWhole(account.worth))} <span class="text-mute">{base}</span>
@@ -114,11 +118,13 @@
     {#each view.listed as balance (balance.unit)}
         <!-- A liability's balance is what is owed, as printed (ADR 0022). -->
         <div
-            class={sign(balance.amount) < 0 || side === "liability"
-                ? "text-neg"
-                : ntdOnly
-                  ? "text-accent-soft"
-                  : "text-ink"}
+            class={
+                sign(balance.amount) < 0 || side === "liability"
+                    ? "text-neg"
+                    : ntdOnly
+                      ? "text-accent-soft"
+                      : "text-ink"
+            }
         >
             {formatAmount(balance.amount)}
             <span class="text-mute">{balance.unit}{balance.code ? ` ${balance.code}` : ""}</span>
@@ -170,9 +176,11 @@
             >
                 ≈ NT${formatAmount(data.netWorth.net)}
             </div>
-            {#if data.netWorth.unvalued > 0}<div class="text-[12px] text-mute">
+            {#if data.netWorth.unvalued > 0}
+                <div class="text-[12px] text-mute">
                     {data.netWorth.unvalued} 個帳戶沒有價格，不計
-                </div>{/if}
+                </div>
+            {/if}
         </div>
         <div>
             <div class="label">ASSETS · 資產</div>
@@ -185,7 +193,11 @@
             </div>
         </div>
         <!-- Each kind there is an account of; points have no worth until the owner gives them one. -->
-        {#each data.netWorth.byKind.filter( (k) => groups.some((g) => g.kind === k.kind && !g.worthless) ) as k (k.kind)}
+        {#each
+            data.netWorth.byKind.filter((k) =>
+                groups.some((g) => g.kind === k.kind && !g.worthless),
+            ) as k (k.kind)
+        }
             <div>
                 <div class="label">{accountKinds[k.kind].worth}</div>
                 <div class={sign(k.worth) < 0 ? "text-neg" : ""}>
@@ -201,12 +213,14 @@
     {#if overdue.length > 0}
         <div class="text-[12px] text-mute">
             {overdue.length} 個帳戶太久沒更新，淨額用的是它們最後一次的餘額 ·
-            {#each overdue as account, i (account.id)}{i > 0 ? "、" : ""}<a
+            {#each overdue as account, i (account.id)}
+                {i > 0 ? "、" : ""}<a
                     href={href(account)}
                     class="text-accent hover:text-accent-soft"
                 >
                     {named(account)}
-                </a>{/each}
+                </a>
+            {/each}
         </div>
     {/if}
 </section>
@@ -248,7 +262,8 @@
             class="accent-accent"
             checked={hideSmall}
             onchange={(event) =>
-                void goto(accountsHref({ sort: data.sort, all: !event.currentTarget.checked }))}
+                void goto(accountsHref({ sort: data.sort, all: !event.currentTarget.checked }))
+            }
         />
         隱藏 &lt; NT$1,000
     </label>
@@ -306,9 +321,11 @@
                                 <td class="py-2.5 pr-2">{institution(account.institution).name}</td>
                                 <td class="px-2 py-2.5">
                                     <a href={href(account)}>{accountName(account)}</a>
-                                    {#if shownNumber(account)}<span class="text-mute">
+                                    {#if shownNumber(account)}
+                                        <span class="text-mute">
                                             {shownNumber(account)}
-                                        </span>{/if}
+                                        </span>
+                                    {/if}
                                 </td>
                                 <td class="px-2 py-2.5 text-right">
                                     {@render balances(account, side)}
@@ -317,7 +334,9 @@
                                 <td class="py-2.5 pl-4"><AccountStatus {account} today={now} /></td>
                             </tr>
                         {:else}
-                            <tr><td colspan="4" class="py-2.5 text-mute">{SMALL_ONLY}</td></tr>
+                            <tr>
+                                <td colspan="4" class="py-2.5 text-mute">{SMALL_ONLY}</td>
+                            </tr>
                         {/each}
                     </tbody>
                 </table>
@@ -334,12 +353,13 @@
                                 <span class="min-w-0">
                                     <span class="text-dim">
                                         {institution(account.institution).name}
-                                    </span> <span class="text-accent">{accountName(account)}</span>
-                                    {#if shownNumber(account)}<span
-                                            class="block truncate text-[12px] text-mute"
-                                        >
+                                    </span>
+                                    <span class="text-accent">{accountName(account)}</span>
+                                    {#if shownNumber(account)}
+                                        <span class="block truncate text-[12px] text-mute">
                                             {shownNumber(account)}
-                                        </span>{/if}
+                                        </span>
+                                    {/if}
                                 </span>
                                 <span class="shrink-0 text-right">
                                     {@render balances(account, side)}

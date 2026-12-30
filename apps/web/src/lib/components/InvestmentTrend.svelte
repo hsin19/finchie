@@ -79,10 +79,12 @@
     {/snippet}
     {#snippet chart()}
         <div class="relative">
-            {#if active !== undefined}<span
+            {#if active !== undefined}
+                <span
                     class="absolute inset-y-0 w-px bg-line-strong"
                     style:left="{investmentX(active, points.length)}%"
-                ></span>{/if}
+                ></span>
+            {/if}
             <svg
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
@@ -134,17 +136,19 @@
                             signTone(point.gain),
                         )}
                         {@render tipLine("報酬率", percent(point), signTone(point.gain))}
-                        {#if point.unvalued > 0}<div class="text-mute">
-                                {point.unvalued} 個帳戶沒有價格，兩邊都不計
-                            </div>{/if}
-                        {#if point.unpriced > 0}<div class="text-mute">
-                                {point.unpriced} 筆轉入轉出沒有價格，不計
-                            </div>{/if}
-                        {#if !point.complete}<div class="mt-1 text-accent">
+                        {#if point.unvalued > 0}
+                            <div class="text-mute">{point.unvalued} 個帳戶沒有價格，兩邊都不計</div>
+                        {/if}
+                        {#if point.unpriced > 0}
+                            <div class="text-mute">{point.unpriced} 筆轉入轉出沒有價格，不計</div>
+                        {/if}
+                        {#if !point.complete}
+                            <div class="mt-1 text-accent">
                                 {kind
                                     ? "估計：這個帳戶還沒回報到這天"
                                     : behindNote(point.behind, accounts)}
-                            </div>{/if}
+                            </div>
+                        {/if}
                     </Tip>
                 {/if}
             {/if}
@@ -154,7 +158,8 @@
                 <span class="mr-1.5 inline-block h-0.5 w-3 bg-accent align-middle"></span>市值
                 <span
                     class="mr-1.5 ml-3 inline-block w-3 border-t-2 border-dashed border-dim align-middle"
-                ></span>淨投入
+                ></span
+                >淨投入
             </span>
             <span class="tabular-nums">{first.on} – {last.on}</span>
         </div>
@@ -174,7 +179,9 @@
                 算進讀到的每一筆入金、出金、充幣、提幣（第一次讀時回溯兩年）；Finchie
                 開始有價格之前的外幣和幣，用最早的價格估。
             {:else if kind === "securities"}
-                從 {first.on} 起算：那天的市值當作本金，之後加減買賣成交。現金股利進交割戶，看不到，不計。
+                從
+                {first.on}
+                起算：那天的市值當作本金，之後加減買賣成交。現金股利進交割戶，看不到，不計。
             {:else}
                 交易所算進讀到的每一筆出入金（第一次讀時回溯兩年），Finchie
                 開始有價格之前的外幣和幣用最早的價格估；證券從第一天有收盤價起，把那天的市值當作本金，之後加減買賣成交，現金股利看不到，不計。

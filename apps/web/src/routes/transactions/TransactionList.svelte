@@ -51,9 +51,11 @@
                 columns={["DATE", "DESCRIPTION", "KIND", "ACCOUNT", "CTRY", "ORIG", "AMOUNT"]}
                 right={[5, 6]}
             >
-                {#snippet lead()}<th class="w-4 py-2 pr-1 font-medium">
+                {#snippet lead()}
+                    <th class="w-4 py-2 pr-1 font-medium">
                         <span class="sr-only">選取</span>
-                    </th>{/snippet}
+                    </th>
+                {/snippet}
             </Head>
             <tbody>
                 {#each items as t (t.id)}
@@ -70,18 +72,22 @@
                         <td class="px-2 py-2 whitespace-nowrap">{shortDate(t.transactionDate)}</td>
                         <td class="max-w-[320px] px-2 py-2">
                             <span class="block truncate">
-                                {t.description}{#if t.memo}<span class="text-dim">
-                                        · {t.memo}
-                                    </span>{/if}
+                                {t.description}{#if t.memo}
+                                    <span class="text-dim">· {t.memo}</span>
+                                {/if}
                             </span>
-                            {#if breakdown(t)}<span class="block truncate text-[11px] text-mute">
+                            {#if breakdown(t)}
+                                <span class="block truncate text-[11px] text-mute">
                                     帳單上 {breakdown(t)}
-                                </span>{/if}
-                            {#if t.counterpart}<Counterpart
+                                </span>
+                            {/if}
+                            {#if t.counterpart}
+                                <Counterpart
                                     other={t.counterpart}
                                     out={sign(t.flow) < 0}
                                     class="block truncate text-[11px] text-mute hover:text-ink"
-                                />{/if}
+                                />
+                            {/if}
                             {#if !t.counterpart && t.counterpartyName}
                                 <span class="block truncate text-[11px] text-mute">
                                     {#if sign(t.flow) < 0}<ArrowRight />{:else}<ArrowLeft />{/if}
@@ -97,9 +103,11 @@
                         </td>
                         <td class="py-2 pl-2 text-right whitespace-nowrap {amountTone(t)}">
                             <!-- A margin, not a space: Svelte drops the whitespace a block starts with. -->
-                            {amountText(t)}{#if unitSuffix(t, base)}<span class="ml-1 text-mute">
+                            {amountText(t)}{#if unitSuffix(t, base)}
+                                <span class="ml-1 text-mute">
                                     {unitSuffix(t, base)}
-                                </span>{/if}
+                                </span>
+                            {/if}
                         </td>
                     </tr>
                 {:else}
@@ -121,15 +129,16 @@
             <span class="flex w-full justify-between gap-2.5">
                 <span class="truncate">{t.description}{t.memo ? ` · ${t.memo}` : ""}</span>
                 <span class="shrink-0 {amountTone(t)}">
-                    {amountText(t)}{#if unitSuffix(t, base)}<span class="ml-1 text-mute">
+                    {amountText(t)}{#if unitSuffix(t, base)}
+                        <span class="ml-1 text-mute">
                             {unitSuffix(t, base)}
-                        </span>{/if}
+                        </span>
+                    {/if}
                 </span>
             </span>
             <span class="text-[12px] text-mute">
-                {withDate ? `${shortDate(t.transactionDate)} · ` : ""}{lineAccount(t)} · {kinds[
-                    t.kind
-                ].short}{original(t) ? ` · ${original(t)}` : ""}{breakdown(t)
+                {withDate ? `${shortDate(t.transactionDate)} · ` : ""}{lineAccount(t)} ·
+                {kinds[t.kind].short}{original(t) ? ` · ${original(t)}` : ""}{breakdown(t)
                     ? ` · 帳單上 ${breakdown(t)}`
                     : ""}
                 <!-- The row is a button, so the account the money went to is named, not linked. -->

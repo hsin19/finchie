@@ -28,9 +28,8 @@
             items={trend.columns}
             key={(c) => c.point.on}
             label={({ point }, i) =>
-                i === points.length - 1
-                    ? point.on.slice(5).replace("-", "/")
-                    : point.on.slice(5, 7)}
+                i === points.length - 1 ? point.on.slice(5).replace("-", "/") : point.on.slice(5, 7)
+            }
             accent={(c) => !c.point.complete}
             height="h-[160px]"
             zero={trend.zero}
@@ -69,12 +68,14 @@
                         {formatAmount(point.liabilities)}
                     </span>
                 </div>
-                {#if point.unvalued > 0}<div class="text-mute">
-                        {point.unvalued} 個帳戶沒有價格，不計
-                    </div>{/if}
-                {#if !point.complete}<div class="mt-1 text-accent">
+                {#if point.unvalued > 0}
+                    <div class="text-mute">{point.unvalued} 個帳戶沒有價格，不計</div>
+                {/if}
+                {#if !point.complete}
+                    <div class="mt-1 text-accent">
                         {behindNote(point.behind, accounts)}
-                    </div>{/if}
+                    </div>
+                {/if}
             {/snippet}
         </Columns>
         <div class="text-[12px] text-mute">淡色的是估計：那天之後還有帳戶沒回報（ADR 0023）</div>

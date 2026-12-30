@@ -51,7 +51,8 @@
         <span
             class="mr-1.5 inline-block size-2 rounded-[2px]"
             style:background={institution(id).color}
-        ></span>{institution(id).name}
+        ></span
+        >{institution(id).name}
     </span>
 {/snippet}
 

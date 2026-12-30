@@ -30,7 +30,9 @@
                     </tr>
                 {/each}
             {:else}
-                {#each account.history as balance (`${balance.statementId ?? ""}:${balance.unit}:${balance.asOf}`)}
+                {#each
+                    account.history as balance (`${balance.statementId ?? ""}:${balance.unit}:${balance.asOf}`)
+                }
                     <tr class="border-t border-rule">
                         <td class="py-1.5 pr-4 text-dim">{balance.asOf}</td>
                         <td

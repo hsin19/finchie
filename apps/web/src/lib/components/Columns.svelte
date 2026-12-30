@@ -67,10 +67,12 @@
                 {compact(tick)}
             </span>
         {/each}
-        {#if zero !== undefined}<div
+        {#if zero !== undefined}
+            <div
                 class="absolute inset-x-0 border-t border-line-strong"
                 style:bottom="{zero}%"
-            ></div>{/if}
+            ></div>
+        {/if}
         <div
             class="absolute inset-y-0 right-0 flex"
             style:left="{gutter}px"
@@ -92,7 +94,7 @@
         {#if item !== undefined}
             <Tip
                 left="{gutter}px + (100% - {gutter}px) * {(active + (right ? 1 : 0)) /
-                    items.length}"
+                items.length}"
                 {right}
                 gap={4}
                 class={tipClass}

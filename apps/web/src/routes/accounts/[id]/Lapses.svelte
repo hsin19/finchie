@@ -25,11 +25,11 @@
         <td class="py-1.5 pr-4 {tone}">{by}</td>
         <td class="py-1.5 pr-2 text-right text-ink">{formatAmount(amount)}</td>
         <td class="py-1.5 {note === undefined ? '' : 'pr-4'} text-mute">{unit}</td>
-        {#if note !== undefined}<td
-                class="py-1.5 text-[12px] {tone === 'text-dim' ? 'text-mute' : tone}"
-            >
+        {#if note !== undefined}
+            <td class="py-1.5 text-[12px] {tone === 'text-dim' ? 'text-mute' : tone}">
                 {note}
-            </td>{/if}
+            </td>
+        {/if}
     </tr>
 {/snippet}
 
@@ -82,9 +82,9 @@
             {/each}
         </tbody>
     </table>
-    {#if !owned && account.expiries.length > 0}<p class="m-0 mt-1 text-[12px] text-mute">
-            同一行可能是幾個月加起來
-        </p>{/if}
+    {#if !owned && account.expiries.length > 0}
+        <p class="m-0 mt-1 text-[12px] text-mute">同一行可能是幾個月加起來</p>
+    {/if}
 
     {#if lapsed.length > 0}
         <h3 class="label mt-3 mb-1">LAPSED · 過期紀錄</h3>

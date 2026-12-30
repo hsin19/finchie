@@ -76,20 +76,24 @@
         label="THIS_BILL · {monthNumber(now)} 月帳單"
         value={current.length > 0 ? formatAmount(totalDue(current)) : "—"}
         tone={current.length > 0 ? "text-ink-bright" : "text-mute"}
-        note={pending.length > 0
-            ? `${current.length}/${current.length + pending.length} 家已出 · 等 ${institutionNames(pending)}`
-            : current.length > 0
-              ? `${current.length} 家都出帳了`
-              : "還沒有帳單"}
+        note={
+            pending.length > 0
+                ? `${current.length}/${current.length + pending.length} 家已出 · 等 ${institutionNames(pending)}`
+                : current.length > 0
+                  ? `${current.length} 家都出帳了`
+                  : "還沒有帳單"
+        }
     />
     <Tile
         href={statementsHref(lastMonth)}
         label="LAST_BILL · {monthNumber(lastMonth)} 月帳單"
         value={last.length > 0 ? formatAmount(totalDue(last)) : "—"}
         tone={last.length > 0 ? "text-ink-bright" : "text-mute"}
-        note={lastChange === undefined
-            ? "沒有前一個月可比"
-            : `${lastChange > 0 ? "+" : ""}${lastChange.toFixed(1)}% vs ${monthNumber(shiftMonth(now, -2))} 月`}
+        note={
+            lastChange === undefined
+                ? "沒有前一個月可比"
+                : `${lastChange > 0 ? "+" : ""}${lastChange.toFixed(1)}% vs ${monthNumber(shiftMonth(now, -2))} 月`
+        }
         noteTone={lastChange === undefined ? "text-mute" : lastChange > 0 ? "text-neg" : "text-pos"}
     />
     <Tile
@@ -104,9 +108,11 @@
         label="NET · 淨值"
         value="≈ {formatAmount(roundWhole(net))}"
         tone={sign(net) < 0 ? "text-neg" : "text-ink-bright"}
-        note={moved === undefined
-            ? "資產減負債"
-            : `${formatAmount(roundWhole(moved), { signed: true })} vs ${monthNumber(lastMonth)} 月底`}
+        note={
+            moved === undefined
+                ? "資產減負債"
+                : `${formatAmount(roundWhole(moved), { signed: true })} vs ${monthNumber(lastMonth)} 月底`
+        }
         noteTone={moved === undefined ? "text-mute" : sign(moved) < 0 ? "text-neg" : "text-pos"}
     />
 </div>

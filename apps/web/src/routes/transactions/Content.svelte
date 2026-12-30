@@ -139,13 +139,15 @@
         {const unit = $derived(flow.unit === base ? "" : `${flow.unit} `)}
         {const total = $derived(sum([flow.spent, flow.received]))}
         <!-- Another unit's zero is noise: most have money only one way. -->
-        {#if unit === "" || sign(flow.spent) !== 0}<span>
-                {unit}支出 <span class="text-ink">{formatAmount(flow.spent)}</span>
-            </span>{/if}
-        {#if unit === "" || sign(flow.received) !== 0}<span>
+        {#if unit === "" || sign(flow.spent) !== 0}
+            <span>{unit}支出 <span class="text-ink">{formatAmount(flow.spent)}</span></span>
+        {/if}
+        {#if unit === "" || sign(flow.received) !== 0}
+            <span>
                 {unit}收入
                 <span class="text-pos">{formatAmount(flow.received, { signed: true })}</span>
-            </span>{/if}
+            </span>
+        {/if}
         <span>
             {unit}淨額
             <span class={sign(total) < 0 ? "text-neg" : "text-ink"}>
@@ -168,9 +170,13 @@
             class={byDate ? "text-ink" : "hover:text-ink"}
             onclick={() => setSort(filters.sort === "newest" ? "oldest" : "newest")}
         >
-            date{#if byDate}{#if filters.sort === "oldest"}<ChevronUp
-                        class="ml-1"
-                    />{:else}<ChevronDown class="ml-1" />{/if}{/if}
+            date{#if byDate}
+                {#if filters.sort === "oldest"}
+                    <ChevronUp class="ml-1" />
+                {:else}
+                    <ChevronDown class="ml-1" />
+                {/if}
+            {/if}
         </button>
         <button
             type="button"
@@ -179,9 +185,13 @@
             class={byDate ? "hover:text-ink" : "text-ink"}
             onclick={() => setSort(filters.sort === "largest" ? "smallest" : "largest")}
         >
-            amount{#if !byDate}{#if filters.sort === "smallest"}<ChevronUp
-                        class="ml-1"
-                    />{:else}<ChevronDown class="ml-1" />{/if}{/if}
+            amount{#if !byDate}
+                {#if filters.sort === "smallest"}
+                    <ChevronUp class="ml-1" />
+                {:else}
+                    <ChevronDown class="ml-1" />
+                {/if}
+            {/if}
         </button>
     </span>
 </div>

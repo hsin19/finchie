@@ -22,12 +22,12 @@
 
 <!-- The layout's statements: the newest ones, a window of the API's largest page. -->
 <Panel title="STATEMENTS · 全部帳單（{statements.length}）" h1>
-    {#snippet aside()}依結帳日，新的在上 · <a
-            href={statementsHref()}
-            class="text-dim hover:text-ink"
-        >
+    {#snippet aside()}
+        依結帳日，新的在上 ·
+        <a href={statementsHref()} class="text-dim hover:text-ink">
             <Key hint="l" icon={CalendarDays} /> 按月看 <ArrowRight />
-        </a>{/snippet}
+        </a>
+    {/snippet}
     <div class="overflow-x-auto">
         <table class="w-full min-w-[680px] border-collapse">
             <Head
