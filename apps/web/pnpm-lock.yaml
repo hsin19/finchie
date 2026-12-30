@@ -211,8 +211,8 @@ importers:
         specifier: ^2.18.0
         version: 2.18.0(supports-color@10.2.2)
       '@lucide/svelte':
-        specifier: ^1.94.0
-        version: 1.94.0(svelte@5.63.0(@typescript-eslint/types@8.76.0))
+        specifier: ^1.96.0
+        version: 1.96.0(svelte@5.63.0(@typescript-eslint/types@8.76.0))
       openapi-fetch:
         specifier: ^0.17.0
         version: 0.17.0
@@ -248,8 +248,8 @@ importers:
         specifier: ^3.24.1
         version: 3.24.1(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(svelte@5.63.0(@typescript-eslint/types@8.76.0))
       globals:
-        specifier: ^17.15.0
-        version: 17.15.0
+        specifier: ^17.15.1
+        version: 17.15.1
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
@@ -588,8 +588,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@lucide/svelte@1.94.0':
-    resolution: {integrity: sha512-mS8AiC38M0lZ25gve4k4Fyw9K5ATWZlcbTOSRoaXsxqXTcVH0Xkxek7Pdk84Kac3sl7FXQn1wK/ItvCFD4ufyg==}
+  '@lucide/svelte@1.96.0':
+    resolution: {integrity: sha512-09vECdzXYnTJjpWJ4UXd0o8ASHncTxHi8nF9RyIx/E0s8JK51PQIbr2+Unbu8PpnDDR7PJmDEb9CktdepF/ulA==}
     peerDependencies:
       svelte: ^5
 
@@ -1768,8 +1768,8 @@ packages:
     resolution: {integrity: sha512-c/c15i26VrJ4IRt5Z89DnIzCGDn9EcebibhAOjw5ibqEHsE1wLUgkPn9RDmNcUKyU87GeaL633nyJ+pplFR2ZQ==}
     engines: {node: '>=18'}
 
-  globals@17.15.0:
-    resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
+  globals@17.15.1:
+    resolution: {integrity: sha512-F38EYmQkyFjZRJYF47oJBW7OrGX7bwqDeMJVty5FjcsaP7yxt32w+cx+4unNrLBwfkGTiyDu1S+cHj+/ZL+7gQ==}
     engines: {node: '>=18'}
 
   graceful-fs@4.2.11:
@@ -2715,7 +2715,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@lucide/svelte@1.94.0(svelte@5.63.0(@typescript-eslint/types@8.76.0))':
+  '@lucide/svelte@1.96.0(svelte@5.63.0(@typescript-eslint/types@8.76.0))':
     dependencies:
       svelte: 5.63.0(@typescript-eslint/types@8.76.0)
 
@@ -3711,7 +3711,7 @@ snapshots:
 
   globals@16.5.0: {}
 
-  globals@17.15.0: {}
+  globals@17.15.1: {}
 
   graceful-fs@4.2.11: {}
 
