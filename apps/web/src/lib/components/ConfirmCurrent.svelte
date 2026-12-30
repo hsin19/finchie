@@ -45,7 +45,8 @@
                 min={today ? addDays(today, 1) : undefined}
                 disabled={busy}
                 onchange={(event) =>
-                    event.currentTarget.value && void save(event.currentTarget.value)}
+                    event.currentTarget.value && void save(event.currentTarget.value)
+                }
             />
         </label>
         <button

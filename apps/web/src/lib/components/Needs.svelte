@@ -58,16 +58,20 @@
                 </span>
                 {#if need.names.length > 0}
                     <span class="text-[12px] text-dim">
-                        {#each need.names as name, i (name.ids.join())}{i > 0 ? "、" : ""}<a
-                                href={name.href}
-                            >
+                        {#each need.names as name, i (name.ids.join())}
+                            {i > 0 ? "、" : ""}<a href={name.href}>
                                 {name.text}
-                            </a>{#if name.confirm !== undefined}<span class="ml-1.5">
+                            </a>{#if name.confirm !== undefined}
+                                <span class="ml-1.5">
                                     <ConfirmCurrent
                                         id={name.confirm.id}
                                         suggested={name.confirm.checkAgainOn}
                                     />
-                                </span>{:else}{@render handled(name.ids)}{/if}{/each}
+                                </span>
+                            {:else}
+                                {@render handled(name.ids)}
+                            {/if}
+                        {/each}
                     </span>
                 {/if}
             </li>

@@ -56,9 +56,11 @@
                         </td>
                         <td
                             class="px-2 py-2 text-right text-dim"
-                            title={position.cost !== undefined
-                                ? `${position.since} 起的成交`
-                                : unknownCost}
+                            title={
+                                position.cost !== undefined
+                                    ? `${position.since} 起的成交`
+                                    : unknownCost
+                            }
                         >
                             {position.cost !== undefined
                                 ? formatAmount(position.cost)
@@ -81,7 +83,9 @@
                         </td>
                     </tr>
                 {:else}
-                    <tr><td colspan="7" class="py-2.5 text-mute">目前沒有持股。</td></tr>
+                    <tr>
+                        <td colspan="7" class="py-2.5 text-mute">目前沒有持股。</td>
+                    </tr>
                 {/each}
             </tbody>
         </table>

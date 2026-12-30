@@ -94,16 +94,20 @@
                                 class="control inline-flex size-6 min-h-6 shrink-0 items-center justify-center self-start p-0 text-[12px] text-dim {n.handledAt
                                     ? 'hover:text-ink'
                                     : 'hover:text-pos'}"
-                                title={n.handledAt
-                                    ? "移回待處理"
-                                    : "標為已處理：Finchie 看不到的事已經處理好了，例如已經轉錢進去。先不顯示，情況有變會再通知"}
+                                title={
+                                    n.handledAt
+                                        ? "移回待處理"
+                                        : "標為已處理：Finchie 看不到的事已經處理好了，例如已經轉錢進去。先不顯示，情況有變會再通知"
+                                }
                                 aria-label={n.handledAt ? "移回待處理" : "標為已處理"}
                                 disabled={busy}
                                 onclick={() => void handle(n)}
                             >
-                                {#if n.handledAt}<Undo2 class="size-3.5" />{:else}<Check
-                                        class="size-3.5"
-                                    />{/if}
+                                {#if n.handledAt}
+                                    <Undo2 class="size-3.5" />
+                                {:else}
+                                    <Check class="size-3.5" />
+                                {/if}
                             </button>
                         {/if}
                     </li>

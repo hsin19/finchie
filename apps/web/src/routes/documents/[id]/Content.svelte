@@ -79,22 +79,20 @@
         <a href={documentContentUrl(doc.id)} class="text-dim hover:text-ink" data-sveltekit-reload>
             下載原始檔 <Download />
         </a>
-        {#if doc.deletable}<button
-                type="button"
-                class="text-dim hover:text-neg"
-                onclick={askToDelete}
-            >
+        {#if doc.deletable}
+            <button type="button" class="text-dim hover:text-neg" onclick={askToDelete}>
                 刪除
-            </button>{/if}
+            </button>
+        {/if}
     </span>
 </div>
 
 <section class="panel p-3.5">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 class="label">PARSE · 解析結果</h2>
-        {#if reparse.askedAt && !parsing}<span class="ml-auto text-[12px] text-mute">
-                {reparse.askedAt} 重新解析完成
-            </span>{/if}
+        {#if reparse.askedAt && !parsing}
+            <span class="ml-auto text-[12px] text-mute">{reparse.askedAt} 重新解析完成</span>
+        {/if}
         <button
             type="button"
             class="control min-h-9"
@@ -115,10 +113,12 @@
                   : 'text-ink'}"
         >
             {result.text}
-            {#if result.link}<a href={result.link.href} class="ml-1">
+            {#if result.link}
+                <a href={result.link.href} class="ml-1">
                     <ArrowRight />
                     {result.link.text}
-                </a>{/if}
+                </a>
+            {/if}
         </dd>
         {#if result.hint}
             <dt class="text-mute">next</dt>
@@ -192,7 +192,8 @@
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <span class="text-[12px] {file.locked ? 'text-neg' : 'text-mute'}">
                     {#if file.primary}<Key hint="f" icon={FileText} /> 帳單 ·{/if}
-                    {formatBytes(file.sizeBytes)} · {file.contentType !== "application/pdf"
+                    {formatBytes(file.sizeBytes)} ·
+                    {file.contentType !== "application/pdf"
                         ? "下載"
                         : file.locked
                           ? "需要密碼"

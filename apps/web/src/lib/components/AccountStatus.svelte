@@ -34,19 +34,23 @@
 {/if}
 {#if status.stale}
     <div class="text-[12px] text-accent"><Dot /> 太久沒更新</div>
-    {#if full}<div>
+    {#if full}
+        <div>
             <ConfirmCurrent id={account.id} suggested={checkAgainDefault(account, today)} />
-        </div>{/if}
+        </div>
+    {/if}
 {:else if status.excused}
     <div class="text-[12px] text-mute">{status.note}</div>
-    {#if full}<div>
+    {#if full}
+        <div>
             <ConfirmCurrent
                 id={account.id}
                 suggested={checkAgainDefault(account, today)}
                 checkAgainOn={account.checkAgainOn}
                 {today}
             />
-        </div>{/if}
+        </div>
+    {/if}
 {:else if status.note}
     <div class="text-[12px] text-mute">{status.note}</div>
 {/if}

@@ -209,7 +209,9 @@
             : 'text-dim hover:text-ink'}"
     >
         <Key hint={item.key} icon={item.icon} />{item.label}
-        {#if count > 0}<span class={tone} {title}><Dot /> {count}</span>{/if}
+        {#if count > 0}
+            <span class={tone} {title}><Dot /> {count}</span>
+        {/if}
     </a>
 {/snippet}
 
@@ -289,11 +291,12 @@
         <span><Dot class="text-pos" /> backend {version === "dev" ? "dev" : `v${version}`} ok</span>
         {#if parser}<span>parser v{parser}</span>{/if}
         {#if lastUpload}<span>last upload {shortDateTime(lastUpload.receivedAt)}</span>{/if}
-        {#if ledger.value}<span>
-                {ledger.value.statements.length} statements · {shownCount(
-                    ledger.value.documentsByState,
-                )} documents
-            </span>{/if}
+        {#if ledger.value}
+            <span>
+                {ledger.value.statements.length} statements ·
+                {shownCount(ledger.value.documentsByState)} documents
+            </span>
+        {/if}
         <span class="ml-auto">
             <button type="button" class="text-mute hover:text-ink" onclick={() => (help = true)}>
                 <span class="text-accent">[?]</span> 快捷鍵

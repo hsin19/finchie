@@ -231,14 +231,18 @@
                         title={r.tone === "dim" ? r.text : undefined}
                     >
                         {r.text}
-                        {#if r.link}<a href={r.link.href} class="ml-1">
+                        {#if r.link}
+                            <a href={r.link.href} class="ml-1">
                                 <ArrowRight />
                                 {r.link.text}
-                            </a>{/if}
+                            </a>
+                        {/if}
                     </span>
-                    {#if r.tone === "neg" && r.hint}<span class="text-[12px] text-mute">
+                    {#if r.tone === "neg" && r.hint}
+                        <span class="text-[12px] text-mute">
                             {r.hint}
-                        </span>{/if}
+                        </span>
+                    {/if}
                 </div>
                 <span class="text-[12px] whitespace-nowrap text-mute">
                     {formatBytes(doc.sizeBytes)} · {shortDateTime(doc.receivedAt)}

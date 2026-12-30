@@ -236,9 +236,11 @@
                     {/if}
                     {#each program.expiries as expiry (expiry.by)}
                         <dt
-                            class={lapsesSoon(expiry.by, today(), data.settings.lapseSoonDays)
-                                ? "text-neg"
-                                : "text-mute"}
+                            class={
+                                lapsesSoon(expiry.by, today(), data.settings.lapseSoonDays)
+                                    ? "text-neg"
+                                    : "text-mute"
+                            }
                         >
                             {expiry.by} 前到期
                         </dt>
@@ -367,11 +369,11 @@
                                 {original(line.t)}
                             </td>
                             <td class="py-2 pl-2 text-right {tone[kinds[line.t.kind].tone]}">
-                                {formatAmount(line.t.amount)}{#if isPoints(line.t)}<span
-                                        class="ml-1 text-mute"
-                                    >
+                                {formatAmount(line.t.amount)}{#if isPoints(line.t)}
+                                    <span class="ml-1 text-mute">
                                         {line.t.unit}
-                                    </span>{/if}
+                                    </span>
+                                {/if}
                             </td>
                         </tr>
                     {/if}

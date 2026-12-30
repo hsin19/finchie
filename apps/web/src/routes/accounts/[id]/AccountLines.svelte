@@ -145,7 +145,8 @@
                                         class="text-dim hover:text-neg"
                                         disabled={busy !== undefined}
                                         onclick={() =>
-                                            void run(fill.id, () => unfillGap(accountId, fill.id))}
+                                            void run(fill.id, () => unfillGap(accountId, fill.id))
+                                        }
                                     >
                                         {busy === fill.id ? "撤銷中…" : "撤銷"}
                                     </button>
@@ -175,11 +176,13 @@
                             <td class="py-2 pr-2 whitespace-nowrap text-dim">{line.date}</td>
                             <td class="px-2 py-2">
                                 {line.description}
-                                {#if line.counterpart}<Counterpart
+                                {#if line.counterpart}
+                                    <Counterpart
                                         other={line.counterpart}
                                         out={sign(line.amount) < 0}
                                         class="block text-[12px] text-dim hover:text-ink"
-                                    />{/if}
+                                    />
+                                {/if}
                             </td>
                             {#if line.trade}
                                 <td class="px-2 py-2 text-dim">
@@ -214,7 +217,9 @@
                         </tr>
                     {/if}
                 {:else}
-                    <tr><td colspan="6" class="py-2.5 text-mute">{empty}</td></tr>
+                    <tr>
+                        <td colspan="6" class="py-2.5 text-mute">{empty}</td>
+                    </tr>
                 {/each}
             </tbody>
         </table>

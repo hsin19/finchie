@@ -50,9 +50,11 @@
                     <button
                         type="button"
                         aria-pressed={view === option}
-                        class={view === option
-                            ? "text-accent underline underline-offset-4"
-                            : "text-mute hover:text-ink"}
+                        class={
+                            view === option
+                                ? "text-accent underline underline-offset-4"
+                                : "text-mute hover:text-ink"
+                        }
                         onclick={() => (view = option)}
                     >
                         {option}
@@ -73,7 +75,9 @@
                     <Head {columns} right={columns.map((_, i) => i).slice(1)} y="py-1.5" />
                     <tbody>
                         {#each items.toReversed() as item (key(item))}
-                            <tr class="border-t border-rule">{@render row(item)}</tr>
+                            <tr class="border-t border-rule">
+                                {@render row(item)}
+                            </tr>
                         {/each}
                     </tbody>
                 </table>

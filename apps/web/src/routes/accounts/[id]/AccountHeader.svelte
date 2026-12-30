@@ -36,18 +36,22 @@
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h1 class="text-[16px] font-bold">
             {named(account)}
-            {#if shownNumber(account)}<span class="font-normal text-mute">
+            {#if shownNumber(account)}
+                <span class="font-normal text-mute">
                     {shownNumber(account)}
-                </span>{/if}
+                </span>
+            {/if}
         </h1>
         <span class="flex gap-3 text-[12px]">
-            {#if !editing}<button
+            {#if !editing}
+                <button
                     type="button"
                     class="text-dim hover:text-ink"
                     onclick={() => (editing = true)}
                 >
                     編輯名稱與帳號
-                </button>{/if}
+                </button>
+            {/if}
             <a href={resolve("/accounts")} class="text-dim hover:text-ink">
                 <ArrowLeft /> 全部帳戶
             </a>
@@ -91,9 +95,11 @@
                     {#if balance.unit !== base && balance.worth !== undefined}
                         <div
                             class="text-[12px] text-mute"
-                            title={balance.price
-                                ? describePrice(balance.unit, balance.price, base)
-                                : ""}
+                            title={
+                                balance.price
+                                    ? describePrice(balance.unit, balance.price, base)
+                                    : ""
+                            }
                         >
                             ≈ NT${formatAmount(balance.worth)}{balance.price?.source === "owner"
                                 ? "（自訂價格）"
