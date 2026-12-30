@@ -16,7 +16,7 @@
     "@vitest/coverage-v8": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.177.0"
   },
   "packageManager": "pnpm@12.23.0"
 }
