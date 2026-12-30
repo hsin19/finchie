@@ -86,7 +86,7 @@ updates:
       include: 'scope'
     groups:
       # A Vite+ release is tied to one version of Vite (its own build of it, vite-plus-core) and of Vitest, while
-      # Dependabot takes the newest of each. src/toolchain.test.ts fails on any other and says how to move them.
+      # Dependabot takes the newest of each. repolint fails on any other; `task fix`, then `pnpm install`, moves them.
       vite-plus-manual:
         patterns:
           - 'vite-plus'
