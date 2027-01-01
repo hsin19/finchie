@@ -1369,14 +1369,14 @@ type Trade struct {
 	Price *decimal.Decimal       `protobuf:"bytes,1,opt,name=price,proto3" json:"price,omitempty"`
 	// The broker's category as printed, e.g. "集買".
 	Category string `protobuf:"bytes,2,opt,name=category,proto3" json:"category,omitempty"`
-	// 價金: the shares at the price.
+	// `價金`: the shares at the price.
 	Amount *decimal.Decimal `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
 	Fee    *decimal.Decimal `protobuf:"bytes,4,opt,name=fee,proto3" json:"fee,omitempty"`
 	Tax    *decimal.Decimal `protobuf:"bytes,5,opt,name=tax,proto3" json:"tax,omitempty"`
-	// 應收付: what the owner receives (positive) or pays (negative); zero for a
+	// `應收付`: what the owner receives (positive) or pays (negative); zero for a
 	// buy paid in advance.
 	Net *decimal.Decimal `protobuf:"bytes,6,opt,name=net,proto3" json:"net,omitempty"`
-	// 預繳金, unset unless the buy was paid in advance.
+	// `預繳金`, unset unless the buy was paid in advance.
 	Prepaid       *decimal.Decimal `protobuf:"bytes,7,opt,name=prepaid,proto3" json:"prepaid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

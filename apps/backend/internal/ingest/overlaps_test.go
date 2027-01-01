@@ -54,7 +54,7 @@ func storeSent(t *testing.T, pool *pgxpool.Pool, name string, statement *parserv
 }
 
 func TestAnExportSentLaterStandsOverTheDaysItSharesThoughItEndsEarlier(t *testing.T) {
-	// May to October exported again after June to November: its lines, marked 舊 in the fixtures as the
+	// May to October exported again after June to November: its lines, marked `舊` in the fixtures as the
 	// export closing earlier, stand over every day it covers; November stays the other's.
 	wantLines := "2026-05-19 五月卡款 -500; 2026-06-19 六月轉入(舊) 1000; 2026-10-29 十月轉出(舊) -200; 2026-11-19 十一月薪資 3000"
 	wantBalances := "2026-05-18 10000; 2026-10-29 10300; 2026-11-19 13300"

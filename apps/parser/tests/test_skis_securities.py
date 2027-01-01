@@ -1,5 +1,5 @@
 """Shin Kong Securities' monthly statement. Names and figures are synthetic (ADR 0006); word positions follow
-the broker's layout: trades with a 合計 row on two lines, a prepaid buy's 預繳金 row, and holdings two to a
+the broker's layout: trades with a `合計` row on two lines, a prepaid buy's `預繳金` row, and holdings two to a
 row, as of a day into the next month."""
 
 from datetime import date
@@ -14,7 +14,7 @@ from finchie_parser.parsers.skis_securities import SkisSecuritiesParser
 from finchie_parser.pdf import Word
 
 D = Decimal
-# The PDF's text writes 月 and 一 in compatibility forms (⽉, ⼀).
+# The PDF's text writes `月` and `一` in compatibility forms (`⽉`, `⼀`).
 PAGE_1 = """新光證券⽉對帳單
 www.sk88.com.tw
 親愛的 王 O 明 (12**345) 先⽣/⼩姐，您好！
@@ -125,7 +125,7 @@ def test_skis_without_trades_has_nothing_to_check() -> None:
         (replaced(WORDS, "集買", "資買", top=511), "margin or short"),
         # An amount in a margin column of a trade's second line.
         ([*HEADINGS, *TRADES, *words("516 1,200 300 320"), *TOTALS, *HOLDINGS], "margin or short"),
-        # Shares under 融資 in the holdings.
+        # Shares under `融資` in the holdings.
         ([*WORDS[:-1], *words("702 範例銀行 24 52 | 2,000 143 163"), WORDS[-1]], "margin, short, or pledged"),
         # A trade dated outside the month.
         (replaced(WORDS, "07/03", "08/01"), "outside the statement period"),

@@ -1,17 +1,17 @@
-"""What Shin Kong Securities' monthly statement (證券月對帳單, ADR 0017) and daily trade report (證券帳務回報通知,
+"""What Shin Kong Securities' monthly statement (`證券月對帳單`, ADR 0017) and daily trade report (`證券帳務回報通知`,
 ADR 0026) share: the sender, the password, the account's masked number beside the owner's name on page 1,
 and two tables read the same way.
 
-交易資料明細 lists trades dated by month and day, then a totals row on two lines (合計 on the statement,
-台幣合計 on the report). A buy paid in advance prints 0 to pay and, on the row below, the amount prepaid
-(預繳金). The report also prints each security's code (股票) before its name and its currency (幣別) before
-its net, and every margin column, 0 for a cash trade. 庫存資料明細 lists the holdings, two securities to a
-row, the report's with their codes. The columns between 交易稅 and 應收付金額, and every holding column but
-普通, belong to margin trading, short selling, and pledged shares: none has been seen, so a number in one
+`交易資料明細` lists trades dated by month and day, then a totals row on two lines (`合計` on the statement,
+`台幣合計` on the report). A buy paid in advance prints 0 to pay and, on the row below, the amount prepaid
+(`預繳金`). The report also prints each security's code (`股票`) before its name and its currency (`幣別`) before
+its net, and every margin column, 0 for a cash trade. `庫存資料明細` lists the holdings, two securities to a
+row, the report's with their codes. The columns between `交易稅` and `應收付金額`, and every holding column but
+`普通`, belong to margin trading, short selling, and pledged shares: none has been seen, so a number in one
 raises a layout error rather than being read as something else. Codes are not kept: a security's unit is
 its name (ADR 0017).
 
-The statement's text writes some characters in compatibility forms (⼀ for 一, ⾦ for 金), so every word is
+The statement's text writes some characters in compatibility forms (`⼀` for `一`, `⾦` for `金`), so every word is
 normalized before it is read; securities' names then read as the exchanges spell them.
 """
 
@@ -33,12 +33,12 @@ from finchie_parser.text import MASKED_ACCOUNT, MONTH_DAY, ROC_DATE, amount, cle
 _ACCOUNT = re.compile(rf"\( ?({MASKED_ACCOUNT}) ?\)", re.ASCII)
 _MONTH_DAY = token(MONTH_DAY)
 _ROC_DATE = token(ROC_DATE)
-# Never negative: 應收付金額 says which way with (收) or (付).
+# Never negative: `應收付金額` says which way with `(收)` or `(付)`.
 _AMOUNT = token(r"\d[\d,]*(?:\.\d+)?")
 _NET = re.compile(r"(\d[\d,]*)\((付|收)\)")
 _TRADE_COLUMNS = ("成交股數", "單價", "價金", "手續費", "交易稅")
 _HOLDING_COLUMNS = ("普通", "融資", "融券", "借貸擔保品")
-# 預繳金 = 12,345 抵繳金額 = 0 留置款 = 0 借貸還款 = 0
+# `預繳金 = 12,345 抵繳金額 = 0 留置款 = 0 借貸還款 = 0`
 _PREPAID = re.compile(r"預繳金 = ([\d,]+) 抵繳金額 = ([\d,]+) 留置款 = ([\d,]+) 借貸還款 = ([\d,]+)")
 _TOTALS = ("合計", "台幣合計")
 
@@ -52,7 +52,7 @@ class SkisParser(StatementParser, ABC):
     institution = "skis"
     sender_domains = ("sk88.com.tw",)
     text_marker = "sk88.com.tw"
-    # The password is the national ID (`passwords`); the e-mails: 電子帳單密碼 (您的身分證字號，英文字母需為大寫).
+    # The password is the national ID (`passwords`); the e-mails: `電子帳單密碼 (您的身分證字號，英文字母需為大寫)`.
 
 
 def read_tables(
@@ -231,7 +231,7 @@ def _holdings_day(texts: list[str]) -> date | None:
 
 def _halves(row: list[Word]) -> list[_Half]:
     """The holdings headings' two halves: the second starts at the first heading after the first's last
-    column, its name (名稱, 證券名稱) after its code's heading (股票) on the report."""
+    column, its name (`名稱`, `證券名稱`) after its code's heading (`股票`) on the report."""
     last = [w for w in row if w.text == _HOLDING_COLUMNS[-1]]
     later = [w.x0 for w in row if last and w.x0 > last[0].x1]
     if len(last) != 2 or not later:

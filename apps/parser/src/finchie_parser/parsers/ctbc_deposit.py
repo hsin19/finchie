@@ -1,12 +1,12 @@
-"""CTBC's bank statement (對帳單): its deposit accounts and their lines (ADR 0013).
+"""CTBC's bank statement (`對帳單`): its deposit accounts and their lines (ADR 0013).
 
 The PDF's Chinese text has no Unicode mapping, so only its digits, dates, and account numbers can be
 read from the text layer; everything in Chinese (section titles, account types, currencies, descriptions,
-the 上期結餘 and 本期結餘 rows) is read with OCR and matched to text-layer rows by height. Amounts always
+the `上期結餘` and `本期結餘` rows) is read with OCR and matched to text-layer rows by height. Amounts always
 come from the text layer.
 
 Page 1 prints the period, which runs from mid-month to mid-month. Page 2 on lists the NT$ and foreign
-currency holdings (資產持有明細), then each NT$ account's lines (交易明細): the balance brought forward,
+currency holdings (`資產持有明細`), then each NT$ account's lines (`交易明細`): the balance brought forward,
 the lines, a count of them, and the closing balance with the period's totals.
 """
 
@@ -38,14 +38,14 @@ class CtbcDepositParser(StatementParser):
     name = "ctbc.deposit"
     version = "5"
     institution = "ctbc"
-    # 中國信託銀行電子對帳單 11510, from ebill@estats.ctbcbank.com.
+    # `中國信託銀行電子對帳單 11510`, from ebill@estats.ctbcbank.com.
     sender_domains = ("ctbcbank.com",)
     subject_terms = ("電子對帳單",)
     filename_pattern = re.compile(r"^CTBC_Bank_Estatement_\d+\.pdf$", re.IGNORECASE)
     # The only words of page 1 the text layer can spell: the bank's address.
     text_marker = "ctbcbank.com"
     needs_ocr = True
-    # The password is the national ID (`passwords`); the e-mail: 本國籍自然人客戶，請輸入【身分證字號(英文字母大寫)】.
+    # The password is the national ID (`passwords`); the e-mail: `本國籍自然人客戶，請輸入【身分證字號(英文字母大寫)】`.
     # It can be changed or turned off in online banking; one chosen there goes in PARSER_PDF_PASSWORDS__CTBC.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
@@ -95,7 +95,7 @@ class _Reader:
     def _holding(self, row: list[Word], beside: list[OcrLine]) -> None:
         at = next(w for w in row if _ACCOUNT.fullmatch(w.text))
         number = at.text
-        # Right of the number: an account kind's name left of it may carry digits of its own (MyWay數2,
+        # Right of the number: an account kind's name left of it may carry digits of its own (`MyWay數2`,
         # whose 2 the text layer holds).
         amounts = [w for w in row if w.x0 > at.x1 and _AMOUNT.fullmatch(w.text)]
         if len(amounts) != 1:
@@ -103,7 +103,7 @@ class _Reader:
         name = " ".join(line.text for line in beside if line.left < at.x0 - 20)
         currency = "TWD"
         if self.section == "外幣存款帳戶":
-            # By name, not by column: OCR does not always read the 幣別 heading apart from its neighbour.
+            # By name, not by column: OCR does not always read the `幣別` heading apart from its neighbour.
             names = [line.text for line in beside if line.text in _CURRENCIES]
             if len(names) != 1:
                 raise LayoutError(f"{number}: no known currency beside it in {[line.text for line in beside]}")
@@ -146,7 +146,7 @@ class _Reader:
         if not _DATE.fullmatch(row[0].text) or "帳戶餘額" not in by_column:
             raise LayoutError(f"a row in the lines that is not one: {[w.text for w in row]} {said}")
         # Between the date and the amounts: a long description starts well left of its heading
-        # (網購退支付寶 and an order number), a short one under it.
+        # (`網購退支付寶` and an order number), a short one under it.
         description = " ".join(line.text for line in beside if row[0].x1 < line.left < columns["支出"].left)
         entry = Entry(
             iso_date(row[0].text), description, moved_in(by_column, "存入", "支出"), balance=by_column["帳戶餘額"]

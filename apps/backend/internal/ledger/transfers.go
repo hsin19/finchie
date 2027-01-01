@@ -33,7 +33,7 @@ const (
 	minAgreeingDigits = 4
 )
 
-// bankCodes are the institutions' codes (金融機構代號), by which a counterparty names its bank.
+// bankCodes are the institutions' codes (`金融機構代號`), by which a counterparty names its bank.
 var bankCodes = map[string]string{
 	"esun":     "808",
 	"taishin":  "812",
@@ -178,7 +178,7 @@ func matchTransfers(lines []transferLine) map[int64]int64 {
 
 // exchanged reports whether an outflow and an inflow are one exchange of currencies: at the same bank,
 // on the same day, in two units, with the same memo, which carries the reference the bank prints on both
-// sides (Next Bank's 新臺幣換美元;@31.5000;FT…). The amounts differ by the rate, so they prove nothing.
+// sides (Next Bank's `新臺幣換美元;@31.5000;FT…`). The amounts differ by the rate, so they prove nothing.
 func exchanged(out, in transferLine) bool {
 	return out.Unit != in.Unit && out.Institution == in.Institution && daysApart(out.TransactionDate, in.TransactionDate) == 0 &&
 		out.Memo != nil && in.Memo != nil && strings.TrimSpace(*out.Memo) != "" && *out.Memo == *in.Memo

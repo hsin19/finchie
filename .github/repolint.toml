@@ -1,1 +1,7 @@
 extend = "hsin19"
+
+[per-file-ignores]
+# A migration that is on main cannot change any more.
+"apps/backend/internal/db/migrations/00008_securities.sql" = ["non-english-text"]
+# This one neither.
+"apps/backend/internal/db/migrations/00028_payees.sql" = ["non-english-text"]

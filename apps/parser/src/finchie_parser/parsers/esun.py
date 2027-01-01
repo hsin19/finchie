@@ -1,6 +1,6 @@
-"""E.SUN's card bill: several cards on one bill, its new charges checked against 本期合計, and its e point
-(ADR 0019) from the 點數明細 row. Bills from October 2026 print Gregorian dates and 本期回饋／費用明細; both layouts are
-read."""
+"""E.SUN's card bill: several cards on one bill, its new charges checked against `本期合計`, and its e point
+(ADR 0019) from the `點數明細` row. Bills from October 2026 print Gregorian dates and `本期回饋／費用明細`; both
+layouts are read."""
 
 import re
 
@@ -17,7 +17,7 @@ from finchie_parser.text import AMOUNT, CURRENCY, INTEGER, amount, clean, either
 _DUE = re.compile(r"^(\d{3,4}/\d\d/\d\d) \d+(?:\.\d+)?%", re.ASCII)
 # The closing date is printed next to the cash-advance limit: "115/09/07 24,000 / 240,000 元".
 _CLOSING = re.compile(r"^(\d{3,4}/\d\d/\d\d) [\d,]+ / [\d,]+ 元", re.ASCII)
-# 本期回饋／費用明細 from the October 2026 bill.
+# `本期回饋／費用明細` from the October 2026 bill.
 _FEES = re.compile(r"^本期(?:回饋／)?費用明細")
 _SUBTOTAL = re.compile(rf"^本期合計： TWD ({INTEGER})$", re.ASCII)
 _TOTAL_DUE = re.compile(rf"^本期應繳總金額： TWD ({INTEGER})$", re.ASCII)
@@ -32,15 +32,15 @@ _ROW = re.compile(
 )
 # A payment: no posting date.
 _PAYMENT = re.compile(r"^(?P<date>\d\d/\d\d) (?P<desc>\D.*) TWD (?P<amt>-\d[\d,]*)$", re.ASCII)
-# 點數明細, its headings an image (ADR 0019): "<上期累積點數> 點 <本期加點> 點 <本期調整點數> 點 <本期扣點> 點
-# <本期結餘點數> 點". The table names no program; its notes call the points e point. From the October 2026
-# bill it is 玉山e point明細, without 本期調整點數.
+# `點數明細`, its headings an image (ADR 0019): `<上期累積點數> 點 <本期加點> 點 <本期調整點數> 點 <本期扣點> 點`
+# `<本期結餘點數> 點`. The table names no program; its notes call the points e point. From the October 2026
+# bill it is `玉山e point明細`, without `本期調整點數`.
 _POINTS = re.compile(
     rf"^(?P<opening>{INTEGER}) 點 (?P<added>{INTEGER}) 點(?: (?P<adjusted>{INTEGER}) 點)? (?P<used>{INTEGER}) 點"
     rf" (?P<closing>{INTEGER}) 點$"
 )
 _POINTS_NAME = "e point"
-# e point lasts a year from the day it is added (玉山 e point FAQ: 點數效期1年). A bill adds what came in
+# e point lasts a year from the day it is added (`玉山 e point` FAQ: `點數效期1年`). A bill adds what came in
 # since the last one closed, a month before: a year on, the end of the 11th month after the closing's is
 # the latest any of it lapses by, or a few days early for what came in on the closing month.
 _POINTS_LAPSE_MONTHS = 11
@@ -52,7 +52,7 @@ class EsunParser(StatementParser):
     name = "esun.credit_card"
     version = "6"
     institution = "esun"
-    # 玉山銀行2026年09月信用卡電子帳單; the combined (deposit) statement, 玉山銀行2026年09月綜合對帳單,
+    # `玉山銀行2026年09月信用卡電子帳單`; the combined (deposit) statement, `玉山銀行2026年09月綜合對帳單`,
     # comes from the same address.
     sender_domains = ("esunbank.com",)
     subject_terms = ("信用卡電子帳單",)

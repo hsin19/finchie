@@ -19,7 +19,7 @@ PAGE_1 = """對帳單期間：2026/10/01~2026/10/31
 NUMBER = "12345678****90"
 
 
-# Titles are printed a character at a time: 資 產 持 有 明 細.
+# Titles are printed a character at a time: `資 產 持 有 明 細`.
 HOLDINGS = words(f"""
 87 資 248 261 | 產 265 278 | 持 282 295 | 有 299 312 | 明 316 329 | 細 333 346
 117 台幣存款 14 62
@@ -27,7 +27,7 @@ HOLDINGS = words(f"""
 145 活期存款 21 52 | 營業部 70 93 | {NUMBER} 110 167 | TWD 178 195 | 16,000.00 293 331
 157 台幣存款總計 14 61 | 16,000.00 288 331
 """)
-# Rent out, under 支出, with the account it went to printed past the amounts; then money in, under 收入.
+# Rent out, under `支出`, with the account it went to printed past the amounts; then money in, under `收入`.
 LINES = words(f"""
 201 當 248 261 | 月 265 278 | 交 282 295 | 易 299 312 | 明 316 329 | 細 333 346
 242 台幣活存 14 62

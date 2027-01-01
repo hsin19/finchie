@@ -1,8 +1,8 @@
-"""Taishin's combined statement (綜合對帳單): its deposit accounts and their lines (ADR 0013).
+"""Taishin's combined statement (`綜合對帳單`): its deposit accounts and their lines (ADR 0013).
 
-Page 1 prints the period. The account summaries (帳戶概要區) list each NT$ and foreign currency account
+Page 1 prints the period. The account summaries (`帳戶概要區`) list each NT$ and foreign currency account
 with its balance; a foreign currency account's currency sits half a row above it and its exchange rate
-half a row below. The tables of lines (往來明細) carry the account number on every row and may run onto
+half a row below. The tables of lines (`往來明細`) carry the account number on every row and may run onto
 the next page. Everything after page 1 is read by position: a withdrawal and a deposit are told apart
 only by their column, and an interest line can print an amount in both.
 """
@@ -37,13 +37,13 @@ class TaishinDepositParser(StatementParser):
     name = "taishin.deposit"
     version = "3"
     institution = "taishin"
-    # 台新銀行綜合對帳單 2026年9月份; the card bill comes from the same address.
+    # `台新銀行綜合對帳單 2026年9月份`; the card bill comes from the same address.
     sender_domains = ("taishinbank.com.tw",)
     subject_terms = ("綜合對帳單",)
     filename_pattern = re.compile(r"^電子對帳單\.pdf$")
     text_marker = "資料期間"
     # The password is the national ID (`passwords`); the e-mail:
-    # 加密型帳單輸入密碼為『身分證號』( 第一碼英文字母須大寫 ).
+    # `加密型帳單輸入密碼為『身分證號』( 第一碼英文字母須大寫 )`.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
         start, end = period(document, _PERIOD)
@@ -140,7 +140,7 @@ class _Reader:
         )
         if "帳戶餘額" not in by_column:
             raise LayoutError(f"{number} {when.text}: no balance")
-        # The description sits between the date and the next column (支票號碼, or 幣別 for foreign currency).
+        # The description sits between the date and the next column (`支票號碼`, or `幣別` for foreign currency).
         next_column = self.headings.get("幣別") or self.headings.get("支票號碼") or columns["支出金額"]
         account.lines.append(
             Entry(

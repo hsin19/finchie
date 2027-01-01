@@ -80,7 +80,7 @@ func (k AccountKind) Itemized() bool { return k == Deposit || k == Securities ||
 
 // EveryLineListed reports whether a statement lists every line of the account in each of its units,
 // whether it ever moved or not: every trade, every points movement. A deposit statement may print a
-// unit's balance alone (CTBC's passbook savings, 活儲有摺).
+// unit's balance alone (CTBC's passbook savings, `活儲有摺`).
 func (k AccountKind) EveryLineListed() bool { return k == Securities || k == Points }
 
 // KindsWhere are the kinds for which a rule holds, for asking the database about them.

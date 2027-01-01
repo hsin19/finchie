@@ -42,7 +42,7 @@ PAYMENTS_PAGE = page(
     "03/05 03/08 測試計程車隊 250 4321 TW TWD",
     total="250",
 )
-# 信用卡回饋總覽 on page 1; its headings are unmapped glyphs, so only the row and the note are text.
+# `信用卡回饋總覽` on page 1; its headings are unmapped glyphs, so only the row and the note are text.
 POINTS = """小樹點(信用卡) 3,177 29 0 0 3,206
 ◎提醒您，您有88點小樹點(信用卡)於本月到期；共計有669點小樹點(信用卡)將於116年3月31日前陸續到期。"""
 
@@ -77,7 +77,7 @@ def test_cathay_without_a_printed_subtotal_is_a_layout_error() -> None:
 
 def test_cathay_reads_fees_without_country_or_currency_and_foreign_refunds_and_fee_refunds() -> None:
     # A tax-free refund prints a negative foreign amount, and the fee charged on the purchase comes back as a
-    # negative 國外退貨手續費 line.
+    # negative `國外退貨手續費` line.
     statement = card(
         parse(
             page(
@@ -96,7 +96,7 @@ def test_cathay_reads_fees_without_country_or_currency_and_foreign_refunds_and_f
         ("國外退貨手續費 -TAXFRE", LineKind.FOREIGN_TRANSACTION_FEE, D(-1), "4321", "", "", None),
         ("TAX FREE REFUND SHOP", LineKind.REFUND, D(-95), "4321", "FR", "EUR", D("-2.80")),
     ]
-    # No 繳款小計 printed: nothing to check payments against.
+    # No `繳款小計` printed: nothing to check payments against.
     assert [c.name for c in statement.checks] == ["本期消費"]
     assert statement.balanced
 

@@ -32,7 +32,7 @@ TWD 0 1,226 1,226 1,000
 本期合計： TWD 1,226
 本期應繳總金額： TWD 1,226"""
 
-# 點數明細 on page 1; its headings are an image, so only the figures are text.
+# `點數明細` on page 1; its headings are an image, so only the figures are text.
 POINTS = """28 點 122 點 0 點 0 點 150 點
 ※e point統計區間為2026/3/7~2026/4/7。
 ※您有e point點數即將到期：2026/4共0點、2026/5共35點，將依效期每日到期清除，實際到期點數依系統為準。"""
@@ -95,7 +95,7 @@ def test_esun_checks_its_points_against_their_closing_without_a_warning() -> Non
     assert parsed.warnings == []
 
 
-# From the October 2026 bill: Gregorian dates, rebates under 本期回饋／費用明細, and no 本期調整點數 column.
+# From the October 2026 bill: Gregorian dates, rebates under `本期回饋／費用明細`, and no `本期調整點數` column.
 PAGE_1_GREGORIAN = """親愛的 王＊明 您好：
 這是您 2026年10月 信用卡帳單，感謝您使用電子帳單讓地球更美麗，
 1,226 元 120,000 元

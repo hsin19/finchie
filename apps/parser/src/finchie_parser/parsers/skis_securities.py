@@ -1,8 +1,8 @@
-"""Shin Kong Securities' monthly statement (證券月對帳單): a brokerage account's trades in the month and its
+"""Shin Kong Securities' monthly statement (`證券月對帳單`): a brokerage account's trades in the month and its
 holdings a few days after it (ADR 0017). The daily trade reports took over from it (ADR 0026): the Gmail
 filter leaves it out, and one uploaded is still read.
 
-Page 1 prints the month (以下是 115 年 07 月的綜合證券月對帳單). Its holdings are as of the day it prints, a
+Page 1 prints the month (`以下是 115 年 07 月的綜合證券月對帳單`). Its holdings are as of the day it prints, a
 few days into the next month, counting the trades up to that day, which the next month's statement lists.
 The tables are read as the daily report's are (`skis.py`).
 """
@@ -24,7 +24,7 @@ _MONTH = re.compile(r"以下是 ?(\d{3}) ?年 ?(\d{1,2}) ?月的綜合證券月�
 class SkisSecuritiesParser(SkisParser):
     name = "skis.securities"
     version = "3"
-    # 新光證券115/07證券月對帳單, from SKSEM@ebill.sk88.com.tw.
+    # `新光證券115/07證券月對帳單`, from SKSEM@ebill.sk88.com.tw.
     subject_terms = ("證券月對帳單",)
     filename_pattern = re.compile(r"證券月對帳單\.pdf$")
     forwarded = False

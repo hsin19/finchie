@@ -42,7 +42,7 @@ TEXT = words(f"""
 450 0 354 359 | 1 426 430
 464 0 367 371 | 9 438 442 | 15,124 512 536
 """)
-# At 285, 幣別 merged with its neighbour, as OCR sometimes reads it: the currency is found by name.
+# At 285, `幣別` merged with its neighbour, as OCR sometimes reads it: the currency is found by name.
 OCR = said("""
 170 台幣存款帳戶 32
 186 帳戶種類 35 | 帳號 160 | 帳戶餘額 253
@@ -90,13 +90,13 @@ def test_ctbc_deposit_reads_the_holdings_from_ocr_and_a_block_of_lines_from_the_
 
 
 def test_ctbc_deposit_reads_a_balance_right_of_the_number_whatever_digits_the_account_kind_has() -> None:
-    # Until mid-2026 台幣數二 was MyWay數2, whose MyWay and 2 the text layer holds.
+    # Until mid-2026 `台幣數二` was `MyWay數2`, whose MyWay and 2 the text layer holds.
     digital = parse(words("210 MyWay 37 63 | 2 71 75") + TEXT, renamed("台幣數二", "MyWay數2")).accounts[1]
     assert (digital.name, digital.number, digital.balances[-1].amount) == ("MyWay數2", DIGITAL, D(15124))
 
 
 def test_ctbc_deposit_keeps_a_reference_number_in_the_description_out_of_the_amounts() -> None:
-    # 網購退支付寶 and its order number: the text layer holds the number, left of the amounts' columns.
+    # `網購退支付寶` and its order number: the text layer holds the number, left of the amounts' columns.
     text = [w for w in TEXT if w.top != 440]
     text += words("440 2026/09/21 107 146 | 5000000001234567 214 283 | 9 438 442 | 15,124 512 536")
     [line] = parse(text, renamed("利息", "網購退支付寶5000000001234567", left=162)).accounts[1].lines

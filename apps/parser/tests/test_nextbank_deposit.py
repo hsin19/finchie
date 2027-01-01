@@ -1,6 +1,6 @@
 """Next Bank's combined statement. Numbers and codes are synthetic (ADR 0006); word positions follow the
 bank's layout: a section per account and currency with its balance in the heading, lines dated by month
-and day, 收入 before 支出 (printed negative), memos that wrap around their line, and pockets after the
+and day, `收入` before `支出` (printed negative), memos that wrap around their line, and pockets after the
 accounts."""
 
 from datetime import date
@@ -69,7 +69,7 @@ def test_nextbank_deposit_reads_a_section_per_account_and_currency_and_each_pock
         ),
         ("旅行基金", "AB12C", [Balance("TWD", end, D(800))]),
     ]
-    # Income before expense; 支出 printed "-50": money out, not a negative expense. A wrapped memo joins its
+    # Income before expense; `支出` printed "-50": money out, not a negative expense. A wrapped memo joins its
     # line in printed order, and a transfer's memo names its other side.
     assert deposit_rows(statement.accounts[0].lines) == [
         (date(2026, 12, 21), "利息存入", D(300), LineKind.INTEREST, "REF0001", "", D(10300)),
