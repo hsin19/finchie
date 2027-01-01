@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -20,6 +21,9 @@ var migrations embed.FS
 
 // ErrSchemaNewer means the database was migrated by a newer backend than this one.
 var ErrSchemaNewer = errors.New("database schema is newer than this backend")
+
+// ErrSchemaOlder means the migrations the database still needs were merged into the baseline.
+var ErrSchemaOlder = errors.New("database schema is older than this backend can migrate")
 
 // Connect opens the pool every query runs on. JIT is off: Postgres compiles a query it estimates costly,
 // and the searches' and totals' estimates run high enough that compiling took longer than running them,
@@ -97,6 +101,22 @@ func MigrateTo(ctx context.Context, pool *pgxpool.Pool, version int64) error {
 	}
 	if version != goose.MaxVersion && version > newest {
 		return fmt.Errorf("%w: target version %d is newer than this backend's %d", ErrSchemaNewer, version, newest)
+	}
+	// The baseline builds the whole schema, so a database that ran only some of what it replaces cannot run it.
+	// Its first line names the release that still has them.
+	baseline := provider.ListSources()[0]
+	if current > 0 && current < baseline.Version || version < baseline.Version {
+		file, err := fs.ReadFile(files, baseline.Path)
+		if err != nil {
+			return fmt.Errorf("read the baseline: %w", err)
+		}
+		release, _, _ := strings.Cut(string(file), "\n")
+		at := current
+		if version < baseline.Version { // a snapshot's, to restore
+			at = version
+		}
+		return fmt.Errorf("%w: it is at version %d, this backend starts at %d. %s",
+			ErrSchemaOlder, at, baseline.Version, strings.TrimPrefix(release, "-- "))
 	}
 	if _, err := provider.UpTo(ctx, version); err != nil {
 		return fmt.Errorf("apply migrations: %w", err)

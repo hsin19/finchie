@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -184,18 +185,28 @@ func TestBackupAndRestoreRoundTrip(t *testing.T) {
 }
 
 func TestRestoreOlderSchemaMigratesForward(t *testing.T) {
-	snap, blobs := backUpOne(t, migrated(t, 28, "older schema document"))
+	// The oldest schema there is: the baseline's, which is also the newest until a migration follows it.
+	files, err := os.ReadDir("../db/migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	number, _, _ := strings.Cut(files[0].Name(), "_")
+	oldest, err := strconv.ParseInt(number, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, blobs := backUpOne(t, migrated(t, oldest, "older schema document"))
 	dst := testdb.Empty(t)
 	res, err := backup.Restore(t.Context(), dst, snap, blobs)
 	if err != nil {
-		t.Fatalf("restore at v28: %v", err)
+		t.Fatalf("restore at version %d: %v", oldest, err)
 	}
 	current, err := db.SchemaVersion(t.Context(), dst)
-	if err != nil || res.SchemaVersion != 28 || current != 28 {
-		t.Fatalf("restored schema version = %d, database at %d (%v), want 28", res.SchemaVersion, current, err)
+	if err != nil || res.SchemaVersion != oldest || current != oldest {
+		t.Fatalf("restored schema version = %d, database at %d (%v), want %d", res.SchemaVersion, current, err, oldest)
 	}
 	if err := db.Migrate(t.Context(), dst); err != nil {
-		t.Fatalf("migrate restored v28 forward: %v", err)
+		t.Fatalf("migrate restored version %d forward: %v", oldest, err)
 	}
 }
 
@@ -246,6 +257,12 @@ func TestBackupAndRestoreRefuseWhatTheyCannotTrust(t *testing.T) {
 	editManifest(t, snap, func(m *backup.Manifest) { m.SchemaVersion = 99999 })
 	if _, err := backup.Restore(ctx, testdb.Empty(t), snap, blobs); !errors.Is(err, db.ErrSchemaNewer) {
 		t.Fatalf("newer schema err = %v, want ErrSchemaNewer", err)
+	}
+
+	// One of a schema from before the baseline.
+	editManifest(t, snap, func(m *backup.Manifest) { m.SchemaVersion = 1 })
+	if _, err := backup.Restore(ctx, testdb.Empty(t), snap, blobs); !errors.Is(err, db.ErrSchemaOlder) {
+		t.Fatalf("older schema err = %v, want ErrSchemaOlder", err)
 	}
 }
 

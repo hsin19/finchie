@@ -79,6 +79,11 @@ tasks:
         .github/scripts/migrations.sh ${before:+--before} "$base" || status=1
         exit $status
 
+  migrations:squash:
+    desc: Merge the migrations no backup needs any more into one baseline, to tidy up by hand; `task history` checks that it builds the same (.github/scripts/migrations.sh)
+    cmds:
+      - .github/scripts/migrations.sh --squash
+
   compare:
     desc: Parse every document of the deployment with AGAINST (default where this checkout, or REF, left origin/main; before a release, the deployed tag) and with this checkout (or REF), and diff what the API reads back; exits 1 on a difference (.github/scripts/compare.sh)
     vars:
