@@ -141,7 +141,7 @@ func TestAnAccountItsStatementsListOnlyTheBalanceOfIsNotChecked(t *testing.T) {
 	line := func(month int32, amount string) *parserv2.Line {
 		return pt.DepositLine(pt.Day(month, 1), "轉入", "TWD", amount, "")
 	}
-	// As CTBC's: a passbook savings account (活儲有摺) by its balance only, beside an account with lines
+	// As CTBC's: a passbook savings account `活儲有摺` by its balance only, beside an account with lines
 	// and one no line has moved yet.
 	statement := func(month int32, passbook, current string, lines ...*parserv2.Line) *parserv2.ParseDocumentResponse {
 		closing := pt.Day(month, 12)
@@ -336,7 +336,7 @@ func TestASecuritiesAccountIsWorthItsHoldingsAtTheNewestCloseAndItsTradesAreNoSp
 	sold := func(day int32, name, shares, amount, net string) *parserv2.Line {
 		return pt.Trade(pt.Day(7, day), name, parserv2.LineKind_LINE_KIND_SELL, "-"+shares, "50", amount, "143", "303", net)
 	}
-	// Synthetic (ADR 0006): 範例航運 sold out, so not held.
+	// Synthetic (ADR 0006): `範例航運` sold out, so not held.
 	store(t, pool, "skis.eml", pt.Response("skis.securities", pt.Securities("skis", "12**345", pt.Day(7, 1), pt.Day(8, 4),
 		[]*parserv2.Balance{pt.Balance("範例電子", pt.Day(8, 4), "3500")},
 		sold(3, "範例電子", "2000", "101000", "100554"),
@@ -497,7 +497,7 @@ func TestACardBillsPointsAreAPointsAccountWithWhatTheNewestBillSaysWillLapse(t *
 		program("小樹點(信用卡)", "3190", lapsing("88", 2099, 10, 31), lapsing("700", 2099, 9, 30)),
 		program("亞洲萬里通里數", "500")))
 	// A bill gone by, and an amount of 0, are left out; so is the program the bank now reports at 0.
-	// The bills list every movement but points that lapse: 小樹點 joins up, the miles that went without a
+	// The bills list every movement but points that lapse: `小樹點` joins up, the miles that went without a
 	// line are a gap, points lost (ADR 0019).
 	points := pointsOf(t, e)
 	if points.Institution != "cathay" || points.Continuity != Checked {
@@ -512,7 +512,7 @@ func TestACardBillsPointsAreAPointsAccountWithWhatTheNewestBillSaysWillLapse(t *
 	if len(points.Expiries) != 1 || points.Expiries[0].Amount != "669" || points.Expiries[0].By.String() != "2099-10-31" {
 		t.Fatalf("expiries = %+v", points.Expiries)
 	}
-	// At the owner's NT$1 a point the migration gives 小樹點 and other programs (ADR 0020).
+	// At the owner's NT$1 a point the migration gives `小樹點` and other programs (ADR 0020).
 	if points.Worth == nil || *points.Worth != "3253.00" || points.Balances[0].Price.Source != Owner || points.Balances[0].Price.Quoted != "1" {
 		t.Fatalf("worth = %v, price %+v", points.Worth, points.Balances[0].Price)
 	}

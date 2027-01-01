@@ -85,7 +85,7 @@ func TestTheClosesOfHeldSecuritiesAreKeptByNameFromBothExchanges(t *testing.T) {
 	feeds := []Feed{{Market: "twse", URL: serve(t, twse)}, {Market: "tpex", URL: serve(t, tpex)}}
 	for range 2 { // a second run the same day replaces, not duplicates
 		got, err := work(t, pool, feeds...)
-		// Names as statements spell them (一, not ⼀), closes as printed, as of the close; nothing for a
+		// Names as statements spell them (`一`, not `⼀`), closes as printed, as of the close; nothing for a
 		// name no one holds, nor for one that did not trade.
 		want := []string{
 			"2026-11-06 13:30 範例一號 00999A twse twse: 1 = 8.00 TWD",

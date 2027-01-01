@@ -149,7 +149,7 @@ def test_taishin_reads_its_points_with_used_points_printed_negative_and_the_expi
 
 
 def test_taishin_reads_each_column_with_figures_as_a_program_under_its_name_of_the_time() -> None:
-    # Before 2022-07 the points were 大集大利點數; a card that earns miles fills the second column.
+    # Before 2022-07 the points were `大集大利點數`; a card that earns miles fills the second column.
     old = """准及調整額度之權利。
 大集大利點數 亞洲萬里通里數
 上期結餘點數/里數 0 1,000

@@ -264,14 +264,14 @@ message Trade {
   google.type.Decimal price = 1;
   // The broker's category as printed, e.g. "集買".
   string category = 2;
-  // 價金: the shares at the price.
+  // `價金`: the shares at the price.
   google.type.Decimal amount = 3;
   google.type.Decimal fee = 4;
   google.type.Decimal tax = 5;
-  // 應收付: what the owner receives (positive) or pays (negative); zero for a
+  // `應收付`: what the owner receives (positive) or pays (negative); zero for a
   // buy paid in advance.
   google.type.Decimal net = 6;
-  // 預繳金, unset unless the buy was paid in advance.
+  // `預繳金`, unset unless the buy was paid in advance.
   google.type.Decimal prepaid = 7;
 }
 

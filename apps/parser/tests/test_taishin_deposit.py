@@ -38,7 +38,7 @@ SUMMARIES = words(f"""
 537 0.2050 362 386
 """)
 AMOUNTS = "支出金額 272 306 | 存入金額 331 366 | 帳戶餘額 396 430 | 備註 489 507"
-# A withdrawal under 支出金額, then a deposit under 存入金額.
+# A withdrawal under `支出金額`, then a deposit under `存入金額`.
 TWD_LINES = words(f"""
 636 新臺幣帳戶的往來明細 49 142
 654 帳號 75 92 | 日期 135 152 | 摘要 185 203 | 支票號碼 222 257

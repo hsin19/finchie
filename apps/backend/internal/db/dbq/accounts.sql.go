@@ -159,7 +159,7 @@ type AccountGapsRow struct {
 // previous bill closed, so dates cannot place them between two bills.
 // Itemized: some statement has listed a line of the account in the unit, or its kind's statements list
 // every line (domain.AccountKind.EveryLineListed). A deposit account's unit none
-// has may be one whose statements print only its balance (CTBC's passbook savings, 活儲有摺): a move
+// has may be one whose statements print only its balance (CTBC's passbook savings, `活儲有摺`): a move
 // there is one no source shows, not a gap. A securities statement lists every trade, so a security
 // never traded is itemized all the same: a stock dividend is a gap. A points account's bills list every
 // movement but points that lapse, so a gap there is points lost (ADR 0019).

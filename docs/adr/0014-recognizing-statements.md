@@ -36,7 +36,7 @@ Banks build statement passwords from details they already hold, and say how in t
 
 | Variable                              | Contents                                                                                                                         |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `PARSER_IDENTITY__NATIONAL_ID`        | National ID (身分證字號)                                                                                                         |
+| `PARSER_IDENTITY__NATIONAL_ID`        | National ID `身分證字號`                                                                                                         |
 | `PARSER_PDF_PASSWORDS__<INSTITUTION>` | Only for a bank whose password the owner changed. Tried before the rule, which still opens the statements from before the change |
 
 A detail such as a birth date or a mobile number is added when a parser first needs it. (The birth date came with Taishin's card bill: `PARSER_IDENTITY__BIRTH_DATE`, its month and day after the national ID's last two characters.) A new bank whose rule uses details already set needs no configuration. Each rule cites where the bank states it; a rule the bank's e-mail does not state is marked as such.

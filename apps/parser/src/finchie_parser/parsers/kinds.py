@@ -9,18 +9,18 @@ from decimal import Decimal
 
 from finchie_parser.model import LineKind
 
-# A foreign transaction fee, or one given back with a refund (國外退貨手續費).
+# A foreign transaction fee, or one given back with a refund `國外退貨手續費`.
 _FOREIGN_TRANSACTION_FEE = ("國外交易服務費", "國外交易手續費", "國外退貨手續費")
 # An annual fee, or its waiver (negative).
 _ANNUAL_FEE = ("年費",)
-# Cash back (…回饋) and points redeemed against the bill (點數折抵…), as parser.proto defines LINE_KIND_REBATE.
+# Cash back `…回饋` and points redeemed against the bill `點數折抵…`, as parser.proto defines LINE_KIND_REBATE.
 _REBATE = ("回饋", "折抵")
-# A payment, as the description words it: 扣繳, 自動扣款, 繳款, and older wordings such as 您的付款已收到.
+# A payment, as the description words it: `扣繳`, `自動扣款`, `繳款`, and older wordings such as `您的付款已收到`.
 _PAYMENT = ("扣繳", "繳款", "自動扣款", "付款已收到")
 # Interest and the bank's other charges. No kind fits them: they count as purchases, as their sign says.
 _CHARGES = ("利息", "循環", "違約金", "其他費用")
-# A deposit account's interest, as the banks word the whole description: 存款息 (Taishin, Cathay), INTEREST
-# (Taishin), 利息存入 (Next Bank).
+# A deposit account's interest, as the banks word the whole description: `存款息` (Taishin, Cathay), INTEREST
+# (Taishin), `利息存入` (Next Bank).
 _DEPOSIT_INTEREST = frozenset({"利息", "利息存入", "存款息", "INTEREST"})
 
 

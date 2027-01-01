@@ -30,7 +30,7 @@ An account takes two details from the owner, both optional (`AGENTS.md`): a name
 ## Alternatives considered
 
 - **Link by amount and date alone.** Links every card payment found, but also any two equal amounts in two accounts within a few days.
-- **Match bills by wording** (卡款, 卡費). Each bank words it its own way (玉山卡款扣繳, 全國繳費網信, 媒體轉帳 with a 台新卡費 note); the amount and the bill's payment line are what they share.
+- **Match bills by wording** (`卡款`, `卡費`). Each bank words it its own way (`玉山卡款扣繳`, `全國繳費網信`, `媒體轉帳` with a `台新卡費` note); the amount and the bill's payment line are what they share.
 - **Have the owner mark bills paid.** A chore the deposit statements already answer.
 
 ## Consequences

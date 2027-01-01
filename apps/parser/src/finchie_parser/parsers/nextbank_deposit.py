@@ -1,11 +1,11 @@
-"""Next Bank's combined statement (綜合對帳單): its accounts and their lines (ADR 0013).
+"""Next Bank's combined statement `綜合對帳單`: its accounts and their lines (ADR 0013).
 
-Page 1 prints the period. Every account and currency then has a section of its own (帳號：… ｜ USD ｜
-美元餘額：…) that prints its balance in its heading, then, if it had any lines, the balance brought forward
-(上期餘額) and the lines, dated by month and day only, 收入 before 支出; an amount under 支出 is printed
+Page 1 prints the period. Every account and currency then has a section of its own (`帳號：…` ｜ USD ｜
+`美元餘額：…`) that prints its balance in its heading, then, if it had any lines, the balance brought forward
+`上期餘額` and the lines, dated by month and day only, `收入` before `支出`; an amount under `支出` is printed
 negative. A long memo wraps onto rows of its own, above and below its line's row. A transfer's memo
-starts with the other side's bank, by name, and account (玉山銀行-…;FT…); one to a payee the owner named
-gives that name, then the bank and its code in brackets (轉出至…(台新銀行 812- …);FT…). Pockets (活存口袋) follow,
+starts with the other side's bank, by name, and account (`玉山銀行-…;FT…`); one to a payee the owner named
+gives that name, then the bank and its code in brackets (`轉出至…(台新銀行 812- …);FT…`). Pockets `活存口袋` follow,
 each with a balance of its own.
 """
 
@@ -30,11 +30,11 @@ _AMOUNT = token(AMOUNT)
 _COLUMNS = ("收入", "支出", "餘額")
 # A wrapped memo's rows sit within this many points of their line's row.
 _MEMO_REACH = 20
-# A transfer's memo names the other side: 玉山銀行-0012345678901;FT….
+# A transfer's memo names the other side: `玉山銀行-0012345678901;FT…`.
 _COUNTERPARTY = re.compile(r"(?P<bank>[^\d;-]+)-(?P<number>\d[\d*]*)")
-# Or a payee the owner named, its bank and code in brackets: 轉出至房東(台新銀行 812- 0012345678901);FT….
+# Or a payee the owner named, its bank and code in brackets: `轉出至房東(台新銀行 812- 0012345678901);FT…`.
 _PAYEE = re.compile(r".*\([^\d()]*?(?P<code>\d{3})-\s*(?P<number>\d[\d*]*)\)")
-# Banks by the name a memo gives them, with their codes (金融機構代號), as statements have shown them.
+# Banks by the name a memo gives them, with their codes `金融機構代號`, as statements have shown them.
 _BANK_CODES = {"玉山銀行": "808"}
 
 
@@ -42,13 +42,13 @@ class NextBankDepositParser(StatementParser):
     name = "nextbank.deposit"
     version = "6"
     institution = "nextbank"
-    # 【將來銀行通知】2026年9月綜合對帳單, from no_reply@eblsdr.nextbank.com.tw (the e-mail asks to trust
+    # `【將來銀行通知】2026年9月綜合對帳單`, from no_reply@eblsdr.nextbank.com.tw (the e-mail asks to trust
     # eStatement@nextbank.com.tw).
     sender_domains = ("nextbank.com.tw",)
     subject_terms = ("綜合對帳單",)
     filename_pattern = re.compile(r"^(NEXTBANK_)?綜合對帳單_\d{4}_\d{1,2}\.pdf$")
     text_marker = "帳單期間"
-    # The password is the national ID (`passwords`); the e-mail: 輸入你的身分證字號（英文字母請大寫）.
+    # The password is the national ID (`passwords`); the e-mail: `輸入你的身分證字號（英文字母請大寫）`.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
         start, end = period(document, _PERIOD)
@@ -65,7 +65,7 @@ class _Reader:
     def __init__(self, start: date, end: date) -> None:
         self.start, self.end = start, end
         self.accounts = Accounts()
-        # The section: 新臺幣帳戶, 外幣帳戶, or 口袋 (pockets).
+        # The section: `新臺幣帳戶`, `外幣帳戶`, or `口袋` (pockets).
         self.section = ""
         self.current: Account | None = None
         self.headings: dict[str, Word] = {}
@@ -88,10 +88,10 @@ class _Reader:
                 currencies = [t for t in texts if _CURRENCY.fullmatch(t)]
                 if len(currencies) != 1:
                     raise LayoutError(f"{first}: no single currency in its heading")
-                # An account is named after its section: 新臺幣帳戶, 外幣帳戶.
+                # An account is named after its section: `新臺幣帳戶`, `外幣帳戶`.
                 self._section(first.removeprefix("帳號："), currencies[0], texts[-1], self.section)
             elif first.startswith("序號：") and self.section == "口袋":
-                # A pocket holds NT$ (餘額：NT$…).
+                # A pocket holds NT$ (`餘額：NT$…`).
                 self._section(first.removeprefix("序號："), "TWD", texts[-1], self.pocket_name or "口袋")
             elif self.section == "口袋" and len(texts) == 1 and first != "本月無交易紀錄":
                 # A pocket's name heads its section.
@@ -143,7 +143,7 @@ class _Reader:
             when.text,
         )
         if "支出" in by_column:
-            # 支出 is printed negative ("-15,020"): what matters is the column.
+            # `支出` is printed negative ("-15,020"): what matters is the column.
             by_column["支出"] = abs(by_column["支出"])
         if "餘額" not in by_column:
             raise LayoutError(f"{when.text}: no balance")

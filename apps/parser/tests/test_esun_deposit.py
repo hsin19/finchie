@@ -30,7 +30,7 @@ TABLE = words("""
 260 交易日期 35 67 | 摘要 118 134 | 提款 208 224 | 存款 293 309
 260 轉入帳戶/備註 321 373 | 對方帳號 406 438 | 餘額 558 574
 """)
-# A deposit sits under 存款, a withdrawal under 提款; the balance is always the right-most amount.
+# A deposit sits under `存款`, a withdrawal under `提款`; the balance is always the right-most amount.
 ATM_IN = words("""
 279 115/09/03 35 73 | ＡＴＭ跨行轉 86 134 | 500.00 297 317 | 永*銀行 333 361
 279 807 388 399 | 0000000000***123 402 455 | 1,500.00 553 574

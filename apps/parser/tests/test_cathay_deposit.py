@@ -1,4 +1,4 @@
-"""Cathay's e-passbook (電子存摺). Numbers and names are synthetic (ADR 0006); word positions follow the
+"""Cathay's e-passbook `電子存摺`. Numbers and names are synthetic (ADR 0006); word positions follow the
 passbook's layout: cover page with account number and type, then 22-line passbook pages where each line
 has optional remarks half a row above and description and counterparty details half a row below."""
 
@@ -26,7 +26,7 @@ HEADINGS = words("""
 104.1 說明 378.6 396.6 | 交易資訊 459.1 495.1
 """)
 # A card bill's auto-debit, remarks above and description below; interest; a transfer out with the bank code,
-# account number, and merchant in 交易資訊; a transfer in with its counterparty only; then an unused line
+# account number, and merchant in `交易資訊`; a transfer in with its counterparty only; then an unused line
 # number and the page's foot.
 LINES = words("""
 122.6 國泰世華卡 418.5 457.2 | 信用卡款 459.1 490

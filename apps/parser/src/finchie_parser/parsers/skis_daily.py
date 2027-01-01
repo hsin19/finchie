@@ -1,8 +1,8 @@
-"""Shin Kong Securities' daily trade report (證券帳務回報通知): a brokerage account's trades on a trading day
+"""Shin Kong Securities' daily trade report `證券帳務回報通知`: a brokerage account's trades on a trading day
 and its holdings at the end of it (ADR 0026).
 
-Page 1 prints the day, in the Gregorian calendar, and the day it settles (以下是 2026 年 11 月 20 日的綜合證券
-帳務回報通知 交割日期：2026 年 11 月 24 日). The tables are read as the monthly statement's are (`skis.py`);
+Page 1 prints the day, in the Gregorian calendar, and the day it settles (`以下是 2026 年 11 月 20 日的綜合證券`
+`帳務回報通知 交割日期：2026 年 11 月 24 日`). The tables are read as the monthly statement's are (`skis.py`);
 the holdings heading prints the same day, in the Minguo calendar. The settlement day is not kept (ADR 0026).
 """
 
@@ -22,7 +22,7 @@ _DAY = re.compile(r"以下是 ?(\d{4}) ?年 ?(\d{1,2}) ?月 ?(\d{1,2}) ?日的�
 class SkisDailyParser(SkisParser):
     name = "skis.daily"
     version = "1"
-    # 新光證券2026/11/20證券帳務回報通知, from SKSED@ebill.sk88.com.tw, the evening of a trading day with trades.
+    # `新光證券2026/11/20證券帳務回報通知`, from SKSED@ebill.sk88.com.tw, the evening of a trading day with trades.
     subject_terms = ("證券帳務回報通知",)
     filename_pattern = re.compile(r"RKDSTXBILL\d{8}\.pdf$")
 

@@ -1,5 +1,5 @@
 """HSBC's card bill, whose labels and descriptions are images: rows come from the text layer and descriptions from
-OCR of the description column, matched by baseline; 滙豐旅遊積分 (ADR 0019) from the box beside page 1's summary,
+OCR of the description column, matched by baseline; `滙豐旅遊積分` (ADR 0019) from the box beside page 1's summary,
 read by position."""
 
 import re
@@ -41,11 +41,11 @@ _CARRIED_BALANCE, _NEW_CHARGES, _TOTAL_DUE = 3, 4, 5
 # Description column, in PDF points.
 _DESCRIPTION_LEFT, _DESCRIPTION_RIGHT = 120.0, 335.0
 
-# 滙豐旅遊積分, the box right of page 1's summary (ADR 0019). Its labels are images like the rest, so its
-# figures are read by position, top to bottom: 上月結餘積分, 本期新增積分, 本期使用積分(含調整), 本期積分總結餘,
-# 次月到期點數. In PDF points: right of the summary's figures, above the notice under it.
+# `滙豐旅遊積分`, the box right of page 1's summary (ADR 0019). Its labels are images like the rest, so its
+# figures are read by position, top to bottom: `上月結餘積分`, `本期新增積分`, `本期使用積分(含調整)`, `本期積分總結餘`,
+# `次月到期點數`. In PDF points: right of the summary's figures, above the notice under it.
 _POINTS_NAME = "滙豐旅遊積分"
-# 旅遊積分計劃: points last three years at most (36 months from the period they are added in), a card that
+# `旅遊積分計劃`: points last three years at most (36 months from the period they are added in), a card that
 # expires sooner taking them with it. The period starts in the month before the closing's: 36 months on
 # from it is 35 after the closing's. The bill's next month's figure checks it; no real lapse has confirmed it yet.
 _POINTS_LAPSE_MONTHS = 35
@@ -65,12 +65,12 @@ class HsbcParser(StatementParser):
     name = "hsbc.credit_card"
     version = "7"
     institution = "hsbc"
-    # 115年10月滙豐旅人無限卡信用卡帳單: the card's name is in the subject.
+    # `115年10月滙豐旅人無限卡信用卡帳單`: the card's name is in the subject.
     sender_domains = ("hsbc.com.tw",)
     subject_terms = ("信用卡帳單",)
     filename_pattern = re.compile(r"^eStatement_\d{6}\.pdf$", re.IGNORECASE)
     text_marker = "HSBC"
-    # The password is the national ID (`passwords`); the e-mail: 請輸入您的「身分證字號」開啟 …（英文字母需大寫）.
+    # The password is the national ID (`passwords`); the e-mail: `請輸入您的「身分證字號」開啟 …（英文字母需大寫）`.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
         page1 = document.page_texts(1)[0]
@@ -140,7 +140,7 @@ def _plain_kind(description: str, value: Decimal, new_charge: bool) -> LineKind:
         return kind
     if is_charge(description):
         return by_sign(value)
-    # A fee says 國外交易手續費, so a new charge described otherwise is a purchase in Taiwan.
+    # A fee says `國外交易手續費`, so a new charge described otherwise is a purchase in Taiwan.
     if new_charge and description:
         return by_sign(value)
     # No description (OCR off or it missed the row): what nearly every plain row is, a payment or a fee.

@@ -1,4 +1,4 @@
-"""Taishin's card bill (信用卡電子帳單): several Richart cards on one bill, each line under its card, and their
+"""Taishin's card bill `信用卡電子帳單`: several Richart cards on one bill, each line under its card, and their
 points (ADR 0019)."""
 
 import re
@@ -28,8 +28,8 @@ _ROW = re.compile(
     rf"(?: \d{{4}} (?P<fxcountry>[A-Z]{{2}}) (?P<cur>{CURRENCY}) (?P<orig>{AMOUNT})| (?P<country>[A-Z]{{2}}))?$",
     re.ASCII,
 )
-# 信用卡點數 (ADR 0019): a row per figure, a column per program, "**" where the card earns none of it:
-# "上期結餘點數/里數 12,468 **". The first column is 台新Point(信用卡), 大集大利點數 until 2022-06.
+# `信用卡點數` (ADR 0019): a row per figure, a column per program, "**" where the card earns none of it:
+# "上期結餘點數/里數 12,468 **". The first column is `台新Point(信用卡)`, `大集大利點數` until 2022-06.
 _POINTS_ROW = re.compile(
     r"^(?P<label>上期結餘點數/里數|新增回饋|活動回饋/調整|本期使用點數/里數|本期結餘回饋)"
     r" (?P<first>\S+) (?P<second>\S+)$"
@@ -46,7 +46,7 @@ class TaishinParser(StatementParser):
     name = "taishin.credit_card"
     version = "9"
     institution = "taishin"
-    # 台新信用卡電子帳單 2026年10月; the combined (deposit) statement, 台新銀行綜合對帳單 2026年9月份,
+    # `台新信用卡電子帳單 2026年10月`; the combined (deposit) statement, `台新銀行綜合對帳單 2026年9月份`,
     # comes from the same address.
     sender_domains = ("taishinbank.com.tw",)
     subject_terms = ("信用卡電子帳單",)
@@ -54,7 +54,7 @@ class TaishinParser(StatementParser):
     text_marker = "台新"
 
     def passwords(self, identity: Identity) -> list[str]:
-        # The e-mail: since the 113/12 bill, 身分證字號後2碼 + 生日之月日4碼 (6 characters); bills up to
+        # The e-mail: since the 113/12 bill, `身分證字號後2碼` + `生日之月日4碼` (6 characters); bills up to
         # 113/11 open with the national ID, capital letter. The payment slip beside it takes the same.
         national_id = identity.require_national_id().upper()
         return [national_id[-2:] + identity.require_birth_date().strftime("%m%d"), national_id]
@@ -85,7 +85,7 @@ class TaishinParser(StatementParser):
                         i += 1
                 value = amount(match["amt"])
                 description = clean(description)
-                # Payments are told by their words: 扣繳, 自動扣款, and older ones (ADR 0013).
+                # Payments are told by their words: `扣繳`, `自動扣款`, and older ones (ADR 0013).
                 kind = card_kind(description, value)
                 day = roc_date(match["date"])
                 detail = CardLine(
@@ -128,7 +128,7 @@ def _points(texts: list[str]) -> list[Program]:
             by = roc_date(expiring["date"])
             expiries.append(Expiry(name, amount(expiring["n"]), by))
             if name == _POINTS_NAME:
-                # 台新Point(信用卡): each lasts two years, and what is past them is purged once a year, at the
+                # `台新Point(信用卡)`: each lasts two years, and what is past them is purged once a year, at the
                 # end of the month after the owner's birthday month, the month the reminder dates. A year's
                 # points are what the bills closing up to the birthday month add (116/01/31 purges 2024's).
                 lapse = LapseRule(name, purge_last_month=(by.month - 2) % 12 + 1, purge_years=2)

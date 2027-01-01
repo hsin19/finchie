@@ -1,6 +1,6 @@
-"""Cathay United Bank's card bill: new charges checked against 本期消費 and payments against 繳款小計, a check of
-their own since payments are not new charges; the due date from the auto-debit notice; and 小樹點 (ADR 0019) from the
-信用卡回饋總覽 row."""
+"""Cathay United Bank's card bill: new charges checked against `本期消費` and payments against `繳款小計`, a check of
+their own since payments are not new charges; the due date from the auto-debit notice; and `小樹點` (ADR 0019) from the
+`信用卡回饋總覽` row."""
 
 import re
 from datetime import date
@@ -15,9 +15,9 @@ from finchie_parser.parsers.kinds import card_kind
 from finchie_parser.pdf import Document
 from finchie_parser.text import AMOUNT, INTEGER, ROC_DATE, amount, clean, find, month_day, month_end, roc_date
 
-# 信用卡回饋總覽, its headings unmapped glyphs (ADR 0019): "<program> <上期累計> <本期新增/扣除> <本期贈送>
-# <本期兌/轉換> <本期結餘>", e.g. "小樹點(信用卡) 3,190 64 0 1 3,253".
-# 小樹點(信用卡)累積辦法: points last three years by month, counted from the month after they are added
+# `信用卡回饋總覽`, its headings unmapped glyphs (ADR 0019): `<program> <上期累計> <本期新增/扣除> <本期贈送>`
+# `<本期兌/轉換> <本期結餘>`, e.g. `小樹點(信用卡) 3,190 64 0 1 3,253`.
+# `小樹點(信用卡)累積辦法`: points last three years by month, counted from the month after they are added
 # (added 2026/1/27, they lapse on 2029/1/31). A bill closes at the start of a month, on what was added in
 # the month before: 36 months after that month is 35 after the closing's.
 _POINTS_LAPSE_MONTHS = 35
@@ -62,7 +62,7 @@ class CathayParser(StatementParser):
     subject_terms = ("信用卡", "電子帳單")
     filename_pattern = re.compile(r"^信用卡電子帳單消費明細_\d+\.pdf$")
     text_marker = "國泰世華"
-    # The password is the national ID (`passwords`); the e-mail: 電子帳單密碼 (您的身分證字號，英文字母大寫).
+    # The password is the national ID (`passwords`); the e-mail: `電子帳單密碼 (您的身分證字號，英文字母大寫)`.
 
     def matches_text(self, document: Document) -> bool:
         # The bank's name sits in an image on page 1; the fine print on page 2 names it.
@@ -73,7 +73,7 @@ class CathayParser(StatementParser):
         closing = roc_date(find(_CLOSING, texts[:1], "closing date").group(1))
         due = roc_date(find(_DUE, texts, "due date").group(1))
         total_due = amount(find(_TOTAL_DUE, texts, "本期應繳總額").group(1))
-        # One subtotal per card holder (正卡, 附卡). None until one is read: taking a missing subtotal as
+        # One subtotal per card holder (`正卡`, `附卡`). None until one is read: taking a missing subtotal as
         # zero would let a layout change that also hides every row check as balanced and empty.
         stated_new_charges: Decimal | None = None
         stated_payments: Decimal | None = None

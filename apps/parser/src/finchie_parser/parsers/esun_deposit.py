@@ -1,4 +1,4 @@
-"""E.SUN's combined statement (綜合對帳單): its deposit accounts and their lines (ADR 0013).
+"""E.SUN's combined statement `綜合對帳單`: its deposit accounts and their lines (ADR 0013).
 
 Page 1 prints the period; page 2 lists every deposit account with its balance, then the lines of each
 account that had any, in a table whose withdrawal and deposit columns are read by position: only one of
@@ -29,13 +29,13 @@ class EsunDepositParser(StatementParser):
     name = "esun.deposit"
     version = "3"
     institution = "esun"
-    # 玉山銀行2026年09月綜合對帳單; the card bill comes from the same address.
+    # `玉山銀行2026年09月綜合對帳單`; the card bill comes from the same address.
     sender_domains = ("esunbank.com",)
     subject_terms = ("綜合對帳單",)
     filename_pattern = re.compile(r"^玉山銀行綜合對帳單\.pdf$")
     text_marker = "對帳單期間"
     # The password is the national ID (`passwords`); the e-mail:
-    # 開啟檔案的密碼為您的身分證字號或統一編號，英文請輸入大寫.
+    # `開啟檔案的密碼為您的身分證字號或統一編號，英文請輸入大寫`.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
         texts = document.page_texts()
@@ -56,7 +56,7 @@ class EsunDepositParser(StatementParser):
 
 
 def _balances(texts: Sequence[str]) -> Accounts:
-    """Each account and currency the 存款 section lists, with its name and balance, in order."""
+    """Each account and currency the `存款` section lists, with its name and balance, in order."""
     for text in texts:
         rows = text.splitlines()
         if _BALANCES_HEADER not in rows:
@@ -75,7 +75,7 @@ def _balances(texts: Sequence[str]) -> Accounts:
 
 
 def _lines(document: Document, pages: int) -> dict[str, list[Entry]]:
-    """Every account's lines, in printed order. A 銀行帳號 row starts an account's table, a header row
+    """Every account's lines, in printed order. A `銀行帳號` row starts an account's table, a header row
     says where its columns are, and each row after it that starts with a date is a line."""
     by_account: dict[str, list[Entry]] = {}
     number = ""
@@ -100,7 +100,7 @@ def _line(row: list[Word], columns: dict[str, Word]) -> Entry:
     value, balance = amount_and_balance(amounts, withdrawal, columns["存款"], when.text)
     text = [word for word in rest if word not in amounts]
     notes = [word for word in text if word.x1 > withdrawal.x0]
-    # 對方帳號 (bank code and account) starts left of its heading; 轉入帳戶/備註 well right of its own.
+    # `對方帳號` (bank code and account) starts left of its heading; `轉入帳戶/備註` well right of its own.
     split = (columns["轉入帳戶/備註"].x0 + columns["對方帳號"].x0) / 2
     return Entry(
         roc_date(when.text),

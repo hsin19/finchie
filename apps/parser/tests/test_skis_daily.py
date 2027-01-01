@@ -1,5 +1,5 @@
 """Shin Kong Securities' daily trade report. Names, codes, and figures are synthetic (ADR 0006); word positions
-follow the broker's layout: each trade with its code and currency and every margin column at 0, a 台幣合計
+follow the broker's layout: each trade with its code and currency and every margin column at 0, a `台幣合計`
 row on two lines, and holdings two to a row with their codes, as of the report's day."""
 
 from datetime import date

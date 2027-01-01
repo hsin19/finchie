@@ -1,7 +1,7 @@
-"""Taipei Fubon's bank statement (銀行對帳單): its deposit accounts and their lines (ADR 0013).
+"""Taipei Fubon's bank statement `銀行對帳單`: its deposit accounts and their lines (ADR 0013).
 
-Page 1 prints the period. 資產持有明細 lists each deposit account with its balance; 當月交易明細 lists each
-account's lines, opening with the balance brought forward (承轉結餘), the account number on that row only.
+Page 1 prints the period. `資產持有明細` lists each deposit account with its balance; `當月交易明細` lists each
+account's lines, opening with the balance brought forward `承轉結餘`, the account number on that row only.
 Headings are centred over their columns, so a word belongs to the heading whose centre is nearest.
 """
 
@@ -30,12 +30,13 @@ class FubonDepositParser(StatementParser):
     name = "fubon.deposit"
     version = "3"
     institution = "fubon"
-    # 台北富邦銀行2026年10月 銀行對帳單
+    # `台北富邦銀行2026年10月 銀行對帳單`
     sender_domains = ("taipeifubon.com.tw",)
     subject_terms = ("銀行對帳單",)
     filename_pattern = re.compile(r"^銀行對帳單\.pdf$", re.IGNORECASE)
     text_marker = "對帳單期間"
-    # The password is the national ID (`passwords`); the e-mail: (身分證字號)或與本行約定之密碼 … 英文字母皆需輸入大寫.
+    # The password is the national ID (`passwords`); the e-mail:
+    # `(身分證字號)或與本行約定之密碼 … 英文字母皆需輸入大寫`.
     # One the owner agreed with the bank goes in PARSER_PDF_PASSWORDS__FUBON.
 
     def parse(self, document: Document, ocr: Ocr | None) -> Parsed:
