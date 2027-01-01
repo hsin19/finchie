@@ -1,4 +1,4 @@
-"""Cathay's e-passbook (`電子存摺`). Numbers and names are synthetic (ADR 0006); word positions follow the
+"""Cathay's e-passbook `電子存摺`. Numbers and names are synthetic (ADR 0006); word positions follow the
 passbook's layout: cover page with account number and type, then 22-line passbook pages where each line
 has optional remarks half a row above and description and counterparty details half a row below."""
 

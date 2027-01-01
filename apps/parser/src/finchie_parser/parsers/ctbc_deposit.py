@@ -1,4 +1,4 @@
-"""CTBC's bank statement (`對帳單`): its deposit accounts and their lines (ADR 0013).
+"""CTBC's bank statement `對帳單`: its deposit accounts and their lines (ADR 0013).
 
 The PDF's Chinese text has no Unicode mapping, so only its digits, dates, and account numbers can be
 read from the text layer; everything in Chinese (section titles, account types, currencies, descriptions,
@@ -6,7 +6,7 @@ the `上期結餘` and `本期結餘` rows) is read with OCR and matched to text
 come from the text layer.
 
 Page 1 prints the period, which runs from mid-month to mid-month. Page 2 on lists the NT$ and foreign
-currency holdings (`資產持有明細`), then each NT$ account's lines (`交易明細`): the balance brought forward,
+currency holdings `資產持有明細`, then each NT$ account's lines `交易明細`: the balance brought forward,
 the lines, a count of them, and the closing balance with the period's totals.
 """
 

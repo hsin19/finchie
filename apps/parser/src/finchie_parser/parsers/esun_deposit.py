@@ -1,4 +1,4 @@
-"""E.SUN's combined statement (`綜合對帳單`): its deposit accounts and their lines (ADR 0013).
+"""E.SUN's combined statement `綜合對帳單`: its deposit accounts and their lines (ADR 0013).
 
 Page 1 prints the period; page 2 lists every deposit account with its balance, then the lines of each
 account that had any, in a table whose withdrawal and deposit columns are read by position: only one of

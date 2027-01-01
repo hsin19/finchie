@@ -1,4 +1,4 @@
-"""Shin Kong Securities' daily trade report (`證券帳務回報通知`): a brokerage account's trades on a trading day
+"""Shin Kong Securities' daily trade report `證券帳務回報通知`: a brokerage account's trades on a trading day
 and its holdings at the end of it (ADR 0026).
 
 Page 1 prints the day, in the Gregorian calendar, and the day it settles (`以下是 2026 年 11 月 20 日的綜合證券`

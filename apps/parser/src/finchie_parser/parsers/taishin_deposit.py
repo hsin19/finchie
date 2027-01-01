@@ -1,8 +1,8 @@
-"""Taishin's combined statement (`綜合對帳單`): its deposit accounts and their lines (ADR 0013).
+"""Taishin's combined statement `綜合對帳單`: its deposit accounts and their lines (ADR 0013).
 
-Page 1 prints the period. The account summaries (`帳戶概要區`) list each NT$ and foreign currency account
+Page 1 prints the period. The account summaries `帳戶概要區` list each NT$ and foreign currency account
 with its balance; a foreign currency account's currency sits half a row above it and its exchange rate
-half a row below. The tables of lines (`往來明細`) carry the account number on every row and may run onto
+half a row below. The tables of lines `往來明細` carry the account number on every row and may run onto
 the next page. Everything after page 1 is read by position: a withdrawal and a deposit are told apart
 only by their column, and an interest line can print an amount in both.
 """

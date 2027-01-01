@@ -4,7 +4,7 @@ and two tables read the same way.
 
 `交易資料明細` lists trades dated by month and day, then a totals row on two lines (`合計` on the statement,
 `台幣合計` on the report). A buy paid in advance prints 0 to pay and, on the row below, the amount prepaid
-(`預繳金`). The report also prints each security's code (`股票`) before its name and its currency (`幣別`) before
+`預繳金`. The report also prints each security's code `股票` before its name and its currency `幣別` before
 its net, and every margin column, 0 for a cash trade. `庫存資料明細` lists the holdings, two securities to a
 row, the report's with their codes. The columns between `交易稅` and `應收付金額`, and every holding column but
 `普通`, belong to margin trading, short selling, and pledged shares: none has been seen, so a number in one
@@ -231,7 +231,7 @@ def _holdings_day(texts: list[str]) -> date | None:
 
 def _halves(row: list[Word]) -> list[_Half]:
     """The holdings headings' two halves: the second starts at the first heading after the first's last
-    column, its name (`名稱`, `證券名稱`) after its code's heading (`股票`) on the report."""
+    column, its name (`名稱`, `證券名稱`) after its code's heading `股票` on the report."""
     last = [w for w in row if w.text == _HOLDING_COLUMNS[-1]]
     later = [w.x0 for w in row if last and w.x0 > last[0].x1]
     if len(last) != 2 or not later:

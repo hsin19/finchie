@@ -141,7 +141,7 @@ func TestAnAccountItsStatementsListOnlyTheBalanceOfIsNotChecked(t *testing.T) {
 	line := func(month int32, amount string) *parserv2.Line {
 		return pt.DepositLine(pt.Day(month, 1), "轉入", "TWD", amount, "")
 	}
-	// As CTBC's: a passbook savings account (`活儲有摺`) by its balance only, beside an account with lines
+	// As CTBC's: a passbook savings account `活儲有摺` by its balance only, beside an account with lines
 	// and one no line has moved yet.
 	statement := func(month int32, passbook, current string, lines ...*parserv2.Line) *parserv2.ParseDocumentResponse {
 		closing := pt.Day(month, 12)

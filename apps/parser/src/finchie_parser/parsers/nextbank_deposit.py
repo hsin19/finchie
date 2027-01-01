@@ -1,11 +1,11 @@
-"""Next Bank's combined statement (`綜合對帳單`): its accounts and their lines (ADR 0013).
+"""Next Bank's combined statement `綜合對帳單`: its accounts and their lines (ADR 0013).
 
 Page 1 prints the period. Every account and currency then has a section of its own (`帳號：…` ｜ USD ｜
 `美元餘額：…`) that prints its balance in its heading, then, if it had any lines, the balance brought forward
-(`上期餘額`) and the lines, dated by month and day only, `收入` before `支出`; an amount under `支出` is printed
+`上期餘額` and the lines, dated by month and day only, `收入` before `支出`; an amount under `支出` is printed
 negative. A long memo wraps onto rows of its own, above and below its line's row. A transfer's memo
 starts with the other side's bank, by name, and account (`玉山銀行-…;FT…`); one to a payee the owner named
-gives that name, then the bank and its code in brackets (`轉出至…(台新銀行 812- …);FT…`). Pockets (`活存口袋`) follow,
+gives that name, then the bank and its code in brackets (`轉出至…(台新銀行 812- …);FT…`). Pockets `活存口袋` follow,
 each with a balance of its own.
 """
 
@@ -34,7 +34,7 @@ _MEMO_REACH = 20
 _COUNTERPARTY = re.compile(r"(?P<bank>[^\d;-]+)-(?P<number>\d[\d*]*)")
 # Or a payee the owner named, its bank and code in brackets: `轉出至房東(台新銀行 812- 0012345678901);FT…`.
 _PAYEE = re.compile(r".*\([^\d()]*?(?P<code>\d{3})-\s*(?P<number>\d[\d*]*)\)")
-# Banks by the name a memo gives them, with their codes (`金融機構代號`), as statements have shown them.
+# Banks by the name a memo gives them, with their codes `金融機構代號`, as statements have shown them.
 _BANK_CODES = {"玉山銀行": "808"}
 
 

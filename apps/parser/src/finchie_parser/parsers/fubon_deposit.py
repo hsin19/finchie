@@ -1,7 +1,7 @@
-"""Taipei Fubon's bank statement (`銀行對帳單`): its deposit accounts and their lines (ADR 0013).
+"""Taipei Fubon's bank statement `銀行對帳單`: its deposit accounts and their lines (ADR 0013).
 
 Page 1 prints the period. `資產持有明細` lists each deposit account with its balance; `當月交易明細` lists each
-account's lines, opening with the balance brought forward (`承轉結餘`), the account number on that row only.
+account's lines, opening with the balance brought forward `承轉結餘`, the account number on that row only.
 Headings are centred over their columns, so a word belongs to the heading whose centre is nearest.
 """
 

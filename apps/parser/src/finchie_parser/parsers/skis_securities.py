@@ -1,4 +1,4 @@
-"""Shin Kong Securities' monthly statement (`證券月對帳單`): a brokerage account's trades in the month and its
+"""Shin Kong Securities' monthly statement `證券月對帳單`: a brokerage account's trades in the month and its
 holdings a few days after it (ADR 0017). The daily trade reports took over from it (ADR 0026): the Gmail
 filter leaves it out, and one uploaded is still read.
 

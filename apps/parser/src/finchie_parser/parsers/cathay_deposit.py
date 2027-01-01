@@ -1,12 +1,12 @@
-"""Cathay United Bank's e-passbook (`電子存摺`): a deposit account and its lines (ADR 0013).
+"""Cathay United Bank's e-passbook `電子存摺`: a deposit account and its lines (ADR 0013).
 
-Cathay's monthly bank statement e-mail (`綜合對帳單`) carries only a link to online banking, with no PDF or
+Cathay's monthly bank statement e-mail `綜合對帳單` carries only a link to online banking, with no PDF or
 numbers. Instead, the CUBE app exports an e-passbook PDF by e-mail (`更多` → `臺幣` → `匯出臺幣電子存摺`).
 
-Page 1 is the passbook cover (`存摺封面`) with the account number, type, and currency. Each following page
+Page 1 is the passbook cover `存摺封面` with the account number, type, and currency. Each following page
 prints up to 22 passbook lines: a line's main row holds its line number, date, withdrawal or deposit, and
-running balance, with optional remarks (`備註`) half a row above and the description (`說明`) and counterparty
-details (`交易資訊`) half a row below.
+running balance, with optional remarks `備註` half a row above and the description `說明` and counterparty
+details `交易資訊` half a row below.
 """
 
 import re

@@ -33,7 +33,7 @@ const (
 	minAgreeingDigits = 4
 )
 
-// bankCodes are the institutions' codes (`金融機構代號`), by which a counterparty names its bank.
+// bankCodes are the institutions' codes `金融機構代號`, by which a counterparty names its bank.
 var bankCodes = map[string]string{
 	"esun":     "808",
 	"taishin":  "812",
